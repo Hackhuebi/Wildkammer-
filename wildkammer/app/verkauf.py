@@ -684,6 +684,9 @@ class Verkauf:
                           "einzelpreis_cent) VALUES(?, ?, ?, ?, ?, ?)",
                           (oid, pid, p["name"], p["einheit"], menge, p["preis_cent"]))
             self._wuensche_speichern(v, oid, fleisch)
+            stand = self._lagerstand(v)
+        # Erst neue Ware weckt die Vorbestellung, auch wenn jetzt schon genug da wäre
+        self.einstellung_setzen("vorbestellung_lagerstand", stand)
         return self.bestellung(oid)
 
     def _wuensche_speichern(self, v, oid, fleisch):
@@ -817,17 +820,14 @@ class Verkauf:
         return aktiv
 
     def _lagerstand(self, v):
-        """Fingerabdruck fürs Lager: ändert sich bei Wurstzugang, neuen oder eingebuchten Tüten, Stornos und Lieferungen.
-        Das bloße Zurückstellen ändert ihn nicht – sonst holte sich die Bestellung ihre gerade freigegebene Ware sofort zurück."""
+        """Fingerabdruck für neue Ware: ändert sich nur bei Wurstzugang (auch Plus-Korrektur) und neu eingebuchten Tüten.
+        Vorbestellungen warten auf neue Ware – Stornos, Lieferungen oder schon vorhandener Bestand wecken sie nicht."""
         z = v.execute("""SELECT (SELECT COALESCE(MAX(id), 0) FROM wurstbewegungen WHERE menge > 0),
-                                (SELECT COALESCE(SUM(menge), 0) FROM wurstbewegungen),
-                                (SELECT COUNT(*) FROM pakete WHERE status = 'lager'),
-                                (SELECT COALESCE(MAX(id), 0) FROM pakete WHERE status = 'lager'),
-                                (SELECT COUNT(*) FROM bestellungen WHERE status = 'storniert')""").fetchone()
+                                (SELECT COALESCE(MAX(id), 0) FROM pakete WHERE status IN ('lager', 'raus'))""").fetchone()
         return "|".join(str(x) for x in z)
 
     def vorbestellungen_bei_zugang(self):
-        """Prüft die Vorbestellungen nur, wenn sich das Lager seit dem letzten Mal verändert hat."""
+        """Prüft die Vorbestellungen nur, wenn seit dem letzten Mal neue Ware ins Lager kam."""
         with self.d._verbindung() as v:
             if not v.execute("SELECT 1 FROM bestellungen WHERE status = 'zurueckgestellt' LIMIT 1").fetchone():
                 return []

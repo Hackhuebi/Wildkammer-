@@ -1310,10 +1310,6 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
                     text += " Tipp: oben „Vorbestellung“ anhaken"
                 return zurueck(("bestellung_neu", {}), text + ".", True)
             if vorbestellung:
-                # Vielleicht reicht es ja schon jetzt
-                aktiv = vk.vorbestellungen_pruefen()
-                if any(a["id"] == b["id"] for a in aktiv):
-                    return redirect(url_for("bestellung", oid=b["id"], m="Alles war schon da – die Bestellung ist gleich aktiv."), 303)
                 return redirect(url_for("bestellung", oid=b["id"], m="Als Vorbestellung gespeichert."), 303)
             return redirect(url_for("bestellung", oid=b["id"], m="Bestellung angelegt."), 303)
         vorlage = """
@@ -1329,7 +1325,8 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
 </div>
 <label class="karte" style="display:flex;gap:12px;align-items:flex-start;margin-top:12px;cursor:pointer">
   <input type="checkbox" name="vorbestellung" value="1" id="vorbestellung" style="width:24px;height:24px;margin:2px 0 0;flex:none">
-  <span><b>Vorbestellung</b><br><span class="leise">Ware fehlt noch. Wird von selbst aktiv, sobald alles im Lager ist.</span></span>
+  <span><b>Vorbestellung</b><br><span class="leise">Reserviert nichts, auch wenn Ware da ist. Wird von selbst aktiv,
+  sobald neue Ware eingebucht ist und alles reicht.</span></span>
 </label>
 <h2>Wurst und Honig</h2>
 <div class="karte rollbar"><table class="knapp">
@@ -1420,8 +1417,9 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   </div>{% endif %}
 </div>
 {% if b.status == 'zurueckgestellt' %}<div class="karte" style="border-color:var(--hinweis)">
-  <p style="margin-top:0"><b>⏳ Vorbestellt.</b> Die Ware ist noch nicht reserviert. Sobald alles frei im Lager ist,
-  wird die Bestellung von selbst aktiv{% if push %} und du bekommst eine Nachricht aufs Handy{% endif %}.</p>
+  <p style="margin-top:0"><b>⏳ Vorbestellt.</b> Die Ware ist noch nicht reserviert. Sobald neue Ware eingebucht ist
+  und alles frei ist, wird die Bestellung von selbst aktiv{% if push %} und du bekommst eine Nachricht aufs Handy{% endif %}.
+  Soll sie schon den jetzigen Bestand bekommen: „Jetzt aktivieren“.</p>
   <table class="knapp">{% for z in bedarf %}<tr><td>{{ z.ware }}</td>
     <td class="zahl">{% if z.frei >= z.braucht %}<span class="ok">✓ {{ z.frei }} frei</span>{% else %}<span class="leise">{{ z.frei }} von {{ z.braucht }} frei</span>{% endif %}</td></tr>{% endfor %}</table>
   <form method="post" action="{{ url_for('bestellung_aktivieren', oid=b.id) }}" style="margin-top:10px"><button class="gross">Jetzt aktivieren</button></form>
@@ -1551,7 +1549,7 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
 {% if b.status == 'offen' %}<h2>Zurückstellen</h2>
 <form class="karte" method="post" action="{{ url_for('bestellung_zurueckstellen', oid=b.id) }}">
   <p class="leise" style="margin-top:0">Ware reicht nicht? Wähle, was warten soll. Das wird eine eigene Vorbestellung
-  für {{ b.kunde }} und gibt die Ware für andere frei. Sie wird von selbst aktiv, sobald alles im Lager ist.</p>
+  für {{ b.kunde }} und gibt die Ware für andere frei. Sie wird von selbst aktiv, sobald neue Ware eingebucht ist und alles reicht.</p>
   <div class="rollbar"><table class="knapp">
   {% for z in b.wurst if z.menge > z.ausgeliefert %}<tr><td class="umbruch">{{ z.produktname }}<br>
     <span class="leise">{{ z.menge - z.ausgeliefert }} noch nicht geliefert</span></td>
@@ -1743,8 +1741,6 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
         vor = str(x.get("vorbestellung", "")).lower() in ("true", "1", "ja", "on")
         b = vk.bestellung_anlegen(x.get("positionen"), kunde_id=x.get("kunde_id"), kunde=x.get("kunde"),
                                   notiz=x.get("notiz", ""), vorbestellung=vor)
-        if vor and any(a["id"] == b["id"] for a in vk.vorbestellungen_pruefen()):
-            return {"angelegt": kurz(vk.bestellung(b["id"])), "hinweis": "Ware war schon da, Bestellung ist gleich aktiv."}
         return {"angelegt": kurz(b)}
 
     def bestellungen_api(x):

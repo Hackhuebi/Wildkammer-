@@ -120,3 +120,22 @@ def test_rest_geliefert_dann_ist_alte_bestellung_fertig(c):
     c.post(f"/bestellungen/{oid}/zurueckstellen", data={f"z{pos}": "2"})
     b = {x["bestellung_id"]: x for x in api(c, "bestellungen", filter="alle")["bestellungen"]}
     assert b[oid]["status"] == "Ausgeliefert" and b[oid]["positionen"] == ["2 × Salami"]
+
+
+def test_vorbestellung_bleibt_trotz_bestand_bis_neue_ware(c):
+    zugang(c, "Salami", 5)
+    tuete(c, "Reh", "Keule", 900)
+    api(c, "kunde_anlegen", name="Fritz")
+    a = api(c, "bestellung_anlegen", kunde="Fritz", vorbestellung="ja", positionen=[{"produkt": "Salami", "menge": 2}])
+    oid = a["angelegt"]["bestellung_id"]
+    assert a["angelegt"]["status"] == "Vorbestellt" and frei(c, "Salami") == 5
+    # Andere Änderungen (Bestellung, Storno, Lieferung) wecken sie nicht
+    api(c, "kunde_anlegen", name="Gerd")
+    g = api(c, "bestellung_anlegen", kunde="Gerd", positionen=[{"wildart": "Reh", "teil": "Keule", "menge": 1}])
+    api(c, "stornieren", bestellung_id=g["angelegt"]["bestellung_id"])
+    c.post("/erinnerung", data={"tage": "0"})
+    assert api(c, "bestellungen", filter="vorbestellt")["anzahl"] == 1
+    # Neue Ware: jetzt aktiv
+    zugang(c, "Salami", 1)
+    assert api(c, "bestellungen", filter="vorbestellt")["anzahl"] == 0
+    assert frei(c, "Salami") == 4

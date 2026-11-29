@@ -161,8 +161,9 @@ Neue Bestellung → Haken „Vorbestellung“: Mengen sind nicht ans Lager gebun
 Offene Bestellung → „Zurückstellen“: Mengen/Tüten wählen → „Auswahl zurückstellen“ macht daraus eine eigene Vorbestellung
 für denselben Kunden (Notiz „Rest aus #…“), der Rest bleibt. „Ganze Bestellung zurückstellen“ nur, solange nichts geliefert ist (ab 2.24.1).
 Vorbestellungen reservieren nichts, zählen nicht zum Umsatz und stehen unter Bestellungen → Vorbestellt und auf Heute.
-Sobald sich das Lager ändert (Wurst eingebucht, Tüte gedruckt, Storno …), prüft das Add-on alle Vorbestellungen,
-die älteste zuerst. Passt die ganze Ware, wird die Bestellung aktiv und reserviert sie; mit eingestelltem Gerät
+Vorbestellungen reservieren auch dann nichts, wenn Ware da ist (ab 2.24.2). Erst wenn neue Ware kommt
+(Wurst eingebucht oder Plus-Korrektur, neue Tüte), prüft das Add-on alle Vorbestellungen, die älteste zuerst.
+Stornos und Lieferungen wecken sie nicht. „Jetzt aktivieren“ nimmt den jetzigen Bestand. Passt die ganze Ware, wird die Bestellung aktiv und reserviert sie; mit eingestelltem Gerät
 (Mehr → Zahlungen) kommt eine Nachricht aufs Handy. Teilweise wird nie aktiviert.
 Per Claude: Bestellung anlegen mit vorbestellung=ja, Werkzeuge „zurückstellen“ und „aktivieren“.
 

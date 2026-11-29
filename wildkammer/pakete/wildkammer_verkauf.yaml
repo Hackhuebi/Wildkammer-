@@ -156,7 +156,7 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_bestellung_anlegen:
       alias: Wildkammer Bestellung anlegen
-      description: "Legt eine Bestellung an und reserviert die Ware. Bestellt werden kann nur, was frei im Lager ist; die ganze Bestellung wird gebucht oder gar nichts. Pfefferbeißer gibt es als 5er-Pack und 10er-Pack, das muss immer klar sein. Honig gibt es als Rapshonig und Lindenhonig im 500-g-Glas, er wird wie Wurst mit produkt bestellt. Fleisch wird in Tüten bestellt (die ältesten passenden zuerst). Ist nicht alles da und will der Nutzer trotzdem bestellen: vorbestellung auf ja. Dann wird nichts reserviert, und die Bestellung wird von selbst aktiv, sobald die ganze Ware frei im Lager ist."
+      description: "Legt eine Bestellung an und reserviert die Ware. Bestellt werden kann nur, was frei im Lager ist; die ganze Bestellung wird gebucht oder gar nichts. Pfefferbeißer gibt es als 5er-Pack und 10er-Pack, das muss immer klar sein. Honig gibt es als Rapshonig und Lindenhonig im 500-g-Glas, er wird wie Wurst mit produkt bestellt. Fleisch wird in Tüten bestellt (die ältesten passenden zuerst). Will der Nutzer vorbestellen (z. B. für die nächste Charge) oder ist nicht alles da: vorbestellung auf ja. Dann wird nichts reserviert, auch wenn Ware da ist; die Bestellung wird von selbst aktiv, sobald neue Ware eingebucht ist und alles reicht."
       mode: queued
       max: 20
       fields:
@@ -340,7 +340,7 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_zurueckstellen:
       alias: Wildkammer Bestellung zurückstellen
-      description: "Stellt eine offene Bestellung ganz oder teilweise zurück: Die reservierte Ware wird für andere frei, das Zurückgestellte wartet als Vorbestellung und wird von selbst aktiv, sobald alles im Lager ist. Ohne positionen die ganze Bestellung (nur wenn noch nichts geliefert ist). Mit positionen nur dieser Teil; er wird eine eigene Vorbestellung für denselben Kunden, der Rest bleibt in der Bestellung. Nur nach Bestätigung des Nutzers."
+      description: "Stellt eine offene Bestellung ganz oder teilweise zurück: Die reservierte Ware wird für andere frei, das Zurückgestellte wartet als Vorbestellung und wird von selbst aktiv, sobald neue Ware eingebucht ist und alles reicht. Ohne positionen die ganze Bestellung (nur wenn noch nichts geliefert ist). Mit positionen nur dieser Teil; er wird eine eigene Vorbestellung für denselben Kunden, der Rest bleibt in der Bestellung. Nur nach Bestätigung des Nutzers."
       mode: queued
       max: 20
       fields:
@@ -372,7 +372,7 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_aktivieren:
       alias: Wildkammer Vorbestellung aktivieren
-      description: Macht eine Vorbestellung sofort aktiv, wenn die ganze Ware frei ist. Sonst kommt zurück, was fehlt.
+      description: Macht eine Vorbestellung sofort aktiv und reserviert den jetzigen Bestand, wenn die ganze Ware frei ist. Sonst kommt zurück, was fehlt. Nur auf Wunsch des Nutzers.
       mode: queued
       max: 20
       fields:
