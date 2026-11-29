@@ -156,6 +156,15 @@ Die App versucht jeden Druck zweimal (der B1 wacht oft erst beim ersten Versuch 
 Mehr → Teilstücke → „Stückzahl an“: Dann druckt „4 mal Schnitzel“ ein Etikett „4x Schnitzel“ (statt vier Etiketten).
 Mehrere Etiketten dann mit „drucke 3 Etiketten Schnitzel“.
 
+## Vorbestellungen (ab 2.24.0)
+Neue Bestellung → Haken „Vorbestellung“: Mengen sind nicht ans Lager gebunden, fehlendes Fleisch unten per Wildart/Teilstück.
+Offene Bestellung → „Zurückstellen“: gibt die reservierte Ware frei (nur, solange nichts geliefert ist).
+Vorbestellungen reservieren nichts, zählen nicht zum Umsatz und stehen unter Bestellungen → Vorbestellt und auf Heute.
+Sobald sich das Lager ändert (Wurst eingebucht, Tüte gedruckt, Storno …), prüft das Add-on alle Vorbestellungen,
+die älteste zuerst. Passt die ganze Ware, wird die Bestellung aktiv und reserviert sie; mit eingestelltem Gerät
+(Mehr → Zahlungen) kommt eine Nachricht aufs Handy. Teilweise wird nie aktiviert.
+Per Claude: Bestellung anlegen mit vorbestellung=ja, Werkzeuge „zurückstellen“ und „aktivieren“.
+
 ## Grenzen
 
 - **Verhörer und Fehlzuordnungen:** Claude kann sich verhören oder einen Kunden falsch zuordnen. Die Rückmeldung nach jeder Buchung ist deine Kontrolle. Ein Fehler lässt sich stornieren, solange nichts geliefert ist.

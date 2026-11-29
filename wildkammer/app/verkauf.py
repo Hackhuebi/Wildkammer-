@@ -101,6 +101,13 @@ CREATE TABLE IF NOT EXISTS wurstpakete (
     raus TEXT,
     grund TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS bestell_wunsch (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bestellung_id INTEGER NOT NULL REFERENCES bestellungen(id),
+    art TEXT NOT NULL,
+    teil TEXT NOT NULL,
+    menge INTEGER NOT NULL CHECK (menge > 0)
+);
 CREATE TABLE IF NOT EXISTS vormerkungen (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     kunde_id INTEGER REFERENCES kunden(id),
@@ -144,17 +151,17 @@ STARTSORTIMENT = [
     ("Knacker", "Packung", 1000), ("Bratwurst", "Packung", 700),
 ]
 
-# Zählt nur Bestellungen, die nicht storniert sind.
+# Zählt nur Bestellungen, die nicht storniert und nicht zurückgestellt (Vorbestellung) sind.
 RESERVIERT_WURST = """
     SELECT COALESCE(SUM(bp.menge - bp.ausgeliefert), 0) FROM bestellpositionen bp
     JOIN bestellungen b ON b.id = bp.bestellung_id
-    WHERE bp.produkt_id = ? AND b.status != 'storniert'
+    WHERE bp.produkt_id = ? AND b.status NOT IN ('storniert', 'zurueckgestellt')
 """
 BESTAND_WURST = "SELECT COALESCE(SUM(menge), 0) FROM wurstbewegungen WHERE produkt_id = ?"
 # Tüten, die schon einer offenen Bestellung gehören.
 FLEISCH_VERGEBEN = """
     SELECT bf.paket_id FROM bestell_fleisch bf JOIN bestellungen b ON b.id = bf.bestellung_id
-    WHERE b.status != 'storniert'
+    WHERE b.status NOT IN ('storniert', 'zurueckgestellt')
 """
 
 _ZAHLWORT = {"fünfer": "5er", "fuenfer": "5er", "zehner": "10er", "fünf": "5er", "zehn": "10er"}
@@ -616,7 +623,9 @@ class Verkauf:
             raise Fehler("positionen_ungueltig", hinweis='JSON-Liste, z. B. [{"produkt": "Salami", "menge": 2}]')
         return roh
 
-    def bestellung_anlegen(self, positionen, kunde_id=None, kunde=None, notiz=""):
+    def bestellung_anlegen(self, positionen, kunde_id=None, kunde=None, notiz="", vorbestellung=False):
+        """vorbestellung=True: ohne Lagerprüfung als zurückgestellte Bestellung speichern. Sie wird von selbst
+        aktiv (reserviert die Ware), sobald alles frei im Lager ist – siehe vorbestellungen_pruefen."""
         k = self._kunde_klaeren(kunde_id, kunde)
         positionen = self.positionen_lesen(positionen)
         wurst, fleisch = {}, []
@@ -636,6 +645,8 @@ class Verkauf:
                 fleisch.append((pos.get("wildart"), pos.get("teil") or pos.get("teilstueck"), menge))
             else:
                 raise Fehler("positionen_ungueltig", hinweis="Jede Position braucht produkt oder wildart und teil")
+        if vorbestellung:
+            return self._vorbestellung_anlegen(k, wurst, fleisch, notiz)
         with self.d._verbindung() as v:
             # Alles wird in einer Sperre geprüft und gebucht: entweder die ganze Bestellung oder nichts.
             gewaehlt = []
@@ -662,6 +673,119 @@ class Verkauf:
                           (oid, paket["id"], self._tuetenpreis(v, paket)))
         return self.bestellung(oid)
 
+    def _vorbestellung_anlegen(self, k, wurst, fleisch, notiz):
+        with self.d._verbindung() as v:
+            c = v.execute("INSERT INTO bestellungen(kunde_id, datum, notiz, erstellt, status) VALUES(?, ?, ?, ?, ?)",
+                          (k["id"], self._heute(), (notiz or "")[:200], self._jetzt(), "zurueckgestellt"))
+            oid = c.lastrowid
+            for pid, menge in wurst.items():
+                p = v.execute("SELECT * FROM wurstprodukte WHERE id = ?", (pid,)).fetchone()
+                v.execute("INSERT INTO bestellpositionen(bestellung_id, produkt_id, produktname, einheit, menge, "
+                          "einzelpreis_cent) VALUES(?, ?, ?, ?, ?, ?)",
+                          (oid, pid, p["name"], p["einheit"], menge, p["preis_cent"]))
+            self._wuensche_speichern(v, oid, fleisch)
+        return self.bestellung(oid)
+
+    def _wuensche_speichern(self, v, oid, fleisch):
+        summe = {}
+        for art, teil, menge in fleisch:
+            art, teil = " ".join((art or "").split()), " ".join((teil or "").split())
+            if not art or not teil:
+                raise Fehler("fleisch_unklar", hinweis="Wildart und Teilstück angeben")
+            schluessel = (_flach(art), _flach(teil))
+            alt = summe.get(schluessel)
+            summe[schluessel] = (art, teil, (alt[2] if alt else 0) + menge)
+        for art, teil, menge in summe.values():
+            v.execute("INSERT INTO bestell_wunsch(bestellung_id, art, teil, menge) VALUES(?, ?, ?, ?)",
+                      (oid, art, teil, menge))
+
+    def zurueckstellen(self, oid):
+        """Offene Bestellung in die Vorbestellungen schieben: Die Ware wird wieder frei für andere.
+        Aus den reservierten Tüten wird ein Wunsch (Wildart, Teilstück, Anzahl)."""
+        with self.d._verbindung() as v:
+            self._offen(v, oid)
+            geliefert = v.execute("SELECT COALESCE(SUM(ausgeliefert), 0) FROM bestellpositionen WHERE bestellung_id = ?",
+                                  (oid,)).fetchone()[0]
+            geliefert += v.execute("SELECT COALESCE(SUM(ausgeliefert), 0) FROM bestell_fleisch WHERE bestellung_id = ?",
+                                   (oid,)).fetchone()[0]
+            if geliefert:
+                raise Fehler("schon_ausgeliefert")
+            tueten = v.execute("SELECT p.art, p.teil FROM bestell_fleisch bf JOIN pakete p ON p.id = bf.paket_id "
+                               "WHERE bf.bestellung_id = ?", (oid,)).fetchall()
+            # Wunsch nach Grundart: "Schwarzwild Frili" -> "Schwarzwild", damit später jede passende Tüte reicht
+            self._wuensche_speichern(v, oid, [(z["art"].split(" ")[0], z["teil"], 1) for z in tueten])
+            v.execute("DELETE FROM bestell_fleisch WHERE bestellung_id = ?", (oid,))
+            v.execute("UPDATE bestellungen SET status = 'zurueckgestellt' WHERE id = ?", (oid,))
+            stand = self._lagerstand(v)
+        self.einstellung_setzen("vorbestellung_lagerstand", stand)
+        return self.bestellung(oid)
+
+    def _aktivieren(self, v, oid):
+        b = v.execute("SELECT * FROM bestellungen WHERE id = ?", (oid,)).fetchone()
+        if not b:
+            raise Fehler("bestellung_unbekannt")
+        if b["status"] != "zurueckgestellt":
+            raise Fehler("keine_vorbestellung", status=b["status"])
+        for z in v.execute("SELECT * FROM bestellpositionen WHERE bestellung_id = ?", (oid,)).fetchall():
+            frei = (v.execute(BESTAND_WURST, (z["produkt_id"],)).fetchone()[0]
+                    - v.execute(RESERVIERT_WURST, (z["produkt_id"],)).fetchone()[0])
+            if frei < z["menge"] - z["ausgeliefert"]:
+                raise Fehler("bestand_nicht_ausreichend", ware=z["produktname"], frei=max(frei, 0),
+                             gewuenscht=z["menge"])
+        gewaehlt = []
+        for w in v.execute("SELECT * FROM bestell_wunsch WHERE bestellung_id = ?", (oid,)).fetchall():
+            gewaehlt += self._fleisch_auswahl(v, w["art"], w["teil"], w["menge"], {g["id"] for g in gewaehlt})
+        for paket in gewaehlt:
+            v.execute("INSERT INTO bestell_fleisch(bestellung_id, paket_id, preis_cent) VALUES(?, ?, ?)",
+                      (oid, paket["id"], self._tuetenpreis(v, paket)))
+        v.execute("DELETE FROM bestell_wunsch WHERE bestellung_id = ?", (oid,))
+        v.execute("UPDATE bestellungen SET status = 'offen' WHERE id = ?", (oid,))
+
+    def aktivieren(self, oid):
+        """Vorbestellung jetzt aktiv machen. Fehler 'bestand_nicht_ausreichend' sagt, was noch fehlt."""
+        with self.d._verbindung() as v:
+            self._aktivieren(v, oid)
+        return self.bestellung(oid)
+
+    def vorbestellungen_pruefen(self):
+        """Macht jede Vorbestellung aktiv, deren Ware jetzt vollständig frei ist – die älteste zuerst.
+        Kann eine ältere noch nicht bedient werden, kommt trotzdem eine jüngere dran, die schon passt."""
+        with self.d._verbindung() as v:
+            ids = [z[0] for z in v.execute("SELECT id FROM bestellungen WHERE status = 'zurueckgestellt' ORDER BY id")]
+        aktiv = []
+        for oid in ids:
+            try:
+                with self.d._verbindung() as v:
+                    self._aktivieren(v, oid)
+            except Fehler:
+                continue
+            aktiv.append(self.bestellung(oid))
+        return aktiv
+
+    def _lagerstand(self, v):
+        """Fingerabdruck fürs Lager: ändert sich bei Wurstzugang, neuen oder eingebuchten Tüten, Stornos und Lieferungen.
+        Das bloße Zurückstellen ändert ihn nicht – sonst holte sich die Bestellung ihre gerade freigegebene Ware sofort zurück."""
+        z = v.execute("""SELECT (SELECT COALESCE(MAX(id), 0) FROM wurstbewegungen WHERE menge > 0),
+                                (SELECT COALESCE(SUM(menge), 0) FROM wurstbewegungen),
+                                (SELECT COUNT(*) FROM pakete WHERE status = 'lager'),
+                                (SELECT COALESCE(MAX(id), 0) FROM pakete WHERE status = 'lager'),
+                                (SELECT COUNT(*) FROM bestellungen WHERE status = 'storniert')""").fetchone()
+        return "|".join(str(x) for x in z)
+
+    def vorbestellungen_bei_zugang(self):
+        """Prüft die Vorbestellungen nur, wenn sich das Lager seit dem letzten Mal verändert hat."""
+        with self.d._verbindung() as v:
+            if not v.execute("SELECT 1 FROM bestellungen WHERE status = 'zurueckgestellt' LIMIT 1").fetchone():
+                return []
+            stand = self._lagerstand(v)
+        if stand == self.einstellung("vorbestellung_lagerstand"):
+            return []
+        aktiv = self.vorbestellungen_pruefen()
+        with self.d._verbindung() as v:
+            stand = self._lagerstand(v)
+        self.einstellung_setzen("vorbestellung_lagerstand", stand)
+        return aktiv
+
     def _bestellungen(self, v, kunde_id=None, filter="offen"):
         sql = "SELECT b.*, k.name AS kunde FROM bestellungen b JOIN kunden k ON k.id = b.kunde_id"
         bed, werte = [], []
@@ -669,7 +793,9 @@ class Verkauf:
             bed.append("b.kunde_id = ?")
             werte.append(kunde_id)
         if filter in ("offen", "unbezahlt", "nicht_ausgeliefert", "abgeschlossen"):
-            bed.append("b.status != 'storniert'")
+            bed.append("b.status NOT IN ('storniert', 'zurueckgestellt')")
+        if filter == "vorbestellt":
+            bed.append("b.status = 'zurueckgestellt'")
         sql += (" WHERE " + " AND ".join(bed) if bed else "") + " ORDER BY b.id DESC"
         aus = []
         for b in v.execute(sql, werte):
@@ -693,16 +819,19 @@ class Verkauf:
             JOIN pakete p ON p.id = bf.paket_id WHERE bf.bestellung_id = ? ORDER BY p.datum, p.id""", (oid,))]
         for f in b["fleisch"]:
             f["code"] = code(f["paket_id"])
+        b["wunsch"] = [dict(z) for z in v.execute("SELECT * FROM bestell_wunsch WHERE bestellung_id = ? ORDER BY id",
+                                                  (oid,))]
         summe = sum(z["menge"] * z["einzelpreis_cent"] for z in b["wurst"])
         summe += sum(f["preis_cent"] or 0 for f in b["fleisch"])
         b["positionen_cent"] = summe
         b["rabatt_cent"] = b.get("rabatt_cent") or 0
         summe = max(summe - b["rabatt_cent"], 0)
-        b["preis_offen"] = any(f["preis_cent"] is None for f in b["fleisch"])
+        # Gewünschte Tüten einer Vorbestellung haben noch kein Gewicht, also noch keinen Preis
+        b["preis_offen"] = any(f["preis_cent"] is None for f in b["fleisch"]) or bool(b["wunsch"])
         b["summe_cent"] = summe
         b["bezahlt_cent"] = v.execute("SELECT COALESCE(SUM(betrag_cent), 0) FROM zahlungen WHERE bestellung_id = ?",
                                       (oid,)).fetchone()[0]
-        b["offen_cent"] = 0 if b["status"] == "storniert" else max(summe - b["bezahlt_cent"], 0)
+        b["offen_cent"] = 0 if b["status"] in ("storniert", "zurueckgestellt") else max(summe - b["bezahlt_cent"], 0)
         # 0-€-Bestellungen gelten erst als bezahlt, wenn jemand "bezahlt" getippt hat (vergessener Preis fällt sonst nicht auf)
         b["bezahlt"] = (b["status"] != "storniert" and b["bezahlt_cent"] >= summe and not b["preis_offen"]
                         and (summe > 0 or bool(b.get("quittiert"))))
@@ -821,7 +950,7 @@ class Verkauf:
                 if geliefert:
                     raise Fehler("schon_ausgeliefert", bestellung_id=oid)
             for oid in ids:
-                for tabelle in ("zahlungen", "auslieferungen", "bestellpositionen", "bestell_fleisch"):
+                for tabelle in ("zahlungen", "auslieferungen", "bestellpositionen", "bestell_fleisch", "bestell_wunsch"):
                     v.execute(f"DELETE FROM {tabelle} WHERE bestellung_id = ?", (oid,))
                 v.execute("DELETE FROM bestellungen WHERE id = ?", (oid,))
             return len(ids)
@@ -1258,7 +1387,7 @@ class Verkauf:
         art = {p["id"]: p["kategorie"] for p in self.produkte(nur_aktiv=False)}
         with self.d._verbindung() as v:
             alle = [b for b in self._bestellungen(v, filter="alle")
-                    if b["status"] != "storniert" and von <= b["datum"] <= bis]
+                    if b["status"] not in ("storniert", "zurueckgestellt") and von <= b["datum"] <= bis]
             zahlungen = v.execute(
                 "SELECT z.datum, z.betrag_cent FROM zahlungen z JOIN bestellungen b ON b.id = z.bestellung_id "
                 "WHERE b.status != 'storniert' AND substr(z.datum, 1, 10) BETWEEN ? AND ?", (von, bis)).fetchall()
@@ -1315,7 +1444,8 @@ class Verkauf:
     def kunden_historie(self, kid):
         """Was hat der Kunde wann gekauft: Kennzahlen, Produkte gesamt und Summen je Jahr (ohne Stornos)."""
         with self.d._verbindung() as v:
-            liste = [b for b in self._bestellungen(v, filter="alle", kunde_id=kid) if b["status"] != "storniert"]
+            liste = [b for b in self._bestellungen(v, filter="alle", kunde_id=kid)
+                     if b["status"] not in ("storniert", "zurueckgestellt")]
         produkte, jahre = {}, {}
         for b in liste:
             j = jahre.setdefault(b["datum"][:4], {"anzahl": 0, "umsatz_cent": 0})
@@ -1345,7 +1475,7 @@ class Verkauf:
     def umsatz(self):
         with self.d._verbindung() as v:
             alle = self._bestellungen(v, filter="alle")
-        gueltig = [b for b in alle if b["status"] != "storniert"]
+        gueltig = [b for b in alle if b["status"] not in ("storniert", "zurueckgestellt")]
         return {
             "bestellungen": len(gueltig),
             "umsatz_cent": sum(b["summe_cent"] for b in gueltig),
@@ -1353,4 +1483,5 @@ class Verkauf:
             "offen_cent": sum(b["offen_cent"] for b in gueltig),
             "nicht_ausgeliefert": sum(1 for b in gueltig if b["status"] == "offen"),
             "preis_offen": sum(1 for b in gueltig if b["preis_offen"]),
+            "vorbestellt": sum(1 for b in alle if b["status"] == "zurueckgestellt"),
         }

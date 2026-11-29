@@ -3,6 +3,7 @@ import re
 from flask import abort, jsonify, redirect, render_template_string, request, url_for
 
 from db import Fehler, code
+import erinnerung
 import teile
 from verkauf import KATEGORIEN, Verkauf, euro, wurst_code
 
@@ -29,6 +30,7 @@ FEHLERTEXT = {
     "bestellung_storniert": "Die Bestellung ist storniert",
     "teilweise_geliefert": "Es wurde schon ein Teil geliefert. Bitte erst die Lieferung zurücknehmen",
     "erst_stornieren": "Nur stornierte Bestellungen können gelöscht werden",
+    "keine_vorbestellung": "Das ist keine Vorbestellung",
     "gleicher_kunde": "Bitte einen anderen Kunden wählen",
     "kunde_unbekannt": "Kunde unbekannt",
     "packung_unbekannt": "Diese Packung gibt es nicht",
@@ -131,7 +133,7 @@ SKRIPT = """<script>
 })();
 </script>"""
 
-TEXT_STATUS = {"offen": "Offen", "ausgeliefert": "Ausgeliefert", "storniert": "Storniert"}
+TEXT_STATUS = {"offen": "Offen", "ausgeliefert": "Ausgeliefert", "storniert": "Storniert", "zurueckgestellt": "Vorbestellt"}
 
 
 def kurz(b):
@@ -139,6 +141,7 @@ def kurz(b):
     posten = [f"{z['menge']} × {z['produktname']}" for z in b["wurst"]]
     posten += [f"{f['art']} {f['teil']} ({f['code']}"
                + (f", {f['gewicht_g']} g" if f["gewicht_g"] else "") + ")" for f in b["fleisch"]]
+    posten += [f"{w['menge']} × {w['art']} {w['teil']} (Vorbestellung, Tüte noch nicht zugeteilt)" for w in b.get("wunsch", [])]
     return {
         "bestellung_id": b["id"], "kunde": b["kunde"], "datum": b["datum"],
         "status": TEXT_STATUS.get(b["status"], b["status"]), "positionen": posten,
@@ -279,6 +282,16 @@ Alles wird zusammen gebucht oder gar nichts.</p>
     # ======================= Heute =======================
     KNAPP = 5  # ab weniger freien Packungen oder Gläsern gilt eine Ware als knapp
 
+    @app.after_request
+    def _vorbestellungen_nach_zugang(antwort):
+        # Nach jeder Änderung (auch per Sprache/Claude, die laufen über die API) schauen, ob Vorbestellungen jetzt passen
+        if request.method == "POST" and not app.config.get("VORBESTELLUNG_AUS"):
+            try:
+                erinnerung.vorbestellungen(vk)
+            except Exception as fehler:
+                print("Wildkammer: Vorbestellungen prüfen fehlgeschlagen:", fehler)
+        return antwort
+
     @app.get("/")
     def heute():
         offen = vk.bestellungen("nicht_ausgeliefert")
@@ -302,8 +315,11 @@ Alles wird zusammen gebucht oder gar nichts.</p>
   <p class="leise" style="margin:10px 0 0">Für {{ pliste|map(attribute='kunde')|join(', ') }} · <span style="color:var(--akzent);font-weight:650">Öffnen ›</span></p>
 </a>{% endif %}
 """,
-            "hinweise": """{% if entwuerfe or alte or knapp or faellig %}<h2>Hinweise</h2>
+            "hinweise": """{% if entwuerfe or alte or knapp or faellig or vorbestellt %}<h2>Hinweise</h2>
 <div class="karte" style="padding:4px 14px"><ul class="menue">
+  {% if vorbestellt %}<li><a href="{{ url_for('bestellungen', filter='vorbestellt') }}"><span class="marke">{{ vorbestellt|length }}</span>
+    <span>{{ 'Vorbestellung wartet' if vorbestellt|length == 1 else 'Vorbestellungen warten' }} auf Ware<br>
+    <span class="leise" style="font-weight:400">{% for b in vorbestellt %}{{ b.kunde }}{{ ', ' if not loop.last }}{% endfor %}</span></span></a></li>{% endif %}
   {% if faellig %}<li><a href="{{ url_for('erinnerung_seite') }}"><span class="marke warn">{{ faellig|length }}</span>
     <span>{{ 'Lieferung' if faellig|length == 1 else 'Lieferungen' }} seit über {{ erinnerung_tage }} Tagen unbezahlt<br>
     <span class="leise" style="font-weight:400">{% for b in faellig %}{{ b.kunde }}{{ ', ' if not loop.last }}{% endfor %}</span></span></a></li>{% endif %}
@@ -353,7 +369,7 @@ Alles wird zusammen gebucht oder gar nichts.</p>
         erinnerung_tage = int(vk.einstellung("erinnerung_tage") or 0)
         return seite(vorlage, "Heute", faellig=vk.ueberfaellig(erinnerung_tage) if erinnerung_tage else [],
                      erinnerung_tage=erinnerung_tage, notizen=vk.vormerkungen(anzahl=5), notiz_zurueck="heute", pliste=pliste, pwurst=pwurst, pfleisch=pfleisch, offen=offen, produkte=produkte, knapp=knapp, schulden=schulden,
-                     im_lager=im_lager, entwuerfe=d.entwuerfe(), alte=d.alte_tueten(),
+                     im_lager=im_lager, entwuerfe=d.entwuerfe(), alte=d.alte_tueten(), vorbestellt=vk.bestellungen("vorbestellt"),
                      datum_text=f"{tage[jetzt.weekday()]}, {jetzt:%d.%m.%Y}")
 
     STARTSEITE = [("packliste", "Packliste"), ("hinweise", "Hinweise"), ("zahlen", "Kennzahlen"),
@@ -1205,10 +1221,11 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
 <tr><th>Bestellung</th><th class="zahl">Summe</th><th>Status</th></tr>
 {% for b in liste %}<tr>
   <td class="umbruch"><a href="{{ url_for('bestellung', oid=b.id) }}"><b>{{ b.kunde }}</b></a><br>
-    <span class="posten">{% for z in b.wurst %}{{ z.menge }}× {{ z.produktname }}{{ ', ' if not loop.last or b.fleisch }}{% endfor %}{% for f in b.fleisch %}{{ f.art }} {{ f.teil }}{{ ', ' if not loop.last }}{% endfor %}</span><br>
+    <span class="posten">{% for z in b.wurst %}{{ z.menge }}× {{ z.produktname }}{{ ', ' if not loop.last or b.fleisch }}{% endfor %}{% for f in b.fleisch %}{{ f.art }} {{ f.teil }}{{ ', ' if not loop.last or b.wunsch }}{% endfor %}{% for w in b.wunsch %}{{ w.menge }}× {{ w.art }} {{ w.teil }}{{ ', ' if not loop.last }}{% endfor %}</span><br>
     <span class="leise">#{{ b.id }} · {{ de(b.datum) }}</span></td>
   <td class="zahl">{{ euro(b.summe_cent) }}{% if b.preis_offen %} +{% endif %}</td>
-  <td><div class="status">{% if b.status == 'storniert' %}<span class="leise">storniert</span>{% else %}
+  <td><div class="status">{% if b.status == 'storniert' %}<span class="leise">storniert</span>
+      {% elif b.status == 'zurueckgestellt' %}<span style="color:var(--hinweis)">⏳ vorbestellt</span>{% else %}
       {% if b.bezahlt %}<span class="ok">✓ bezahlt</span>
       {% elif b.preis_offen %}<span class="leise">Preis offen</span>
       {% else %}<form method="post" action="{{ url_for('bestellung_bezahlt', oid=b.id) }}">
@@ -1224,7 +1241,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
     @app.get("/bestellungen")
     def bestellungen():
         f = request.args.get("filter", "offen")
-        if f not in ("offen", "unbezahlt", "nicht_ausgeliefert", "abgeschlossen", "alle"):
+        if f not in ("offen", "unbezahlt", "nicht_ausgeliefert", "abgeschlossen", "vorbestellt", "alle"):
             f = "offen"
         vorlage = """
 <div class="karte zahlen">
@@ -1238,7 +1255,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
 <div class="zeile" style="margin:12px 0"><a class="knopf" href="{{ url_for('bestellung_neu') }}">Neue Bestellung</a>
   <a class="knopf" href="{{ url_for('packliste') }}">Packliste</a>
   <a class="knopf" href="{{ url_for('notizen') }}">Notizen{% if anzahl_notizen %} ({{ anzahl_notizen }}){% endif %}</a></div>
-<div class="reiter">{% for w, n in [('offen','Offen'),('unbezahlt','Unbezahlt'),('nicht_ausgeliefert','Nicht ausgeliefert'),('abgeschlossen','Abgeschlossen'),('alle','Alle')] %}
+<div class="reiter">{% for w, n in [('offen','Offen'),('unbezahlt','Unbezahlt'),('nicht_ausgeliefert','Nicht ausgeliefert'),('vorbestellt','Vorbestellt' ~ (' (%d)' % u.vorbestellt if u.vorbestellt else '')),('abgeschlossen','Abgeschlossen'),('alle','Alle')] %}
 <a class="{{ 'an' if filter == w }}" href="{{ url_for('bestellungen', filter=w) }}">{{ n }}</a>{% endfor %}</div>
 {% set liste = bestellungen %}""" + TABELLE
         def rang(b):
@@ -1246,6 +1263,8 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
             # Dann: beides offen. Unten: erledigt und storniert. Innerhalb bleibt die bisherige Reihenfolge.
             if b["status"] == "storniert":
                 return 3
+            if b["status"] == "zurueckgestellt":
+                return 2
             geliefert = b["status"] == "ausgeliefert"
             if geliefert != b["bezahlt"]:
                 return 0
@@ -1268,18 +1287,33 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
                 if schluessel.startswith("f:") and n.strip() not in ("", "0") and schluessel.count(":") >= 2:
                     _, art, teil = schluessel.split(":", 2)
                     positionen.append({"wildart": art, "teil": teil, "menge": n.strip()})
+            vorbestellung = f.get("vorbestellung") == "1"
+            if vorbestellung:
+                for i in range(3):
+                    art, teil, n = (f.get(f"x_art{i}", "").strip(), f.get(f"x_teil{i}", "").strip(),
+                                    f.get(f"x_menge{i}", "").strip())
+                    if art and teil and n not in ("", "0"):
+                        positionen.append({"wildart": art, "teil": teil, "menge": n})
             if not positionen:
                 return zurueck(("bestellung_neu", {}), "Bitte mindestens eine Menge eingeben.", True)
             try:
                 kid = f.get("kunde")
                 if kid == "neu":
                     kid, _ = vk.kunde_anlegen(f.get("neuer_kunde"))
-                b = vk.bestellung_anlegen(positionen, kunde_id=kid)
+                b = vk.bestellung_anlegen(positionen, kunde_id=kid, vorbestellung=vorbestellung)
             except Fehler as e:
                 text = FEHLERTEXT.get(e.kennwort, e.kennwort)
                 if "ware" in e.info:
                     text += f": {e.info['ware']} (frei: {e.info.get('frei', '?')})"
+                if e.kennwort == "bestand_nicht_ausreichend":
+                    text += " Tipp: oben „Vorbestellung“ anhaken"
                 return zurueck(("bestellung_neu", {}), text + ".", True)
+            if vorbestellung:
+                # Vielleicht reicht es ja schon jetzt
+                aktiv = vk.vorbestellungen_pruefen()
+                if any(a["id"] == b["id"] for a in aktiv):
+                    return redirect(url_for("bestellung", oid=b["id"], m="Alles war schon da – die Bestellung ist gleich aktiv."), 303)
+                return redirect(url_for("bestellung", oid=b["id"], m="Als Vorbestellung gespeichert."), 303)
             return redirect(url_for("bestellung", oid=b["id"], m="Bestellung angelegt."), 303)
         vorlage = """
 <a class="zurueck" href="{{ url_for('bestellungen') }}">{{ pfeil|safe }} Zurück zu den Bestellungen</a>
@@ -1292,6 +1326,10 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   <label id="neuer-kunde" {{ 'hidden' if vorauswahl }}>Name des neuen Kunden<input name="neuer_kunde" maxlength="80"
     autocomplete="off" {{ 'autofocus' if not vorauswahl }}></label>
 </div>
+<label class="karte" style="display:flex;gap:12px;align-items:flex-start;margin-top:12px;cursor:pointer">
+  <input type="checkbox" name="vorbestellung" value="1" id="vorbestellung" style="width:24px;height:24px;margin:2px 0 0;flex:none">
+  <span><b>Vorbestellung</b><br><span class="leise">Ware fehlt noch. Wird von selbst aktiv, sobald alles im Lager ist.</span></span>
+</label>
 <h2>Wurst und Honig</h2>
 <div class="karte rollbar"><table class="knapp">
 {% for p in produkte %}{% if loop.first or p.kategorie != loop.previtem.kategorie %}
@@ -1304,14 +1342,45 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
 <td><input name="f:{{ g.art }}:{{ g.teil }}" type="number" min="0" max="{{ g.anzahl }}" inputmode="numeric"
   data-stepper data-leer placeholder="0" aria-label="{{ g.art }} {{ g.teil }}"></td></tr>
 {% else %}<tr><td colspan="2" class="leise">Kein freies Fleisch im Lager.</td></tr>{% endfor %}</table></div>
-<p><button class="gross">Bestellung speichern</button></p>
-</form>"""
+<div id="vor-fleisch" hidden>
+<h2>Fleisch, das noch fehlt</h2>
+<div class="karte">{% for i in range(3) %}<div class="form-zeile" style="{{ 'margin-top:10px' if not loop.first }}">
+  <label>Wildart<select name="x_art{{ i }}"><option value="">–</option>{% for a in arten %}<option>{{ a }}</option>{% endfor %}</select></label>
+  <label>Teilstück<select name="x_teil{{ i }}"><option value="">–</option>{% for x in teilliste %}<option>{{ x }}</option>{% endfor %}</select></label>
+  <div class="feld">Tüten<input name="x_menge{{ i }}" type="number" min="0" max="50" inputmode="numeric" data-stepper data-leer placeholder="0"
+    aria-label="Anzahl Tüten"></div></div>{% endfor %}
+</div></div>
+<p><button class="gross" id="speichern">Bestellung speichern</button></p>
+</form>
+<script>
+(function () {
+  var h = document.getElementById("vorbestellung"), extra = document.getElementById("vor-fleisch");
+  var felder = Array.prototype.slice.call(document.querySelectorAll('input[name^="w"], input[name^="f:"]'));
+  felder.forEach(function (i) { i.dataset.max = i.max; i.dataset.aus = i.disabled ? "1" : ""; });
+  function setzen() {
+    var vor = h.checked;
+    extra.hidden = !vor;
+    document.getElementById("speichern").textContent = vor ? "Vorbestellung speichern" : "Bestellung speichern";
+    felder.forEach(function (i) {
+      i.max = vor ? 100 : i.dataset.max;
+      i.disabled = vor ? false : i.dataset.aus === "1";
+      i.dispatchEvent(new Event("grenze"));
+    });
+  }
+  h.addEventListener("change", setzen);
+})();
+</script>"""
         try:
             vor = int(request.args.get("kunde", 0))
         except ValueError:
             vor = 0
+        arten = ["Schwarzwild", "Reh", "Rotwild", "Damwild"]
+        for g in vk.fleisch_frei():
+            if g["art"].split(" ")[0] not in arten:
+                arten.append(g["art"].split(" ")[0])
+        teilliste = list(dict.fromkeys(teile.STANDARD + [x["name"] for x in vk.teilstuecke()]))
         return seite(vorlage, "Neue Bestellung", kunden=vk.kunden(), produkte=vk.produkte(),
-                     fleisch=vk.fleisch_frei(), vorauswahl=vor)
+                     fleisch=vk.fleisch_frei(), vorauswahl=vor, arten=arten, teilliste=teilliste)
 
     @app.get("/bestellungen/<int:oid>")
     def bestellung(oid):
@@ -1333,12 +1402,14 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
     <span class="leise"><a href="{{ url_for('tuete', nummer=f.paket_id) }}">{{ f.code }}</a>
     · {{ (f.gewicht_g ~ ' g') if f.gewicht_g else 'ohne Gewicht' }} · {{ 'geliefert' if f.ausgeliefert else 'nicht geliefert' }}</span></td>
     <td class="zahl">{{ euro(f.preis_cent) }}</td></tr>{% endfor %}
+  {% for w in b.wunsch %}<tr><td class="umbruch">{{ w.menge }} × {{ w.art }} {{ w.teil }}<br>
+    <span class="leise">Tüte{{ 'n' if w.menge > 1 }} noch nicht zugeteilt · Preis nach Gewicht</span></td><td class="zahl">–</td></tr>{% endfor %}
   {% if b.rabatt_cent %}<tr><td>Rabatt</td><td class="zahl">− {{ euro(b.rabatt_cent) }}</td></tr>{% endif %}
   <tr><th>Gesamt</th><th class="zahl">{{ euro(b.summe_cent) }}</th></tr>
   </table></div>
-  <p>Bezahlt {{ euro(b.bezahlt_cent) }} · Offen <b>{{ euro(b.offen_cent) }}</b>
-     {% if b.preis_offen %}<br><span class="leise">Für einige Tüten fehlt Kilopreis oder Gewicht.</span>{% endif %}</p>
-  {% if b.status != 'storniert' %}
+  {% if b.status != 'zurueckgestellt' %}<p>Bezahlt {{ euro(b.bezahlt_cent) }} · Offen <b>{{ euro(b.offen_cent) }}</b>
+     {% if b.preis_offen %}<br><span class="leise">Für einige Tüten fehlt Kilopreis oder Gewicht.</span>{% endif %}</p>{% endif %}
+  {% if b.status not in ('storniert', 'zurueckgestellt') %}
   <div class="zeile">
     {% if not b.bezahlt and not b.preis_offen %}<form method="post" action="{{ url_for('bestellung_bezahlt', oid=b.id) }}">
       <button class="gross">Als bezahlt markieren</button></form>{% endif %}
@@ -1347,7 +1418,14 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
       <button class="gross neben">Alles ausliefern</button></form>{% endif %}
   </div>{% endif %}
 </div>
-{% if b.status != 'storniert' and not b.bezahlt and b.offen_cent > 0 %}
+{% if b.status == 'zurueckgestellt' %}<div class="karte" style="border-color:var(--hinweis)">
+  <p style="margin-top:0"><b>⏳ Vorbestellt.</b> Die Ware ist noch nicht reserviert. Sobald alles frei im Lager ist,
+  wird die Bestellung von selbst aktiv{% if push %} und du bekommst eine Nachricht aufs Handy{% endif %}.</p>
+  <table class="knapp">{% for z in bedarf %}<tr><td>{{ z.ware }}</td>
+    <td class="zahl">{% if z.frei >= z.braucht %}<span class="ok">✓ {{ z.frei }} frei</span>{% else %}<span class="leise">{{ z.frei }} von {{ z.braucht }} frei</span>{% endif %}</td></tr>{% endfor %}</table>
+  <form method="post" action="{{ url_for('bestellung_aktivieren', oid=b.id) }}" style="margin-top:10px"><button class="gross">Jetzt aktivieren</button></form>
+</div>{% endif %}
+{% if b.status not in ('storniert', 'zurueckgestellt') and not b.bezahlt and b.offen_cent > 0 %}
 <h2>PayPal</h2>
 {% if paypal_link %}<div class="karte">
   <p style="margin-top:0;word-break:break-all"><a href="{{ paypal_link }}">{{ paypal_link }}</a></p>
@@ -1380,7 +1458,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
 {% else %}<div class="karte"><p class="leise" style="margin:0">Trag einmal deinen PayPal.me-Namen unter
   <a href="{{ url_for('erinnerung_seite') }}">Mehr → Zahlungen</a> ein, dann steht hier ein Link mit dem Betrag.</p></div>{% endif %}
 {% endif %}
-{% if b.status != 'storniert' and not b.bezahlt %}
+{% if b.status not in ('storniert', 'zurueckgestellt') and not b.bezahlt %}
 <h2>Zahlung</h2>
 <form class="karte" method="post" action="{{ url_for('bestellung_erhalten', oid=b.id) }}">
   <div class="form-zeile">
@@ -1395,7 +1473,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
     <button class="neben" name="art" value="teil">Nur Teilzahlung</button>
   </div>
 </form>{% endif %}
-{% if b.status != 'storniert' %}<details class="karte" style="margin-top:22px"><summary><b>Rabatt von Hand ändern</b>
+{% if b.status not in ('storniert', 'zurueckgestellt') %}<details class="karte" style="margin-top:22px"><summary><b>Rabatt von Hand ändern</b>
   {% if b.rabatt_cent %}<span class="leise" style="margin-left:8px">jetzt {{ euro(b.rabatt_cent) }}</span>{% endif %}</summary>
 <form class="form-zeile" method="post" action="{{ url_for('bestellung_rabatt', oid=b.id) }}">
   <label>Rabatt auf die ganze Bestellung (€)<input name="rabatt" inputmode="decimal"
@@ -1469,11 +1547,17 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
 <form class="karte" method="post" action="{{ url_for('bestellung_loeschen', oid=b.id) }}"
   onsubmit="return confirm('Bestellung #{{ b.id }} endgültig löschen? Auch ihre Zahlungen werden gelöscht.')">
   <button class="gefahr">Bestellung löschen</button></form>{% endif %}
-{% if b.status == 'offen' %}<h2>Stornieren</h2>
+{% if b.status == 'offen' and not geliefert_teil %}<h2>Zurückstellen</h2>
+<form class="karte" method="post" action="{{ url_for('bestellung_zurueckstellen', oid=b.id) }}"
+  onsubmit="return confirm('Bestellung #{{ b.id }} zurückstellen? Die reservierte Ware wird für andere frei.')">
+  <p class="leise">Ware reicht nicht für alle? Dann gibt diese Bestellung ihre Ware frei und wartet als Vorbestellung.
+  Sie wird von selbst wieder aktiv, sobald alles im Lager ist. Tüten werden dann neu zugeteilt.</p>
+  <button class="neben">Zurückstellen</button></form>{% endif %}
+{% if b.status in ('offen', 'zurueckgestellt') %}<h2>Stornieren</h2>
 <form class="karte" method="post" action="{{ url_for('bestellung_storno', oid=b.id) }}"
   onsubmit="return confirm('Bestellung #{{ b.id }} wirklich stornieren?')">
-  <p class="leise">Die reservierte Ware wird wieder frei. Zahlungen bleiben gespeichert.</p>
-  <button class="gefahr">Bestellung stornieren</button></form>{% endif %}"""
+  <p class="leise">{% if b.status == 'zurueckgestellt' %}Die Vorbestellung wird gestrichen.{% else %}Die reservierte Ware wird wieder frei.{% endif %} Zahlungen bleiben gespeichert.</p>
+  <button class="gefahr">{{ 'Vorbestellung stornieren' if b.status == 'zurueckgestellt' else 'Bestellung stornieren' }}</button></form>{% endif %}"""
         geliefert_teil = b["status"] == "offen" and (any(z["ausgeliefert"] for z in b["wurst"])
                                                       or any(f["ausgeliefert"] for f in b["fleisch"]))
         link = b["paypal_link"]
@@ -1483,9 +1567,38 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
         paypal_text = (f"Hallo {vorname}, für deine Bestellung ({posten}) sind noch {euro(b['offen_cent'])} offen. "
                        f"Du kannst gern per PayPal zahlen: {link} Danke!") if link else ""
         return seite(vorlage, f"Bestellung {oid}", b=b, geliefert_teil=geliefert_teil,
-                     paypal_link=link, paypal_text=paypal_text,
+                     paypal_link=link, paypal_text=paypal_text, bedarf=_bedarf(b) if b["status"] == "zurueckgestellt" else [],
+                     push=bool(vk.einstellung("erinnerung_ziel")),
                      produkte=vk.produkte() if b["status"] == "offen" else [],
                      fleisch=vk.fleisch_frei() if b["status"] == "offen" else [])
+
+    def _bedarf(b):
+        """Was eine Vorbestellung braucht und was davon gerade frei ist."""
+        frei_wurst = {p["id"]: p["frei"] for p in vk.produkte(nur_aktiv=False)}
+        aus = [{"ware": f"{z['menge']}× {z['produktname']}", "braucht": z["menge"], "frei": max(frei_wurst.get(z["produkt_id"], 0), 0)}
+               for z in b["wurst"]]
+        tueten = vk.fleisch_frei()
+        for w in b["wunsch"]:
+            a, t_ = w["art"].casefold(), w["teil"].casefold()
+            frei = sum(g["anzahl"] for g in tueten if g["teil"].casefold() == t_
+                       and (g["art"].casefold() == a or g["art"].casefold().startswith(a + " ")))
+            aus.append({"ware": f"{w['menge']}× {w['art']} {w['teil']}", "braucht": w["menge"], "frei": frei})
+        return aus
+
+    @app.post("/bestellungen/<int:oid>/zurueckstellen")
+    def bestellung_zurueckstellen(oid):
+        return _aktion(oid, lambda: vk.zurueckstellen(oid), f"#{oid} zurückgestellt – die Ware ist wieder frei.")
+
+    @app.post("/bestellungen/<int:oid>/aktivieren")
+    def bestellung_aktivieren(oid):
+        try:
+            vk.aktivieren(oid)
+        except Fehler as e:
+            text = FEHLERTEXT.get(e.kennwort, e.kennwort)
+            if "ware" in e.info:
+                text += f": {e.info['ware']} (frei: {e.info.get('frei', '?')})"
+            return _mit_meldung(url_for("bestellung", oid=oid), text + ".", True)
+        return _mit_meldung(url_for("bestellung", oid=oid), "Aktiv – die Ware ist jetzt reserviert.")
 
     def _ziel_nach(oid):
         z = request.form.get("zurueck", "")
@@ -1604,8 +1717,11 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
         return {"wurst": wurst, "fleisch": fleisch}
 
     def bestellung_api(x):
+        vor = str(x.get("vorbestellung", "")).lower() in ("true", "1", "ja", "on")
         b = vk.bestellung_anlegen(x.get("positionen"), kunde_id=x.get("kunde_id"), kunde=x.get("kunde"),
-                                  notiz=x.get("notiz", ""))
+                                  notiz=x.get("notiz", ""), vorbestellung=vor)
+        if vor and any(a["id"] == b["id"] for a in vk.vorbestellungen_pruefen()):
+            return {"angelegt": kurz(vk.bestellung(b["id"])), "hinweis": "Ware war schon da, Bestellung ist gleich aktiv."}
         return {"angelegt": kurz(b)}
 
     def bestellungen_api(x):
@@ -1690,6 +1806,8 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
             else vk.zahlung(bestellnummer(x), x.get("betrag"), x.get("methode", "")))},
         "ausgeliefert": lambda x: {"bestellung": kurz(vk.ausliefern(bestellnummer(x)))},
         "stornieren": lambda x: {"bestellung": kurz(vk.stornieren(bestellnummer(x)))},
+        "zurueckstellen": lambda x: {"bestellung": kurz(vk.zurueckstellen(int(bestellnummer(x))))},
+        "aktivieren": lambda x: {"bestellung": kurz(vk.aktivieren(int(bestellnummer(x))))},
         "wurst_zugang": lambda x: wurst_api(x, "zugang"),
         "wurst_korrektur": lambda x: wurst_api(x, "korrektur"),
         "wurst_entnahme": lambda x: wurst_api(x, "entnahme"),

@@ -156,7 +156,7 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_bestellung_anlegen:
       alias: Wildkammer Bestellung anlegen
-      description: Legt eine Bestellung an und reserviert die Ware. Bestellt werden kann nur, was frei im Lager ist; die ganze Bestellung wird gebucht oder gar nichts. Pfefferbeißer gibt es als 5er-Pack und 10er-Pack, das muss immer klar sein. Honig gibt es als Rapshonig und Lindenhonig im 500-g-Glas, er wird wie Wurst mit produkt bestellt. Fleisch wird in Tüten bestellt (die ältesten passenden zuerst).
+      description: "Legt eine Bestellung an und reserviert die Ware. Bestellt werden kann nur, was frei im Lager ist; die ganze Bestellung wird gebucht oder gar nichts. Pfefferbeißer gibt es als 5er-Pack und 10er-Pack, das muss immer klar sein. Honig gibt es als Rapshonig und Lindenhonig im 500-g-Glas, er wird wie Wurst mit produkt bestellt. Fleisch wird in Tüten bestellt (die ältesten passenden zuerst). Ist nicht alles da und will der Nutzer trotzdem bestellen: vorbestellung auf ja. Dann wird nichts reserviert, und die Bestellung wird von selbst aktiv, sobald die ganze Ware frei im Lager ist."
       mode: queued
       max: 20
       fields:
@@ -188,11 +188,20 @@ wildkammer_verkauf:
           required: false
           selector:
             text:
+        vorbestellung:
+          name: vorbestellung
+          description: ja = Vorbestellung ohne Lagerprüfung (Ware fehlt noch)
+          required: false
+          selector:
+            select:
+              options:
+              - nein
+              - ja
       sequence:
       - action: rest_command.wildkammer_verkauf
         data:
           aktion: bestellung_anlegen
-          daten: "{{ {'kunde_id': kunde_id | default(''), 'kunde': kunde | default(''), 'positionen': positionen | default(''), 'notiz': notiz | default('')} }}"
+          daten: "{{ {'kunde_id': kunde_id | default(''), 'kunde': kunde | default(''), 'positionen': positionen | default(''), 'notiz': notiz | default(''), 'vorbestellung': vorbestellung | default('')} }}"
         response_variable: antwort
       - variables:
           ergebnis: "{{ antwort.content }}"
@@ -200,13 +209,13 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_bestellungen:
       alias: Wildkammer Bestellungen
-      description: "Listet Bestellungen mit Positionen, Summe, bezahlt und offen. Filter: offen (Standard, alles was noch nicht bezahlt oder nicht ausgeliefert ist), unbezahlt, nicht_ausgeliefert, abgeschlossen oder alle."
+      description: "Listet Bestellungen mit Positionen, Summe, bezahlt und offen. Filter: offen (Standard, alles was noch nicht bezahlt oder nicht ausgeliefert ist), unbezahlt, nicht_ausgeliefert, vorbestellt (wartet auf Ware), abgeschlossen oder alle."
       mode: queued
       max: 20
       fields:
         filter:
           name: filter
-          description: offen, unbezahlt, nicht_ausgeliefert, abgeschlossen (bezahlt und geliefert) oder alle
+          description: offen, unbezahlt, nicht_ausgeliefert, vorbestellt, abgeschlossen (bezahlt und geliefert) oder alle
           required: false
           selector:
             select:
@@ -214,6 +223,7 @@ wildkammer_verkauf:
               - offen
               - unbezahlt
               - nicht_ausgeliefert
+              - vorbestellt
               - abgeschlossen
               - alle
         kunde:
@@ -322,6 +332,56 @@ wildkammer_verkauf:
       - action: rest_command.wildkammer_verkauf
         data:
           aktion: stornieren
+          daten: "{{ {'bestellung_id': bestellung_id | default('')} }}"
+        response_variable: antwort
+      - variables:
+          ergebnis: "{{ antwort.content }}"
+      - stop: Fertig
+        response_variable: ergebnis
+    wildkammer_zurueckstellen:
+      alias: Wildkammer Bestellung zurückstellen
+      description: "Stellt eine offene, noch nicht ausgelieferte Bestellung zurück: Die reservierte Ware wird für andere frei, die Bestellung wartet als Vorbestellung und wird von selbst wieder aktiv, sobald alles im Lager ist. Nur nach Bestätigung des Nutzers."
+      mode: queued
+      max: 20
+      fields:
+        bestellung_id:
+          name: bestellung_id
+          description: Bestellnummer
+          required: true
+          selector:
+            number:
+              min: 1
+              max: 100000
+              mode: box
+      sequence:
+      - action: rest_command.wildkammer_verkauf
+        data:
+          aktion: zurueckstellen
+          daten: "{{ {'bestellung_id': bestellung_id | default('')} }}"
+        response_variable: antwort
+      - variables:
+          ergebnis: "{{ antwort.content }}"
+      - stop: Fertig
+        response_variable: ergebnis
+    wildkammer_aktivieren:
+      alias: Wildkammer Vorbestellung aktivieren
+      description: Macht eine Vorbestellung sofort aktiv, wenn die ganze Ware frei ist. Sonst kommt zurück, was fehlt.
+      mode: queued
+      max: 20
+      fields:
+        bestellung_id:
+          name: bestellung_id
+          description: Bestellnummer
+          required: true
+          selector:
+            number:
+              min: 1
+              max: 100000
+              mode: box
+      sequence:
+      - action: rest_command.wildkammer_verkauf
+        data:
+          aktion: aktivieren
           daten: "{{ {'bestellung_id': bestellung_id | default('')} }}"
         response_variable: antwort
       - variables:

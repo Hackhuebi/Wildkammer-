@@ -80,6 +80,21 @@ def pruefen(vk, jetzt=None, anfrage=_anfrage):
     return len(liste)
 
 
+def vorbestellungen(vk, anfrage=_anfrage):
+    """Aktiviert Vorbestellungen nach einem Lagerzugang und meldet sie aufs Handy (wenn ein Gerät eingestellt ist)."""
+    aktiv = vk.vorbestellungen_bei_zugang()
+    ziel = vk.einstellung("erinnerung_ziel")
+    if aktiv and ziel:
+        zeilen = []
+        for b in aktiv:
+            ware = [f"{z['menge']}× {z['produktname']}" for z in b["wurst"]] + [f"{f['art']} {f['teil']}" for f in b["fleisch"]]
+            zeilen.append(f"#{b['id']} {b['kunde']}: {', '.join(ware)}")
+        titel = ("Wildkammer: Vorbestellung jetzt lieferbar" if len(aktiv) == 1
+                 else f"Wildkammer: {len(aktiv)} Vorbestellungen jetzt lieferbar")
+        senden(ziel, titel, "\n".join(zeilen) + "\nDie Ware ist reserviert.", anfrage)
+    return aktiv
+
+
 def starten(vk):
     def schleife():
         while True:
@@ -87,5 +102,9 @@ def starten(vk):
                 pruefen(vk, datetime.now())
             except Exception as fehler:  # Nachricht ist ein Zusatz; das Lager läuft weiter
                 print("Wildkammer: Erinnerung fehlgeschlagen:", fehler)
+            try:
+                vorbestellungen(vk)
+            except Exception as fehler:
+                print("Wildkammer: Vorbestellungen prüfen fehlgeschlagen:", fehler)
             time.sleep(60)
     threading.Thread(target=schleife, daemon=True, name="erinnerung").start()

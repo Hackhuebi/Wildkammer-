@@ -1,0 +1,72 @@
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from test_verkauf import api, c, tuete, uhr, zugang  # noqa: F401,E402
+
+
+def frei(c, name):
+    return {w["produkt"]: w for w in api(c, "bestand")["wurst"]}[name]["frei"]
+
+
+def test_zurueckstellen_gibt_ware_frei_und_holt_sie_nicht_sofort_zurueck(c):
+    zugang(c, "Salami", 2)
+    tuete(c, "Schwarzwild Frili", "Keule", 800)
+    api(c, "kunde_anlegen", name="Anton")
+    a = api(c, "bestellung_anlegen", kunde="Anton",
+            positionen=[{"produkt": "Salami", "menge": 2}, {"wildart": "Schwarzwild", "teil": "Keule", "menge": 1}])
+    oid = a["angelegt"]["bestellung_id"]
+    assert frei(c, "Salami") == 0
+    r = c.post(f"/bestellungen/{oid}/zurueckstellen")
+    assert "f=1" not in r.headers["Location"]
+    b = api(c, "bestellungen", filter="vorbestellt")["bestellungen"]
+    assert [x["bestellung_id"] for x in b] == [oid] and b[0]["status"] == "Vorbestellt"
+    assert "1 × Schwarzwild Keule (Vorbestellung, Tüte noch nicht zugeteilt)" in b[0]["positionen"]
+    # Ware ist frei, und die nächste Änderung (ein anderer Kunde bestellt) holt sie nicht zurück
+    assert frei(c, "Salami") == 2
+    api(c, "kunde_anlegen", name="Berta")
+    b2 = api(c, "bestellung_anlegen", kunde="Berta", positionen=[{"produkt": "Salami", "menge": 2},
+                                                                   {"wildart": "Schwarzwild", "teil": "Keule", "menge": 1}])
+    assert b2["ok"], b2
+    assert api(c, "bestellungen", filter="vorbestellt")["anzahl"] == 1
+    # Nicht in offenen Beträgen oder Umsatz
+    assert api(c, "umsatz")["vorbestellt"] == 1
+    html = c.get(f"/bestellungen/{oid}").get_data(as_text=True)
+    assert "Vorbestellt" in html and "0 von 2 frei" in html and "Als bezahlt markieren" not in html
+
+
+def test_aktiviert_sich_bei_zugang_aelteste_zuerst(c):
+    api(c, "kunde_anlegen", name="Anton")
+    api(c, "kunde_anlegen", name="Berta")
+    a = api(c, "bestellung_anlegen", kunde="Anton", vorbestellung=True,
+            positionen=[{"produkt": "Salami", "menge": 3}, {"wildart": "Reh", "teil": "Rücken", "menge": 1}])
+    assert a["ok"] and a["angelegt"]["status"] == "Vorbestellt", a
+    b = api(c, "bestellung_anlegen", kunde="Berta", vorbestellung=True, positionen=[{"produkt": "Salami", "menge": 2}])
+    zugang(c, "Salami", 2)
+    # Anton braucht noch Rehrücken und mehr Salami -> Berta darf vor
+    liste = {x["kunde"]: x["status"] for x in api(c, "bestellungen", filter="alle")["bestellungen"]}
+    assert liste == {"Anton": "Vorbestellt", "Berta": "Offen"}
+    zugang(c, "Salami", 3)
+    tuete(c, "Reh Bock", "Rücken", 900)
+    x = {x["kunde"]: x for x in api(c, "bestellungen", filter="alle")["bestellungen"]}
+    assert x["Anton"]["status"] == "Offen" and any("Reh Bock Rücken" in p for p in x["Anton"]["positionen"])
+    assert frei(c, "Salami") == 0
+
+
+def test_formular_vorbestellung_und_aktivieren_von_hand(c):
+
+    kid = api(c, "kunde_anlegen", name="Carl")["kunde_id"]
+    html = c.get("/bestellungen/neu").get_data(as_text=True)
+    assert 'name="vorbestellung"' in html and ">Schwarzwild</option>" in html
+    pid = __import__("re").search(r'name="w(\d+)"', html).group(1)
+    r = c.post("/bestellungen/neu", data={"kunde": str(kid), "vorbestellung": "1", f"w{pid}": "4",
+                                          "x_art0": "Schwarzwild", "x_teil0": "Keule", "x_menge0": "2"})
+    assert "Vorbestellung" in __import__("urllib.parse").parse.unquote(r.headers["Location"])
+    oid = int(r.headers["Location"].split("/bestellungen/")[1].split("?")[0])
+    r = c.post(f"/bestellungen/{oid}/aktivieren")
+    assert "f=1" in r.headers["Location"]
+    # Ohne Häkchen: Hinweis auf Vorbestellung
+    r = c.post("/bestellungen/neu", data={"kunde": str(kid), f"w{pid}": "4"})
+    assert "Vorbestellung" in __import__("urllib.parse").parse.unquote(r.headers["Location"])
+    html = c.get("/").get_data(as_text=True)
+    assert "Vorbestellung wartet" in html
