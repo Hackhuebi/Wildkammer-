@@ -67,10 +67,8 @@ def test_halb_erledigte_bestellungen_oben(c):
     assert max(pos["Ben"], pos["Greta"]) < pos["Anna"] < pos["Lena"]
 
 
-def test_app_adresse_auf_mehr(c, monkeypatch):
+def test_keine_app_adresse_mehr_auf_mehr(c, monkeypatch):
     import erinnerung
     monkeypatch.setattr(erinnerung, "_ziel_url", "/abc123_wildkammer")
     html = c.get("/mehr").get_data(as_text=True)
-    assert 'value="homeassistant://navigate/abc123_wildkammer?server=default"' in html
-    monkeypatch.setattr(erinnerung, "_ziel_url", None)
-    assert "Als Symbol aufs iPhone" not in c.get("/mehr").get_data(as_text=True)
+    assert "homeassistant://navigate" not in html and "Als Symbol aufs iPhone" not in html
