@@ -25,6 +25,7 @@ FEHLERTEXT = {
     "bestellung_nicht_offen": "Diese Bestellung ist nicht mehr offen",
     "rabatt_zu_hoch": "Der Rabatt ist höher als der Bestellwert",
     "position_unbekannt": "Position nicht gefunden",
+    "nichts_gewaehlt": "Bitte etwas zum Zurückstellen auswählen",
     "datum_ungueltig": "Datum ungültig",
     "bestellung_leer": "Die Bestellung wäre leer. Bitte stattdessen stornieren",
     "bestellung_storniert": "Die Bestellung ist storniert",
@@ -1547,12 +1548,24 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
 <form class="karte" method="post" action="{{ url_for('bestellung_loeschen', oid=b.id) }}"
   onsubmit="return confirm('Bestellung #{{ b.id }} endgültig löschen? Auch ihre Zahlungen werden gelöscht.')">
   <button class="gefahr">Bestellung löschen</button></form>{% endif %}
-{% if b.status == 'offen' and not geliefert_teil %}<h2>Zurückstellen</h2>
-<form class="karte" method="post" action="{{ url_for('bestellung_zurueckstellen', oid=b.id) }}"
-  onsubmit="return confirm('Bestellung #{{ b.id }} zurückstellen? Die reservierte Ware wird für andere frei.')">
-  <p class="leise">Ware reicht nicht für alle? Dann gibt diese Bestellung ihre Ware frei und wartet als Vorbestellung.
-  Sie wird von selbst wieder aktiv, sobald alles im Lager ist. Tüten werden dann neu zugeteilt.</p>
-  <button class="neben">Zurückstellen</button></form>{% endif %}
+{% if b.status == 'offen' %}<h2>Zurückstellen</h2>
+<form class="karte" method="post" action="{{ url_for('bestellung_zurueckstellen', oid=b.id) }}">
+  <p class="leise" style="margin-top:0">Ware reicht nicht? Wähle, was warten soll. Das wird eine eigene Vorbestellung
+  für {{ b.kunde }} und gibt die Ware für andere frei. Sie wird von selbst aktiv, sobald alles im Lager ist.</p>
+  <div class="rollbar"><table class="knapp">
+  {% for z in b.wurst if z.menge > z.ausgeliefert %}<tr><td class="umbruch">{{ z.produktname }}<br>
+    <span class="leise">{{ z.menge - z.ausgeliefert }} noch nicht geliefert</span></td>
+    <td><input name="z{{ z.id }}" type="number" min="0" max="{{ z.menge - z.ausgeliefert }}" inputmode="numeric"
+      data-stepper data-leer placeholder="0" aria-label="{{ z.produktname }} zurückstellen"></td></tr>{% endfor %}
+  </table></div>
+  {% for f in b.fleisch if not f.ausgeliefert %}<label class="haken"><input type="checkbox" name="zf" value="{{ f.id }}">
+    {{ f.art }} {{ f.teil }} · {{ f.code }}{% if f.gewicht_g %} · {{ f.gewicht_g }} g{% endif %}</label>{% endfor %}
+  <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+    <button class="gross">Auswahl zurückstellen</button>
+    {% if not geliefert_teil %}<button class="neben gross" name="alles" value="1"
+      onclick="return confirm('Ganze Bestellung #{{ b.id }} zurückstellen?')">Ganze Bestellung zurückstellen</button>{% endif %}
+  </div>
+</form>{% endif %}
 {% if b.status in ('offen', 'zurueckgestellt') %}<h2>Stornieren</h2>
 <form class="karte" method="post" action="{{ url_for('bestellung_storno', oid=b.id) }}"
   onsubmit="return confirm('Bestellung #{{ b.id }} wirklich stornieren?')">
@@ -1587,7 +1600,17 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
 
     @app.post("/bestellungen/<int:oid>/zurueckstellen")
     def bestellung_zurueckstellen(oid):
-        return _aktion(oid, lambda: vk.zurueckstellen(oid), f"#{oid} zurückgestellt – die Ware ist wieder frei.")
+        f = request.form
+        if f.get("alles") == "1":
+            return _aktion(oid, lambda: vk.zurueckstellen(oid), f"#{oid} zurückgestellt – die Ware ist wieder frei.")
+        wurst = {int(k[1:]): n for k, n in f.items() if re.fullmatch(r"z\d+", k) and n.strip() not in ("", "0")}
+        try:
+            neu = vk.teil_zurueckstellen(oid, wurst, f.getlist("zf"))
+        except Fehler as e:
+            return _mit_meldung(url_for("bestellung", oid=oid), FEHLERTEXT.get(e.kennwort, e.kennwort) + ".", True)
+        if neu["id"] == oid:
+            return _mit_meldung(url_for("bestellung", oid=oid), f"#{oid} zurückgestellt – die Ware ist wieder frei.")
+        return _mit_meldung(url_for("bestellung", oid=oid), f"Auswahl ist jetzt Vorbestellung #{neu['id']}, die Ware ist frei.")
 
     @app.post("/bestellungen/<int:oid>/aktivieren")
     def bestellung_aktivieren(oid):
@@ -1774,6 +1797,41 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
         vk.produkt_aendern(p["id"], p["name"], p["einheit"], x.get("preis"), True)
         return {"produkt": p["name"], "preis": euro(vk.produkt(p["id"])["preis_cent"])}
 
+    def zurueckstellen_api(x):
+        oid = int(bestellnummer(x))
+        if not x.get("positionen"):
+            return {"vorbestellung": kurz(vk.zurueckstellen(oid))}
+        b = vk.bestellung(oid)
+        wurst, fleisch, vergeben = {}, [], set()
+        for pos in vk.positionen_lesen(x["positionen"]):
+            menge = _ganz_menge(pos.get("menge", 1))
+            if pos.get("produkt"):
+                p = vk.produkt_finden(pos["produkt"])
+                z = [z for z in b["wurst"] if z["produkt_id"] == p["id"]]
+                if not z:
+                    raise Fehler("position_unbekannt", ware=p["name"])
+                wurst[z[0]["id"]] = wurst.get(z[0]["id"], 0) + menge
+            else:
+                art, teil = (pos.get("wildart") or "").casefold(), (pos.get("teil") or pos.get("teilstueck") or "").casefold()
+                passend = [f["id"] for f in b["fleisch"] if not f["ausgeliefert"] and f["id"] not in vergeben
+                           and f["teil"].casefold() == teil
+                           and (f["art"].casefold() == art or f["art"].casefold().startswith(art + " "))]
+                if len(passend) < menge:
+                    raise Fehler("position_unbekannt", ware=f"{pos.get('wildart')} {pos.get('teil')}")
+                vergeben.update(passend[:menge])
+                fleisch += passend[:menge]
+        neu = vk.teil_zurueckstellen(oid, wurst, fleisch)
+        aus = {"vorbestellung": kurz(neu)}
+        if neu["id"] != oid:
+            aus["rest_bestellung"] = kurz(vk.bestellung(oid))
+        return aus
+
+    def _ganz_menge(w):
+        try:
+            return int(float(str(w).strip()))
+        except ValueError:
+            raise Fehler("menge_ungueltig")
+
     def umsatz_api(_):
         u = vk.umsatz()
         return {k: (euro(w) if k.endswith("_cent") else w) for k, w in u.items()}
@@ -1806,7 +1864,7 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
             else vk.zahlung(bestellnummer(x), x.get("betrag"), x.get("methode", "")))},
         "ausgeliefert": lambda x: {"bestellung": kurz(vk.ausliefern(bestellnummer(x)))},
         "stornieren": lambda x: {"bestellung": kurz(vk.stornieren(bestellnummer(x)))},
-        "zurueckstellen": lambda x: {"bestellung": kurz(vk.zurueckstellen(int(bestellnummer(x))))},
+        "zurueckstellen": zurueckstellen_api,
         "aktivieren": lambda x: {"bestellung": kurz(vk.aktivieren(int(bestellnummer(x))))},
         "wurst_zugang": lambda x: wurst_api(x, "zugang"),
         "wurst_korrektur": lambda x: wurst_api(x, "korrektur"),

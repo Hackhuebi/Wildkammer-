@@ -158,7 +158,8 @@ Mehrere Etiketten dann mit „drucke 3 Etiketten Schnitzel“.
 
 ## Vorbestellungen (ab 2.24.0)
 Neue Bestellung → Haken „Vorbestellung“: Mengen sind nicht ans Lager gebunden, fehlendes Fleisch unten per Wildart/Teilstück.
-Offene Bestellung → „Zurückstellen“: gibt die reservierte Ware frei (nur, solange nichts geliefert ist).
+Offene Bestellung → „Zurückstellen“: Mengen/Tüten wählen → „Auswahl zurückstellen“ macht daraus eine eigene Vorbestellung
+für denselben Kunden (Notiz „Rest aus #…“), der Rest bleibt. „Ganze Bestellung zurückstellen“ nur, solange nichts geliefert ist (ab 2.24.1).
 Vorbestellungen reservieren nichts, zählen nicht zum Umsatz und stehen unter Bestellungen → Vorbestellt und auf Heute.
 Sobald sich das Lager ändert (Wurst eingebucht, Tüte gedruckt, Storno …), prüft das Add-on alle Vorbestellungen,
 die älteste zuerst. Passt die ganze Ware, wird die Bestellung aktiv und reserviert sie; mit eingestelltem Gerät

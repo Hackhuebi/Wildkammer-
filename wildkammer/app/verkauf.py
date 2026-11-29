@@ -720,6 +720,60 @@ class Verkauf:
         self.einstellung_setzen("vorbestellung_lagerstand", stand)
         return self.bestellung(oid)
 
+    def teil_zurueckstellen(self, oid, wurst=None, fleisch=()):
+        """Nur einen Teil einer offenen Bestellung zurückstellen.
+        wurst: {position_id: Anzahl}, fleisch: Zeilen-IDs (bestell_fleisch) der Tüten.
+        Der Teil wird eine neue Vorbestellung für denselben Kunden; der Rest bleibt in der Bestellung.
+        Wird alles gewählt, was noch nicht geliefert ist, und ist nichts geliefert, wird die ganze Bestellung zurückgestellt."""
+        wurst = {int(k): _ganz(n) for k, n in (wurst or {}).items() if _ganz(n) > 0}
+        fleisch = [int(x) for x in fleisch]
+        if not wurst and not fleisch:
+            raise Fehler("nichts_gewaehlt")
+        with self.d._verbindung() as v:
+            b = self._offen(v, oid)
+            pos = {z["id"]: z for z in v.execute("SELECT * FROM bestellpositionen WHERE bestellung_id = ?", (oid,))}
+            tueten = {z["id"]: z for z in v.execute(
+                "SELECT bf.*, p.art, p.teil FROM bestell_fleisch bf JOIN pakete p ON p.id = bf.paket_id "
+                "WHERE bf.bestellung_id = ?", (oid,))}
+            for pid, n in wurst.items():
+                if pid not in pos or n > pos[pid]["menge"] - pos[pid]["ausgeliefert"]:
+                    raise Fehler("menge_ungueltig", ware=pos[pid]["produktname"] if pid in pos else "?")
+            for fid in fleisch:
+                if fid not in tueten or tueten[fid]["ausgeliefert"]:
+                    raise Fehler("position_unbekannt")
+            alles = (all(wurst.get(i, 0) == z["menge"] - z["ausgeliefert"] for i, z in pos.items())
+                     and set(fleisch) == {i for i, z in tueten.items() if not z["ausgeliefert"]})
+            geliefert = any(z["ausgeliefert"] for z in pos.values()) or any(z["ausgeliefert"] for z in tueten.values())
+        if alles and not geliefert:
+            return self.zurueckstellen(oid)
+        with self.d._verbindung() as v:
+            c = v.execute("INSERT INTO bestellungen(kunde_id, datum, notiz, erstellt, status) VALUES(?, ?, ?, ?, ?)",
+                          (b["kunde_id"], self._heute(), f"Rest aus #{oid}", self._jetzt(), "zurueckgestellt"))
+            neu = c.lastrowid
+            for pid, n in wurst.items():
+                z = pos[pid]
+                v.execute("INSERT INTO bestellpositionen(bestellung_id, produkt_id, produktname, einheit, menge, "
+                          "einzelpreis_cent) VALUES(?, ?, ?, ?, ?, ?)",
+                          (neu, z["produkt_id"], z["produktname"], z["einheit"], n, z["einzelpreis_cent"]))
+                if z["menge"] - n == 0:
+                    v.execute("DELETE FROM bestellpositionen WHERE id = ?", (pid,))
+                else:
+                    v.execute("UPDATE bestellpositionen SET menge = menge - ? WHERE id = ?", (n, pid))
+            self._wuensche_speichern(v, neu, [(tueten[f]["art"].split(" ")[0], tueten[f]["teil"], 1) for f in fleisch])
+            for fid in fleisch:
+                v.execute("DELETE FROM bestell_fleisch WHERE id = ?", (fid,))
+            # Ist danach nur noch Geliefertes übrig, ist die alte Bestellung fertig ausgeliefert
+            rest = v.execute("SELECT COUNT(*) FROM bestellpositionen WHERE bestellung_id = ? AND ausgeliefert < menge",
+                             (oid,)).fetchone()[0]
+            rest += v.execute("SELECT COUNT(*) FROM bestell_fleisch WHERE bestellung_id = ? AND ausgeliefert = 0",
+                              (oid,)).fetchone()[0]
+            if rest == 0:
+                v.execute("UPDATE bestellungen SET status = 'ausgeliefert', ausgeliefert_am = ? WHERE id = ?",
+                          (self._jetzt(), oid))
+            stand = self._lagerstand(v)
+        self.einstellung_setzen("vorbestellung_lagerstand", stand)
+        return self.bestellung(neu)
+
     def _aktivieren(self, v, oid):
         b = v.execute("SELECT * FROM bestellungen WHERE id = ?", (oid,)).fetchone()
         if not b:

@@ -17,7 +17,7 @@ def test_zurueckstellen_gibt_ware_frei_und_holt_sie_nicht_sofort_zurueck(c):
             positionen=[{"produkt": "Salami", "menge": 2}, {"wildart": "Schwarzwild", "teil": "Keule", "menge": 1}])
     oid = a["angelegt"]["bestellung_id"]
     assert frei(c, "Salami") == 0
-    r = c.post(f"/bestellungen/{oid}/zurueckstellen")
+    r = c.post(f"/bestellungen/{oid}/zurueckstellen", data={"alles": "1"})
     assert "f=1" not in r.headers["Location"]
     b = api(c, "bestellungen", filter="vorbestellt")["bestellungen"]
     assert [x["bestellung_id"] for x in b] == [oid] and b[0]["status"] == "Vorbestellt"
@@ -70,3 +70,53 @@ def test_formular_vorbestellung_und_aktivieren_von_hand(c):
     assert "Vorbestellung" in __import__("urllib.parse").parse.unquote(r.headers["Location"])
     html = c.get("/").get_data(as_text=True)
     assert "Vorbestellung wartet" in html
+
+
+def test_teil_zurueckstellen(c):
+    zugang(c, "Salami", 5)
+    zugang(c, "Knacker", 2)
+    tuete(c, "Schwarzwild", "Keule", 800)
+    tuete(c, "Schwarzwild", "Keule", 900)
+    api(c, "kunde_anlegen", name="Dora")
+    a = api(c, "bestellung_anlegen", kunde="Dora", positionen=[
+        {"produkt": "Salami", "menge": 5}, {"produkt": "Knacker", "menge": 2},
+        {"wildart": "Schwarzwild", "teil": "Keule", "menge": 2}])
+    oid = a["angelegt"]["bestellung_id"]
+    html = c.get(f"/bestellungen/{oid}").get_data(as_text=True)
+    import re
+    salami = re.search(r'name="z(\d+)"[^>]*aria-label="Salami zurückstellen"', html).group(1)
+    tuete_id = re.findall(r'name="zf" value="(\d+)"', html)[0]
+    r = c.post(f"/bestellungen/{oid}/zurueckstellen", data={f"z{salami}": "2", "zf": tuete_id})
+    assert "f=1" not in r.headers["Location"]
+    assert frei(c, "Salami") == 2 and frei(c, "Knacker") == 0
+    alt = api(c, "bestellungen", filter="alle")["bestellungen"]
+    x = {b["bestellung_id"]: b for b in alt}
+    assert x[oid]["status"] == "Offen" and "3 × Salami" in x[oid]["positionen"] and len(x[oid]["positionen"]) == 3
+    neu = [b for b in alt if b["bestellung_id"] != oid][0]
+    assert neu["status"] == "Vorbestellt" and neu["kunde"] == "Dora"
+    assert neu["positionen"] == ["2 × Salami", "1 × Schwarzwild Keule (Vorbestellung, Tüte noch nicht zugeteilt)"]
+    # Per Claude: Knacker zurückstellen
+    r = api(c, "zurueckstellen", bestellung_id=oid, positionen=[{"produkt": "Knacker", "menge": 1}])
+    assert r["ok"] and r["vorbestellung"]["positionen"] == ["1 × Knacker"], r
+    assert "1 × Knacker" in r["rest_bestellung"]["positionen"]
+    # Nach Zugang wird die erste Teil-Vorbestellung aktiv
+    zugang(c, "Salami", 1)
+    tuete(c, "Schwarzwild", "Keule", 700)
+    assert {b["status"] for b in api(c, "bestellungen", filter="alle")["bestellungen"]
+            if b["bestellung_id"] == neu["bestellung_id"]} == {"Offen"}
+    # Nichts gewählt
+    assert "f=1" in c.post(f"/bestellungen/{oid}/zurueckstellen", data={}).headers["Location"]
+
+
+def test_rest_geliefert_dann_ist_alte_bestellung_fertig(c):
+    zugang(c, "Salami", 4)
+    api(c, "kunde_anlegen", name="Emil")
+    oid = api(c, "bestellung_anlegen", kunde="Emil", positionen=[{"produkt": "Salami", "menge": 4}])["angelegt"]["bestellung_id"]
+    html = c.get(f"/bestellungen/{oid}").get_data(as_text=True)
+    import re
+    pos = re.search(r'name="z(\d+)"', html).group(1)
+    # Teil liefern geht über die Packliste/ausliefern je Position – hier: 2 liefern
+    c.application.config["VERKAUF"].ausliefern(oid, int(pos), 2)
+    c.post(f"/bestellungen/{oid}/zurueckstellen", data={f"z{pos}": "2"})
+    b = {x["bestellung_id"]: x for x in api(c, "bestellungen", filter="alle")["bestellungen"]}
+    assert b[oid]["status"] == "Ausgeliefert" and b[oid]["positionen"] == ["2 × Salami"]

@@ -340,7 +340,7 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_zurueckstellen:
       alias: Wildkammer Bestellung zurückstellen
-      description: "Stellt eine offene, noch nicht ausgelieferte Bestellung zurück: Die reservierte Ware wird für andere frei, die Bestellung wartet als Vorbestellung und wird von selbst wieder aktiv, sobald alles im Lager ist. Nur nach Bestätigung des Nutzers."
+      description: "Stellt eine offene Bestellung ganz oder teilweise zurück: Die reservierte Ware wird für andere frei, das Zurückgestellte wartet als Vorbestellung und wird von selbst aktiv, sobald alles im Lager ist. Ohne positionen die ganze Bestellung (nur wenn noch nichts geliefert ist). Mit positionen nur dieser Teil; er wird eine eigene Vorbestellung für denselben Kunden, der Rest bleibt in der Bestellung. Nur nach Bestätigung des Nutzers."
       mode: queued
       max: 20
       fields:
@@ -353,11 +353,18 @@ wildkammer_verkauf:
               min: 1
               max: 100000
               mode: box
+        positionen:
+          name: positionen
+          description: "Optional, JSON-Liste des Teils, der warten soll, z. B. [{\"produkt\": \"Salami\", \"menge\": 2}, {\"wildart\": \"Schwarzwild\", \"teil\": \"Keule\", \"menge\": 1}]"
+          required: false
+          selector:
+            text:
+              multiline: true
       sequence:
       - action: rest_command.wildkammer_verkauf
         data:
           aktion: zurueckstellen
-          daten: "{{ {'bestellung_id': bestellung_id | default('')} }}"
+          daten: "{{ {'bestellung_id': bestellung_id | default(''), 'positionen': positionen | default('')} }}"
         response_variable: antwort
       - variables:
           ergebnis: "{{ antwort.content }}"
