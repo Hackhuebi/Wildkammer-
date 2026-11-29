@@ -152,3 +152,15 @@ def test_vorbestellung_bleibt_trotz_bestand_bis_neue_ware(c):
     zugang(c, "Salami", 1)
     assert api(c, "bestellungen", filter="vorbestellt")["anzahl"] == 1
     assert frei(c, "Salami") == 6
+
+
+def test_umwandeln_direkt_in_der_liste(c):
+    zugang(c, "Salami", 3)
+    api(c, "kunde_anlegen", name="Hans")
+    oid = api(c, "bestellung_anlegen", kunde="Hans", vorbestellung="ja",
+              positionen=[{"produkt": "Salami", "menge": 2}])["angelegt"]["bestellung_id"]
+    html = c.get("/bestellungen?filter=vorbestellt").get_data(as_text=True)
+    assert f"/bestellungen/{oid}/aktivieren" in html and "umwandeln</button>" in html
+    r = c.post(f"/bestellungen/{oid}/aktivieren", data={"zurueck": "/bestellungen?filter=vorbestellt"})
+    assert r.headers["Location"].startswith("/bestellungen?filter=vorbestellt&m=") and "f=1" not in r.headers["Location"]
+    assert frei(c, "Salami") == 1

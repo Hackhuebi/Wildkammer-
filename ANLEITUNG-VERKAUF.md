@@ -161,7 +161,7 @@ Neue Bestellung → Haken „Vorbestellung“: reserviert nichts, auch wenn Ware
 fehlendes Fleisch unten per Wildart/Teilstück.
 Offene Bestellung → „Zurückstellen“: Mengen/Tüten wählen → „Auswahl zurückstellen“ macht daraus eine eigene Vorbestellung
 für denselben Kunden (Notiz „Rest aus #…“), der Rest bleibt. „Ganze Bestellung zurückstellen“ nur, solange nichts geliefert ist.
-Vorbestellungen werden NIE von selbst aktiv. In der Vorbestellung „In Bestellung umwandeln“ tippen (geht nur, wenn alles frei ist).
+Vorbestellungen werden NIE von selbst aktiv. In der Liste bei „✓ lieferbar“ direkt „umwandeln“ oder in der Vorbestellung „In Bestellung umwandeln“ tippen (geht nur, wenn alles frei ist).
 Kommt neue Ware (Wurst eingebucht, Plus-Korrektur, neue Tüte) und reicht sie für eine Vorbestellung, steht sie auf Heute
 als „jetzt lieferbar“, in der Liste mit „✓ lieferbar“, und mit eingestelltem Gerät (Mehr → Zahlungen) kommt einmal eine Nachricht.
 Vorbestellungen zählen nicht zum Umsatz. Per Claude: vorbestellung=ja, Werkzeuge „zurückstellen“ und „Vorbestellung umwandeln“.

@@ -1197,6 +1197,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
 </details>{% endif %}"""
         return seite(vorlage.replace("{% include_tabelle %}", TABELLE), k["name"], k=k,
                      bestellungen=vk.bestellungen("alle", kid), zurueck_zu=url_for("kunde", kid=kid),
+                     lieferbar_ids=[b["id"] for b in vk.lieferbare_vorbestellungen()],
                      andere=[a for a in vk.kunden() if a["id"] != kid],
                      notizen=vk.vormerkungen(kunde_id=kid), notiz_zurueck=f"kunde:{kid}",
                      h=vk.kunden_historie(kid))
@@ -1229,7 +1230,10 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
     <span class="leise">#{{ b.id }} · {{ de(b.datum) }}</span></td>
   <td class="zahl">{{ euro(b.summe_cent) }}{% if b.preis_offen %} +{% endif %}</td>
   <td><div class="status">{% if b.status == 'storniert' %}<span class="leise">storniert</span>
-      {% elif b.status == 'zurueckgestellt' %}{% if b.id in (lieferbar_ids|default([])) %}<span class="ok">✓ lieferbar</span>{% else %}<span style="color:var(--hinweis)">⏳ vorbestellt</span>{% endif %}{% else %}
+      {% elif b.status == 'zurueckgestellt' %}{% if b.id in (lieferbar_ids|default([])) %}<span class="ok">✓ lieferbar</span>
+      <form method="post" action="{{ url_for('bestellung_aktivieren', oid=b.id) }}"
+        onsubmit="return confirm('{{ b.kunde|e }}: Vorbestellung in Bestellung umwandeln? Die Ware wird reserviert.')">
+      <input type="hidden" name="zurueck" value="{{ zurueck_zu }}"><button class="klein">umwandeln</button></form>{% else %}<span style="color:var(--hinweis)">⏳ vorbestellt</span>{% endif %}{% else %}
       {% if b.bezahlt %}<span class="ok">✓ bezahlt</span>
       {% elif b.preis_offen %}<span class="leise">Preis offen</span>
       {% else %}<form method="post" action="{{ url_for('bestellung_bezahlt', oid=b.id) }}">
@@ -1617,14 +1621,15 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
 
     @app.post("/bestellungen/<int:oid>/aktivieren")
     def bestellung_aktivieren(oid):
+        ziel = _ziel_nach(oid)
         try:
-            vk.aktivieren(oid)
+            b = vk.aktivieren(oid)
         except Fehler as e:
             text = FEHLERTEXT.get(e.kennwort, e.kennwort)
             if "ware" in e.info:
                 text += f": {e.info['ware']} (frei: {e.info.get('frei', '?')})"
-            return _mit_meldung(url_for("bestellung", oid=oid), text + ".", True)
-        return _mit_meldung(url_for("bestellung", oid=oid), "Umgewandelt – die Ware ist jetzt reserviert.")
+            return _mit_meldung(ziel, text + ".", True)
+        return _mit_meldung(ziel, f"{b['kunde']}: umgewandelt – die Ware ist jetzt reserviert.")
 
     def _ziel_nach(oid):
         z = request.form.get("zurueck", "")
