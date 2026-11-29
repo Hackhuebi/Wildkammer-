@@ -624,8 +624,8 @@ class Verkauf:
         return roh
 
     def bestellung_anlegen(self, positionen, kunde_id=None, kunde=None, notiz="", vorbestellung=False):
-        """vorbestellung=True: ohne Lagerprüfung als zurückgestellte Bestellung speichern. Sie wird von selbst
-        aktiv (reserviert die Ware), sobald alles frei im Lager ist – siehe vorbestellungen_pruefen."""
+        """vorbestellung=True: ohne Lagerprüfung als zurückgestellte Bestellung speichern. Sie reserviert nichts
+        und wird nur von Hand umgewandelt (aktivieren); bei neuer Ware gibt es einen Hinweis, wenn sie passt."""
         k = self._kunde_klaeren(kunde_id, kunde)
         positionen = self.positionen_lesen(positionen)
         wurst, fleisch = {}, []
@@ -804,20 +804,28 @@ class Verkauf:
             self._aktivieren(v, oid)
         return self.bestellung(oid)
 
-    def vorbestellungen_pruefen(self):
-        """Macht jede Vorbestellung aktiv, deren Ware jetzt vollständig frei ist – die älteste zuerst.
-        Kann eine ältere noch nicht bedient werden, kommt trotzdem eine jüngere dran, die schon passt."""
+    def _lieferbar(self, v, oid):
+        """Würde die Vorbestellung jetzt komplett passen? Ändert nichts."""
+        for z in v.execute("SELECT * FROM bestellpositionen WHERE bestellung_id = ?", (oid,)).fetchall():
+            frei = (v.execute(BESTAND_WURST, (z["produkt_id"],)).fetchone()[0]
+                    - v.execute(RESERVIERT_WURST, (z["produkt_id"],)).fetchone()[0])
+            if frei < z["menge"] - z["ausgeliefert"]:
+                return False
+        gewaehlt = []
+        try:
+            for w in v.execute("SELECT * FROM bestell_wunsch WHERE bestellung_id = ?", (oid,)).fetchall():
+                gewaehlt += self._fleisch_auswahl(v, w["art"], w["teil"], w["menge"], {g["id"] for g in gewaehlt})
+        except Fehler:
+            return False
+        return True
+
+    def lieferbare_vorbestellungen(self):
+        """Vorbestellungen, deren Ware jetzt komplett frei ist (jede für sich betrachtet), älteste zuerst.
+        Umgewandelt wird nur von Hand."""
         with self.d._verbindung() as v:
             ids = [z[0] for z in v.execute("SELECT id FROM bestellungen WHERE status = 'zurueckgestellt' ORDER BY id")]
-        aktiv = []
-        for oid in ids:
-            try:
-                with self.d._verbindung() as v:
-                    self._aktivieren(v, oid)
-            except Fehler:
-                continue
-            aktiv.append(self.bestellung(oid))
-        return aktiv
+            ids = [oid for oid in ids if self._lieferbar(v, oid)]
+        return [self.bestellung(oid) for oid in ids]
 
     def _lagerstand(self, v):
         """Fingerabdruck für neue Ware: ändert sich nur bei Wurstzugang (auch Plus-Korrektur) und neu eingebuchten Tüten.
@@ -827,18 +835,20 @@ class Verkauf:
         return "|".join(str(x) for x in z)
 
     def vorbestellungen_bei_zugang(self):
-        """Prüft die Vorbestellungen nur, wenn seit dem letzten Mal neue Ware ins Lager kam."""
+        """Nach neuer Ware: welche Vorbestellungen sind jetzt neu lieferbar (für die Nachricht aufs Handy)?
+        Jede wird nur einmal gemeldet, solange sie lieferbar bleibt."""
         with self.d._verbindung() as v:
             if not v.execute("SELECT 1 FROM bestellungen WHERE status = 'zurueckgestellt' LIMIT 1").fetchone():
                 return []
             stand = self._lagerstand(v)
         if stand == self.einstellung("vorbestellung_lagerstand"):
             return []
-        aktiv = self.vorbestellungen_pruefen()
-        with self.d._verbindung() as v:
-            stand = self._lagerstand(v)
+        lieferbar = self.lieferbare_vorbestellungen()
+        gemeldet = {int(x) for x in (self.einstellung("vorbestellung_gemeldet") or "").split(",") if x.strip().isdigit()}
+        neu = [b for b in lieferbar if b["id"] not in gemeldet]
+        self.einstellung_setzen("vorbestellung_gemeldet", ",".join(str(b["id"]) for b in lieferbar))
         self.einstellung_setzen("vorbestellung_lagerstand", stand)
-        return aktiv
+        return neu
 
     def _bestellungen(self, v, kunde_id=None, filter="offen"):
         sql = "SELECT b.*, k.name AS kunde FROM bestellungen b JOIN kunden k ON k.id = b.kunde_id"

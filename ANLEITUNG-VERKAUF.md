@@ -156,16 +156,15 @@ Die App versucht jeden Druck zweimal (der B1 wacht oft erst beim ersten Versuch 
 Mehr → Teilstücke → „Stückzahl an“: Dann druckt „4 mal Schnitzel“ ein Etikett „4x Schnitzel“ (statt vier Etiketten).
 Mehrere Etiketten dann mit „drucke 3 Etiketten Schnitzel“.
 
-## Vorbestellungen (ab 2.24.0)
-Neue Bestellung → Haken „Vorbestellung“: Mengen sind nicht ans Lager gebunden, fehlendes Fleisch unten per Wildart/Teilstück.
+## Vorbestellungen (ab 2.24.0, Umwandeln von Hand ab 2.25.0)
+Neue Bestellung → Haken „Vorbestellung“: reserviert nichts, auch wenn Ware da ist. Mengen sind nicht ans Lager gebunden,
+fehlendes Fleisch unten per Wildart/Teilstück.
 Offene Bestellung → „Zurückstellen“: Mengen/Tüten wählen → „Auswahl zurückstellen“ macht daraus eine eigene Vorbestellung
-für denselben Kunden (Notiz „Rest aus #…“), der Rest bleibt. „Ganze Bestellung zurückstellen“ nur, solange nichts geliefert ist (ab 2.24.1).
-Vorbestellungen reservieren nichts, zählen nicht zum Umsatz und stehen unter Bestellungen → Vorbestellt und auf Heute.
-Vorbestellungen reservieren auch dann nichts, wenn Ware da ist (ab 2.24.2). Erst wenn neue Ware kommt
-(Wurst eingebucht oder Plus-Korrektur, neue Tüte), prüft das Add-on alle Vorbestellungen, die älteste zuerst.
-Stornos und Lieferungen wecken sie nicht. „Jetzt aktivieren“ nimmt den jetzigen Bestand. Passt die ganze Ware, wird die Bestellung aktiv und reserviert sie; mit eingestelltem Gerät
-(Mehr → Zahlungen) kommt eine Nachricht aufs Handy. Teilweise wird nie aktiviert.
-Per Claude: Bestellung anlegen mit vorbestellung=ja, Werkzeuge „zurückstellen“ und „aktivieren“.
+für denselben Kunden (Notiz „Rest aus #…“), der Rest bleibt. „Ganze Bestellung zurückstellen“ nur, solange nichts geliefert ist.
+Vorbestellungen werden NIE von selbst aktiv. In der Vorbestellung „In Bestellung umwandeln“ tippen (geht nur, wenn alles frei ist).
+Kommt neue Ware (Wurst eingebucht, Plus-Korrektur, neue Tüte) und reicht sie für eine Vorbestellung, steht sie auf Heute
+als „jetzt lieferbar“, in der Liste mit „✓ lieferbar“, und mit eingestelltem Gerät (Mehr → Zahlungen) kommt einmal eine Nachricht.
+Vorbestellungen zählen nicht zum Umsatz. Per Claude: vorbestellung=ja, Werkzeuge „zurückstellen“ und „Vorbestellung umwandeln“.
 
 ## Grenzen
 

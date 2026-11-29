@@ -80,19 +80,21 @@ def pruefen(vk, jetzt=None, anfrage=_anfrage):
     return len(liste)
 
 
-def vorbestellungen(vk, anfrage=_anfrage):
-    """Aktiviert Vorbestellungen nach einem Lagerzugang und meldet sie aufs Handy (wenn ein Gerät eingestellt ist)."""
-    aktiv = vk.vorbestellungen_bei_zugang()
+def vorbestellungen(vk, anfrage=None):
+    """Nach neuer Ware: meldet aufs Handy, welche Vorbestellungen jetzt lieferbar wären. Umgewandelt wird von Hand."""
+    anfrage = anfrage or _anfrage
+    neu = vk.vorbestellungen_bei_zugang()
     ziel = vk.einstellung("erinnerung_ziel")
-    if aktiv and ziel:
+    if neu and ziel:
         zeilen = []
-        for b in aktiv:
-            ware = [f"{z['menge']}× {z['produktname']}" for z in b["wurst"]] + [f"{f['art']} {f['teil']}" for f in b["fleisch"]]
+        for b in neu:
+            ware = ([f"{z['menge']}× {z['produktname']}" for z in b["wurst"]]
+                    + [f"{w['menge']}× {w['art']} {w['teil']}" for w in b["wunsch"]])
             zeilen.append(f"#{b['id']} {b['kunde']}: {', '.join(ware)}")
-        titel = ("Wildkammer: Vorbestellung jetzt lieferbar" if len(aktiv) == 1
-                 else f"Wildkammer: {len(aktiv)} Vorbestellungen jetzt lieferbar")
-        senden(ziel, titel, "\n".join(zeilen) + "\nDie Ware ist reserviert.", anfrage)
-    return aktiv
+        titel = ("Wildkammer: Vorbestellung jetzt lieferbar" if len(neu) == 1
+                 else f"Wildkammer: {len(neu)} Vorbestellungen jetzt lieferbar")
+        senden(ziel, titel, "\n".join(zeilen) + "\nIn der App „In Bestellung umwandeln“ tippen.", anfrage)
+    return neu
 
 
 def starten(vk):

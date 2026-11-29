@@ -35,22 +35,35 @@ def test_zurueckstellen_gibt_ware_frei_und_holt_sie_nicht_sofort_zurueck(c):
     assert "Vorbestellt" in html and "0 von 2 frei" in html and "Als bezahlt markieren" not in html
 
 
-def test_aktiviert_sich_bei_zugang_aelteste_zuerst(c):
-    api(c, "kunde_anlegen", name="Anton")
-    api(c, "kunde_anlegen", name="Berta")
-    a = api(c, "bestellung_anlegen", kunde="Anton", vorbestellung=True,
-            positionen=[{"produkt": "Salami", "menge": 3}, {"wildart": "Reh", "teil": "Rücken", "menge": 1}])
-    assert a["ok"] and a["angelegt"]["status"] == "Vorbestellt", a
-    b = api(c, "bestellung_anlegen", kunde="Berta", vorbestellung=True, positionen=[{"produkt": "Salami", "menge": 2}])
-    zugang(c, "Salami", 2)
-    # Anton braucht noch Rehrücken und mehr Salami -> Berta darf vor
-    liste = {x["kunde"]: x["status"] for x in api(c, "bestellungen", filter="alle")["bestellungen"]}
-    assert liste == {"Anton": "Vorbestellt", "Berta": "Offen"}
-    zugang(c, "Salami", 3)
-    tuete(c, "Reh Bock", "Rücken", 900)
-    x = {x["kunde"]: x for x in api(c, "bestellungen", filter="alle")["bestellungen"]}
-    assert x["Anton"]["status"] == "Offen" and any("Reh Bock Rücken" in p for p in x["Anton"]["positionen"])
-    assert frei(c, "Salami") == 0
+def test_nie_automatisch_aktiv_nur_hinweis_und_push(c):
+    gesendet = []
+    import erinnerung
+    c.post("/erinnerung", data={"tage": "3", "uhrzeit": "18:00", "ziel": "mobile_app_test"})
+    alt = erinnerung._anfrage
+    erinnerung._anfrage = lambda url, daten=None: gesendet.append(daten) if daten else None
+    try:
+        api(c, "kunde_anlegen", name="Anton")
+        a = api(c, "bestellung_anlegen", kunde="Anton", vorbestellung=True,
+                positionen=[{"produkt": "Salami", "menge": 3}, {"wildart": "Reh", "teil": "Rücken", "menge": 1}])
+        oid = a["angelegt"]["bestellung_id"]
+        zugang(c, "Salami", 3)
+        assert gesendet == []  # Rehrücken fehlt noch
+        tuete(c, "Reh Bock", "Rücken", 900)
+        assert len(gesendet) == 1 and "#%d Anton" % oid in gesendet[0]["message"]
+        # Bleibt Vorbestellung, Ware bleibt frei
+        assert api(c, "bestellungen", filter="vorbestellt")["anzahl"] == 1 and frei(c, "Salami") == 3
+        zugang(c, "Salami", 1)
+        assert len(gesendet) == 1  # nicht nochmal gemeldet
+        assert "jetzt lieferbar" in c.get("/").get_data(as_text=True)
+        assert "✓ lieferbar" in c.get("/bestellungen?filter=vorbestellt").get_data(as_text=True)
+        # Von Hand umwandeln
+        r = c.post(f"/bestellungen/{oid}/aktivieren")
+        assert "f=1" not in r.headers["Location"]
+        x = {b["bestellung_id"]: b for b in api(c, "bestellungen", filter="alle")["bestellungen"]}
+        assert x[oid]["status"] == "Offen" and any("Reh Bock Rücken" in p for p in x[oid]["positionen"])
+        assert frei(c, "Salami") == 1
+    finally:
+        erinnerung._anfrage = alt
 
 
 def test_formular_vorbestellung_und_aktivieren_von_hand(c):
@@ -99,11 +112,11 @@ def test_teil_zurueckstellen(c):
     r = api(c, "zurueckstellen", bestellung_id=oid, positionen=[{"produkt": "Knacker", "menge": 1}])
     assert r["ok"] and r["vorbestellung"]["positionen"] == ["1 × Knacker"], r
     assert "1 × Knacker" in r["rest_bestellung"]["positionen"]
-    # Nach Zugang wird die erste Teil-Vorbestellung aktiv
+    # Neue Ware wandelt nicht um
     zugang(c, "Salami", 1)
     tuete(c, "Schwarzwild", "Keule", 700)
     assert {b["status"] for b in api(c, "bestellungen", filter="alle")["bestellungen"]
-            if b["bestellung_id"] == neu["bestellung_id"]} == {"Offen"}
+            if b["bestellung_id"] == neu["bestellung_id"]} == {"Vorbestellt"}
     # Nichts gewählt
     assert "f=1" in c.post(f"/bestellungen/{oid}/zurueckstellen", data={}).headers["Location"]
 
@@ -135,7 +148,7 @@ def test_vorbestellung_bleibt_trotz_bestand_bis_neue_ware(c):
     api(c, "stornieren", bestellung_id=g["angelegt"]["bestellung_id"])
     c.post("/erinnerung", data={"tage": "0"})
     assert api(c, "bestellungen", filter="vorbestellt")["anzahl"] == 1
-    # Neue Ware: jetzt aktiv
+    # Auch neue Ware wandelt nicht um
     zugang(c, "Salami", 1)
-    assert api(c, "bestellungen", filter="vorbestellt")["anzahl"] == 0
-    assert frei(c, "Salami") == 4
+    assert api(c, "bestellungen", filter="vorbestellt")["anzahl"] == 1
+    assert frei(c, "Salami") == 6
