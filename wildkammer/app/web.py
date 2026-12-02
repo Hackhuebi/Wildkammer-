@@ -503,11 +503,20 @@ def erstelle_app(pfad, uhr=None):
         spalten = sorted({p["art"] for p in zeilen})
         kg = f"{sum(gewogen) / 1000:.1f}".replace(".", ",")
         return render_template_string(
-            BESTAND, titel="Wildkammer", meldung=request.args.get("m"), f=f, zeilen=zeilen, wahl=d.auswahl(), aktiv=d.aktiv(),
+            BESTAND, titel="Wildkammer", meldung=request.args.get("m"), f=f, zeilen=zeilen, wahl=_filterwahl(), aktiv=d.aktiv(),
             kg=kg, gewogen=len(gewogen), spalten=spalten, entwuerfe=d.entwuerfe(), alt_grenze=d.alt_grenze(),
             rohware=app.config["VERKAUF"].rohware() if app.config.get("VERKAUF") else [],
             matrix=[(t, dict(w)) for t, w in sorted(je.items())], **kontext,
         )
+
+    def _filterwahl():
+        """Filterlisten: feste Wildarten (inkl. Gemischt) und alle Teilstücke, auch wenn es noch keine Tüte davon gibt."""
+        wahl = d.auswahl()
+        vk = app.config.get("VERKAUF")
+        eigene = [x["name"] for x in vk.teilstuecke()] if vk else []
+        wahl["arten"] = list(dict.fromkeys(["Schwarzwild", "Reh", "Rotwild", "Damwild", "Gemischt"] + wahl["arten"]))
+        wahl["teile"] = sorted(dict.fromkeys(wahl["teile"] + teile.STANDARD + eigene), key=str.casefold)
+        return wahl
 
     def _tuete_oder_404(nummer, entwurf_ok=False):
         p = d.paket(nummer)

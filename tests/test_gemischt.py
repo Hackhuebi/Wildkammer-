@@ -46,3 +46,11 @@ def test_rohware_auf_fleischseite(c):
     html = c.get("/fleisch").get_data(as_text=True)
     assert "Rohware für die Wurst" in html and "2 Tüten · 5,2 kg gewogen" in html and "1 ohne Gewicht" in html
     assert "Bitte wiegen" in c.get(f"/s/{m}").get_data(as_text=True)
+
+
+def test_filter_kennt_gemischt_und_hack(c):
+    html = c.get("/fleisch").get_data(as_text=True)
+    filt = html.split('name="art"')[1].split("</select>")[0]
+    assert ">Gemischt</option>" in filt
+    assert ">Hack</option>" in html.split('name="teil"')[1].split("</select>")[0]
+    assert c.get("/fleisch?art=Gemischt&teil=Hack").status_code == 200
