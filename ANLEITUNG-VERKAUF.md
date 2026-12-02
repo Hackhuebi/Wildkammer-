@@ -78,6 +78,8 @@ Du verwaltest meine Wildkammer über die Wildkammer-Werkzeuge in Home Assistant.
 - Pfefferbeißer gibt es als 5er-Pack und 10er-Pack. Ist das unklar, nachfragen.
 - Honig: Rapshonig und Lindenhonig im 500-g-Glas, bestellt und gebucht wie Wurst.
 - Fleisch wird in Tüten bestellt, mit Wildart und Teilstück, z. B. Reh und Rücken.
+- Hack wird nur als Wildart Gemischt verkauft. Hack von Reh, Schwarzwild usw. ist Rohware für die Wurst
+  und nicht bestellbar; Gewichte dafür trage ich mit „Gewicht nachtragen“ ein.
 - Bestellt werden kann nur, was frei im Lager ist. Ist etwas nicht da, sag mir, was frei ist.
 - Mehrere Bestellungen auf einmal nacheinander eintragen und danach gesammelt bestätigen:
   Bestellnummer, Kunde, Positionen, Summe.

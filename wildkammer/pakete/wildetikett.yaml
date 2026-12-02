@@ -348,6 +348,13 @@ wildetikett:
         - action: rest_command.wild_art
           data:
             art: "Muffelwild"
+    wild_art_gemischt:
+      alias: "Wildart Gemischt"
+      mode: queued
+      sequence:
+        - action: rest_command.wild_art
+          data:
+            art: "Gemischt"
 
     # ---------- Teilstücke für Routinen ----------
     wild_teil_braten:
@@ -488,6 +495,10 @@ wildetikett:
           id: "Muffelwild"
           command:
             - "[wildart] (muffelwild|mufflon)"
+        - trigger: conversation
+          id: "Gemischt"
+          command:
+            - "[wildart] (gemischt|gemischtes|gemischte|gemischter)"
         - trigger: conversation
           id: "Reh Bock"
           command:

@@ -5,7 +5,8 @@ from flask import abort, jsonify, redirect, render_template_string, request, url
 from db import Fehler, code
 import erinnerung
 import teile
-from verkauf import KATEGORIEN, Verkauf, euro, wurst_code
+import zahlen
+from verkauf import GEMISCHT, KATEGORIEN, Verkauf, euro, wurst_code
 
 FEHLERTEXT = {
     "bestand_nicht_ausreichend": "Nicht genug frei im Lager",
@@ -1095,7 +1096,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
         preisliste = vk.fleischpreise()
         wahl = d.auswahl()
         # Preise gelten je Wildart, nicht je Bock/Bache/Frischling: nur die Grundart zur Auswahl.
-        arten = ["Schwarzwild", "Reh", "Rotwild", "Damwild"]
+        arten = ["Schwarzwild", "Reh", "Rotwild", "Damwild", GEMISCHT]
         for a in wahl["arten"] + [p["art"] for p in preisliste]:
             x = a.split(" ")[0]
             if x.lower() not in [y.lower() for y in arten]:
@@ -1381,7 +1382,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
             vor = int(request.args.get("kunde", 0))
         except ValueError:
             vor = 0
-        arten = ["Schwarzwild", "Reh", "Rotwild", "Damwild"]
+        arten = ["Schwarzwild", "Reh", "Rotwild", "Damwild", GEMISCHT]
         for g in vk.fleisch_frei():
             if g["art"].split(" ")[0] not in arten:
                 arten.append(g["art"].split(" ")[0])
@@ -1742,10 +1743,38 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
         fleisch = [{"wildart": g["art"], "teil": g["teil"], "freie_tueten": g["anzahl"],
                     "kg_gewogen": round(g["gramm"] / 1000, 2), "gewogene_tueten": g["gewogen"],
                     "aelteste_vom": g["aelteste"]} for g in vk.fleisch_frei()]
+        # Rohware (z. B. Reh-Hack für die Wurst) ist nicht bestellbar, steht aber mit Gewicht dabei.
+        rohware = [{"wildart": g["art"], "teil": g["teil"], "tueten": g["anzahl"],
+                    "kg_gewogen": round(g["gramm"] / 1000, 2), "gewogene_tueten": g["gewogen"],
+                    "ungewogene_tueten": g["anzahl"] - g["gewogen"], "aelteste_vom": g["aelteste"]} for g in vk.rohware()]
         if suche:
             wurst = [w for w in wurst if suche in w["produkt"].casefold()]
             fleisch = [f for f in fleisch if suche in f"{f['wildart']} {f['teil']}".casefold()]
-        return {"wurst": wurst, "fleisch": fleisch}
+            rohware = [f for f in rohware if suche in f"{f['wildart']} {f['teil']}".casefold()]
+        return {"wurst": wurst, "fleisch": fleisch, "rohware_nicht_verkaeuflich": rohware}
+
+    def gewicht_api(x):
+        """Gewicht einer Tüte nachtragen oder ändern. Ohne Nummer: die zuletzt gedruckte Tüte."""
+        roh = str(x.get("tuete") or "").strip().upper().removeprefix("W-").removeprefix("W").lstrip("#").strip()
+        if roh:
+            try:
+                nummer = int(roh)
+            except ValueError:
+                raise Fehler("tuete_unbekannt", hinweis="Nummer vom Etikett, z. B. W-000123 oder 123")
+        else:
+            nummer = int(d.letztes()["nummer"])
+        p = d.paket(nummer)
+        if not p or p["status"] in ("entwurf", "storniert"):
+            raise Fehler("tuete_unbekannt", tuete=code(nummer))
+        try:
+            gramm = zahlen.gewicht(x.get("gewicht"))
+        except ValueError:
+            gramm = None
+        if not gramm or not 0 < gramm <= 50000:
+            raise Fehler("gewicht_ungueltig", hinweis="z. B. 5,2 kg oder 800 g")
+        d.gewicht(nummer, gramm)
+        return {"tuete": code(nummer), "wildart": p["art"], "teil": p["teil"], "gewicht_g": gramm,
+                "vorher_g": p["gewicht_g"], "im_lager": p["status"] == "lager"}
 
     def bestellung_api(x):
         vor = str(x.get("vorbestellung", "")).lower() in ("true", "1", "ja", "on")
@@ -1844,6 +1873,7 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
 
     AKTIONEN = {
         "bestand": bestand_api,
+        "gewicht": gewicht_api,
         "kunden_suchen": lambda x: {"treffer": vk.kunden_suchen(x.get("name"))},
         "kunde_anlegen": lambda x: dict(zip(("kunde_id", "neu"), vk.kunde_anlegen(
             x.get("name"), x.get("telefon"), notiz=x.get("notiz")))),

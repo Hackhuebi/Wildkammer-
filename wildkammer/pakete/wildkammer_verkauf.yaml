@@ -78,7 +78,7 @@ wildkammer_verkauf:
   script:
     wildkammer_bestand:
       alias: Wildkammer Bestand
-      description: "Zeigt den freien Bestand der Wildkammer: Wurst und Honig (Feld art) mit Preis, Fleisch als Tüten nach Wildart und Teilstück. Frei heißt im Lager und noch nicht bestellt."
+      description: "Zeigt den freien Bestand der Wildkammer: Wurst und Honig (Feld art) mit Preis, Fleisch als Tüten nach Wildart und Teilstück. Frei heißt im Lager und noch nicht bestellt. Extra steht die Rohware für die Wurst (z. B. Reh- oder Schwarzwild-Hack) mit Tüten und gewogenem Gewicht; sie ist nicht verkäuflich. Verkauft wird Hack nur als Wildart Gemischt."
       mode: queued
       max: 20
       fields:
@@ -156,7 +156,7 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_bestellung_anlegen:
       alias: Wildkammer Bestellung anlegen
-      description: "Legt eine Bestellung an und reserviert die Ware. Bestellt werden kann nur, was frei im Lager ist; die ganze Bestellung wird gebucht oder gar nichts. Pfefferbeißer gibt es als 5er-Pack und 10er-Pack, das muss immer klar sein. Honig gibt es als Rapshonig und Lindenhonig im 500-g-Glas, er wird wie Wurst mit produkt bestellt. Fleisch wird in Tüten bestellt (die ältesten passenden zuerst). Will der Nutzer vorbestellen (z. B. für die nächste Charge) oder ist nicht alles da: vorbestellung auf ja. Dann wird nichts reserviert, auch wenn Ware da ist. Umgewandelt wird nur auf ausdrücklichen Wunsch des Nutzers (Werkzeug Vorbestellung umwandeln)."
+      description: "Legt eine Bestellung an und reserviert die Ware. Bestellt werden kann nur, was frei im Lager ist; die ganze Bestellung wird gebucht oder gar nichts. Pfefferbeißer gibt es als 5er-Pack und 10er-Pack, das muss immer klar sein. Honig gibt es als Rapshonig und Lindenhonig im 500-g-Glas, er wird wie Wurst mit produkt bestellt. Fleisch wird in Tüten bestellt (die ältesten passenden zuerst). Hack wird mit Wildart Gemischt bestellt; Hack von Reh, Schwarzwild usw. ist Rohware für die Wurst und nicht verkäuflich. Will der Nutzer vorbestellen (z. B. für die nächste Charge) oder ist nicht alles da: vorbestellung auf ja. Dann wird nichts reserviert, auch wenn Ware da ist. Umgewandelt wird nur auf ausdrücklichen Wunsch des Nutzers (Werkzeug Vorbestellung umwandeln)."
       mode: queued
       max: 20
       fields:
@@ -764,6 +764,34 @@ wildkammer_verkauf:
           ergebnis: "{{ antwort.content }}"
       - stop: Fertig
         response_variable: ergebnis
+    wildkammer_gewicht_nachtragen:
+      alias: Wildkammer Gewicht nachtragen
+      description: Trägt das Gewicht einer Fleischtüte nach oder ändert es, z. B. für Rohware-Hack, das erst später gewogen wird. Die Tüte ist die Nummer vom Etikett (W-000123 oder 123). Ohne Nummer gilt die zuletzt gedruckte Tüte; dann vorher beim Nutzer nachfragen, ob die gemeint ist.
+      mode: queued
+      max: 20
+      fields:
+        tuete:
+          name: tuete
+          description: Nummer vom Etikett, z. B. W-000123; leer = zuletzt gedruckte Tüte
+          required: false
+          selector:
+            text:
+        gewicht:
+          name: gewicht
+          description: Gewicht, z. B. 5,2 kg oder 800 g
+          required: true
+          selector:
+            text:
+      sequence:
+      - action: rest_command.wildkammer_verkauf
+        data:
+          aktion: gewicht
+          daten: "{{ {'tuete': tuete | default(''), 'gewicht': gewicht | default('')} }}"
+        response_variable: antwort
+      - variables:
+          ergebnis: "{{ antwort.content }}"
+      - stop: Fertig
+        response_variable: ergebnis
     wildkammer_fleischpreis:
       alias: Wildkammer Kilopreis Fleisch
       description: Setzt den Kilopreis für eine Wildart und ein Teilstück. Ein leerer Preis löscht ihn.
@@ -772,7 +800,7 @@ wildkammer_verkauf:
       fields:
         wildart:
           name: wildart
-          description: z. B. Reh oder Schwarzwild
+          description: z. B. Reh, Schwarzwild oder Gemischt
           required: true
           selector:
             text:

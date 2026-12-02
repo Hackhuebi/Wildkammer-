@@ -679,7 +679,7 @@ def erstelle_app(pfad, uhr=None):
         return render_template_string(HAND, titel="Etikett von Hand", w=w, fehler=bool(fehler or nicht),
                                       meldung=fehler or request.args.get("m"), heute=heute, letzte=letzte, nicht=nicht,
                                       rest=_ganz(request.args.get("rest")),
-                                      arten=wahl["arten"], teilliste=teilliste, **kontext)
+                                      arten=list(dict.fromkeys(wahl["arten"] + ["Gemischt"])), teilliste=teilliste, **kontext)
 
     @app.route("/scan", methods=["GET", "POST"])
     def scan():

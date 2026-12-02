@@ -181,6 +181,16 @@ def _flach(text):
     return t
 
 
+# Hack einer echten Wildart (Reh, Schwarzwild …) sind große Pakete für die eigene Hackherstellung:
+# Rohware für die Wurst, nicht verkäuflich. Fertig abgewogenes Hack läuft unter der Wildart „Gemischt“.
+GEMISCHT = "Gemischt"
+ROHWARE_TEILE = {"hack"}
+
+
+def ist_rohware(art, teil):
+    return _flach(teil) in ROHWARE_TEILE and _flach(art).split(" ")[0] != _flach(GEMISCHT)
+
+
 def _woerter(text):
     t = _flach(text)
     t = re.sub(r"(\d+)\s*(?:er)?[\s-]*(?:pack|packung)", r"\1er", t)
@@ -473,7 +483,17 @@ class Verkauf:
                        COALESCE(SUM(gewicht_g), 0) AS gramm, COUNT(gewicht_g) AS gewogen
                 FROM pakete WHERE status = 'lager' AND id NOT IN ({FLEISCH_VERGEBEN})
                 GROUP BY art, teil ORDER BY art, teil""").fetchall()
-            return [dict(z) for z in zeilen]
+            return [dict(z) for z in zeilen if not ist_rohware(z["art"], z["teil"])]
+
+    def rohware(self):
+        """Rohware im Lager (z. B. Reh-Hack für die Wurst), nach Wildart und Teilstück, mit gewogenem Gewicht."""
+        with self.d._verbindung() as v:
+            zeilen = v.execute("""
+                SELECT art, teil, COUNT(*) AS anzahl, MIN(datum) AS aelteste,
+                       COALESCE(SUM(gewicht_g), 0) AS gramm, COUNT(gewicht_g) AS gewogen
+                FROM pakete WHERE status = 'lager'
+                GROUP BY art, teil ORDER BY art, teil""").fetchall()
+            return [dict(z) for z in zeilen if ist_rohware(z["art"], z["teil"])]
 
     def fleisch_vergeben(self):
         """Tüten im Lager, die einer Bestellung gehören: paket_id -> Bestellnummer."""
@@ -487,9 +507,12 @@ class Verkauf:
         art, teil = (art or "").strip(), (teil or "").strip()
         if not art or not teil:
             raise Fehler("fleisch_unklar", hinweis="Wildart und Teilstück angeben")
-        frei = v.execute(f"""
+        if ist_rohware(art, teil):
+            raise Fehler("rohware_nicht_verkaeuflich", ware=f"{art} {teil}",
+                         hinweis=f"{art} {teil} ist Rohware für die Wurst. Verkauft wird Hack als Wildart {GEMISCHT}.")
+        frei = [p for p in v.execute(f"""
             SELECT * FROM pakete WHERE status = 'lager' AND id NOT IN ({FLEISCH_VERGEBEN})
-            ORDER BY datum, id""").fetchall()
+            ORDER BY datum, id""").fetchall() if not ist_rohware(p["art"], p["teil"])]
         # "Reh" passt auch auf "Reh Bock"; das Teilstück muss genau passen.
         passend = [p for p in frei if p["id"] not in ausgeschlossen
                    and (_flach(p["art"]) == _flach(art) or _flach(p["art"]).startswith(_flach(art) + " "))
@@ -642,7 +665,11 @@ class Verkauf:
                     p = self.produkt_finden(pos["produkt"])
                 wurst[p["id"]] = wurst.get(p["id"], 0) + menge
             elif pos.get("wildart") or pos.get("teil") or pos.get("teilstueck"):
-                fleisch.append((pos.get("wildart"), pos.get("teil") or pos.get("teilstueck"), menge))
+                art, teil = pos.get("wildart"), pos.get("teil") or pos.get("teilstueck")
+                if art and teil and ist_rohware(art, teil):
+                    raise Fehler("rohware_nicht_verkaeuflich", ware=f"{art} {teil}",
+                                 hinweis=f"{art} {teil} ist Rohware für die Wurst. Verkauft wird Hack als Wildart {GEMISCHT}.")
+                fleisch.append((art, teil, menge))
             else:
                 raise Fehler("positionen_ungueltig", hinweis="Jede Position braucht produkt oder wildart und teil")
         if vorbestellung:

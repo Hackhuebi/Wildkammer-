@@ -46,6 +46,7 @@ Zähl mit: Wie oft stimmen Teilstück und Gewicht bei zehn Versuchen? Notiere fa
 | Satz | Wirkung |
 |---|---|
 | Reh / Wildart Schwarzwild / Wildschwein | Setzt die Wildart |
+| Gemischt / Wildart Gemischt | Wildart für fertig abgewogenes Hack zum Verkauf. „Hack“ bei Reh oder Schwarzwild ist Rohware für die Wurst |
 | Braten / Etikett Braten | Etikett ohne Gewicht |
 | Braten 800 Gramm / Braten achthundert Gramm | Etikett mit Gewicht |
 | Keule 1,5 Kilo / Keule anderthalb Kilo / Keule 1 Kilo 200 | Etikett mit Gewicht |
