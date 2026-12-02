@@ -35,3 +35,14 @@ def test_gewicht_nachtragen(c):
     assert api(c, "gewicht", tuete=str(roh), gewicht="viel")["fehler"] == "gewicht_ungueltig"
     roh_bestand = {r["wildart"]: r["kg_gewogen"] for r in api(c, "bestand")["rohware_nicht_verkaeuflich"]}
     assert roh_bestand == {"Reh": 5.3, "Schwarzwild": 3.4}
+
+
+def test_rohware_auf_fleischseite(c):
+    c.post("/api/wildart", json={"art": "Reh"})
+    n = int(c.post("/api/anlegen", json={"teil": "Hack", "gewicht_g": 5200}).get_json()["nummer"])
+    c.post(f"/api/gedruckt/{n}")
+    m = int(c.post("/api/anlegen", json={"teil": "Hack"}).get_json()["nummer"])
+    c.post(f"/api/gedruckt/{m}")
+    html = c.get("/fleisch").get_data(as_text=True)
+    assert "Rohware für die Wurst" in html and "2 Tüten · 5,2 kg gewogen" in html and "1 ohne Gewicht" in html
+    assert "Bitte wiegen" in c.get(f"/s/{m}").get_data(as_text=True)

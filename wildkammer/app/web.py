@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 from flask import Flask, Response, abort, jsonify, redirect, render_template_string, request, url_for
 
 import druck
+from verkauf import ist_rohware
 import teile
 import zahlen
 from db import Datenbank, Fehler, code
@@ -181,6 +182,13 @@ BESTAND = RAHMEN + """
     <span class="leise">{{ 'aktive Wildart, Stück ' ~ aktiv.id if aktiv else 'keine Wildart aktiv' }}</span></div>
 </div>
 <a class="knopf" href="{{ url_for('etikett_von_hand') }}" style="margin:12px 0">Etikett von Hand</a>
+{% if rohware %}<h2>Rohware für die Wurst</h2>
+<div class="karte" style="padding:4px 14px"><ul class="menue">{% for g in rohware %}
+  <li><a href="{{ url_for('bestand', art=g.art, teil=g.teil) }}"><span style="flex:1">{{ g.art }} {{ g.teil }}<br>
+    <span class="leise" style="font-weight:400">{{ g.anzahl }} Tüte{{ 'n' if g.anzahl != 1 }} · {{ ('%.1f' % (g.gramm / 1000)).replace('.', ',') }} kg gewogen
+    {% if g.anzahl > g.gewogen %} · <span style="color:var(--hinweis)">{{ g.anzahl - g.gewogen }} ohne Gewicht</span>{% endif %}</span></span></a></li>{% endfor %}
+</ul></div>
+<p class="leise">Nicht verkäuflich. Gewicht nachtragen: Tüte antippen → Gewicht.</p>{% endif %}
 <h2>Auswahl</h2>
 <form class="filter karte" method="get">
   <label>Status<select name="status">
@@ -220,6 +228,7 @@ TUETE = RAHMEN + """
 <div class="karte">
   <p class="leise">{{ code(p.id) }} · Stück {{ p.stueck_id }} · {{ namen[p.status] }}</p>
   <p class="etikett">{{ p.art }} – {% if p.stueckzahl %}{{ p.stueckzahl }}x {% endif %}{{ p.teil }}</p>
+  {% if rohware %}<p class="leise">Rohware für die Wurst – nicht verkäuflich.{% if not p.gewicht_g %} Bitte wiegen und Gewicht eintragen.{% endif %}</p>{% endif %}
   <p>{% if p.datum_art == 'monat' %}Eingepackt {{ p.datum[5:7] }}/{{ p.datum[:4] }}{% elif p.datum_art == 'keins' %}Etikett ohne Datum (angelegt {{ de(p.datum) }}){% else %}Eingepackt am {{ de(p.datum) }}{% endif %}{% if p.gewicht_g %} · {{ p.gewicht_g }} g{% endif %}</p>
   {% if p.status == 'entwurf' %}
   <p><b>Nicht eingebucht.</b> Der Drucker hat beim Druck einen Fehler gemeldet. Wenn du dieses Etikett in der Hand hast,
@@ -496,6 +505,7 @@ def erstelle_app(pfad, uhr=None):
         return render_template_string(
             BESTAND, titel="Wildkammer", meldung=request.args.get("m"), f=f, zeilen=zeilen, wahl=d.auswahl(), aktiv=d.aktiv(),
             kg=kg, gewogen=len(gewogen), spalten=spalten, entwuerfe=d.entwuerfe(), alt_grenze=d.alt_grenze(),
+            rohware=app.config["VERKAUF"].rohware() if app.config.get("VERKAUF") else [],
             matrix=[(t, dict(w)) for t, w in sorted(je.items())], **kontext,
         )
 
@@ -510,7 +520,7 @@ def erstelle_app(pfad, uhr=None):
         # Auch Entwürfe zeigen: Der Drucker meldet manchmal einen Fehler, obwohl das Etikett gedruckt wurde.
         p = _tuete_oder_404(nummer, entwurf_ok=True)
         return render_template_string(
-            TUETE, titel=code(nummer), p=p, meldung=request.args.get("m"), **kontext
+            TUETE, titel=code(nummer), p=p, meldung=request.args.get("m"), rohware=ist_rohware(p["art"], p["teil"]), **kontext
         )
 
     @app.post("/s/<int:nummer>/einbuchen")
