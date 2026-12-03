@@ -323,6 +323,10 @@ SCAN = RAHMEN + """
   <form method="post" class="filter"><label style="flex:1">Etikett scannen oder Nummer eintippen; die Tüte wird sofort ausgelagert.
     <input name="eingabe" autofocus autocomplete="off" placeholder="W-000123 oder P-000045"></label><button>Auslagern</button></form>
 </div>
+<h2>Etikett suchen</h2>
+<form class="karte filter" method="get" action="{{ url_for('finden') }}"><label style="flex:1">Nummer vom Etikett – nur öffnen,
+  z. B. zum Nachdrucken. Nichts wird ausgelagert.<input name="n" autocomplete="off" placeholder="W-000123 oder P-000045"></label>
+  <button class="neben">Öffnen</button></form>
 {% if letzte %}<h2>Zuletzt</h2><p><a href="{{ url_for('tuete', nummer=letzte.id) }}">{{ code(letzte.id) }}</a>
   {{ letzte.art }} – {{ letzte.teil }}</p>{% endif %}
 """ + ENDE
@@ -700,9 +704,19 @@ def erstelle_app(pfad, uhr=None):
                                       rest=_ganz(request.args.get("rest")),
                                       arten=list(dict.fromkeys(wahl["arten"] + ["Gemischt"])), teilliste=teilliste, **kontext)
 
+    @app.get("/finden")
+    def finden():
+        roh = (request.args.get("n") or "").strip().upper()
+        m = re.fullmatch(r"([WP])?-?\s*0*(\d{1,9})", roh)
+        if not m:
+            return redirect(url_for("scan", m="Nummer nicht erkannt, z. B. W-000123 oder P-000045."), 303)
+        if m.group(1) == "P":
+            return redirect(url_for("wurstpaket", nummer=int(m.group(2))), 303)
+        return redirect(url_for("tuete", nummer=int(m.group(2))), 303)
+
     @app.route("/scan", methods=["GET", "POST"])
     def scan():
-        meldung, fehler, letzte = None, False, None
+        meldung, fehler, letzte = request.args.get("m"), bool(request.args.get("m")), None
         if request.method == "POST":
             # Wurstpackungen (QR mit /w/ oder P-Nummer) öffnen ihre Seite; dort wird der Grund gewählt.
             w = re.search(r"/w/(\d{1,9})/?$", (request.form.get("eingabe") or "").strip()) \

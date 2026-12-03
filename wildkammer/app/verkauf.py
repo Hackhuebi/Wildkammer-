@@ -452,6 +452,16 @@ class Verkauf:
                           "WHERE w.id = ? AND w.status != 'entwurf'", (nummer,)).fetchone()
             return dict(z) if z else None
 
+    def wurst_etikett(self, nummer):
+        """Daten für einen Nachdruck: gleiche Nummer, Herstellungsdatum der Packung."""
+        w = self.wurstpaket(nummer)
+        if not w:
+            raise Fehler("packung_unbekannt")
+        j, m, t = w["erstellt"][:10].split("-")
+        teile = w["name"].split(" ", 1)
+        return {"auftrag": "", "produkt": w["name"], "datum": f"{t}.{m}.{j}", "nummer": nummer,
+                "code": wurst_code(nummer), "zeile1": teile[0], "zeile2": teile[1] if len(teile) > 1 else ""}
+
     def wurstpaket_entnehmen(self, nummer, grund=""):
         """Gescannte Packung verlässt das Lager ohne Kunde. Bestellte Ware bleibt geschützt."""
         grund = (grund or "").strip() or "Eigenverbrauch"

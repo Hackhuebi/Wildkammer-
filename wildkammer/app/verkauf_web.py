@@ -3,6 +3,7 @@ import re
 from flask import abort, jsonify, redirect, render_template_string, request, url_for
 
 from db import Fehler, code
+import druck
 import erinnerung
 import teile
 import zahlen
@@ -36,6 +37,7 @@ FEHLERTEXT = {
     "rohware_nicht_verkaeuflich": "Das ist Rohware für die Wurst, nicht verkäuflich (Hack verkaufen als Wildart Gemischt)",
     "tuete_unbekannt": "Tüte nicht gefunden",
     "gewicht_ungueltig": "Gewicht ungültig",
+    "packung_unbekannt": "Packung nicht gefunden",
     "gleicher_kunde": "Bitte einen anderen Kunden wählen",
     "kunde_unbekannt": "Kunde unbekannt",
     "packung_unbekannt": "Diese Packung gibt es nicht",
@@ -916,6 +918,7 @@ Alles wird zusammen gebucht oder gar nichts.</p>
       <option>{{ g }}</option>{% endfor %}</select></label>
     <p><button class="gross rot">Packung ausbuchen</button></p>
   </form>
+  <form method="post" action="{{ url_for('wurstpaket_drucken', nummer=w.id) }}"><button class="neben gross">Etikett nochmal drucken</button></form>
   <p class="leise">Für Packungen an Kunden mit Bestellung stattdessen die Bestellung ausliefern, sonst zählt sie doppelt.</p>
   {% else %}<p><b>Ausgebucht</b> am {{ de(w.raus[:10]) }} · {{ w.grund }}</p>
   <form method="post" action="{{ url_for('wurstpaket_zurueck', nummer=w.id) }}"
@@ -923,6 +926,12 @@ Alles wird zusammen gebucht oder gar nichts.</p>
     <button class="neben">Versehen – zurück ins Lager</button></form>{% endif %}
 </div>"""
         return seite(vorlage, wurst_code(nummer), w=w, pcode=wurst_code(nummer))
+
+    @app.post("/w/<int:nummer>/drucken")
+    def wurstpaket_drucken(nummer):
+        ok = app.config.get("WURST_DRUCKEN", druck.wurst_drucken)(vk.wurst_etikett(nummer))
+        return _mit_meldung(url_for("wurstpaket", nummer=nummer),
+                            "Gedruckt." if ok else "Der Drucker hat einen Fehler gemeldet.", not ok)
 
     @app.post("/w/<int:nummer>/aus")
     def wurstpaket_aus(nummer):
@@ -1776,6 +1785,22 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
             rohware = [f for f in rohware if suche in f"{f['wildart']} {f['teil']}".casefold()]
         return {"wurst": wurst, "fleisch": fleisch, "rohware_nicht_verkaeuflich": rohware}
 
+    def nachdrucken_api(x):
+        """Etikett einer vorhandenen Tüte (W-…) oder Wurstpackung (P-…) noch einmal drucken, gleiche Nummer."""
+        roh = str(x.get("nummer") or x.get("tuete") or "").strip().upper().lstrip("#")
+        m = re.fullmatch(r"([WP])?-?\s*0*(\d{1,9})", roh)
+        if not m:
+            raise Fehler("tuete_unbekannt", hinweis="Nummer vom Etikett, z. B. W-000123 oder P-000045")
+        art, nummer = m.group(1) or "W", int(m.group(2))
+        if art == "P":
+            ok = app.config.get("WURST_DRUCKEN", druck.wurst_drucken)(vk.wurst_etikett(nummer))
+            return {"gedruckt": ok, "etikett": wurst_code(nummer)}
+        p = d.paket(nummer)
+        if not p or p["status"] in ("entwurf", "storniert"):
+            raise Fehler("tuete_unbekannt", tuete=code(nummer))
+        ok = app.config.get("DRUCKEN", druck.drucken)(d.etikett(nummer))
+        return {"gedruckt": ok, "etikett": code(nummer), "wildart": p["art"], "teil": p["teil"]}
+
     def gewicht_api(x):
         """Gewicht einer Tüte nachtragen oder ändern. Ohne Nummer: die zuletzt gedruckte Tüte."""
         roh = str(x.get("tuete") or "").strip().upper().removeprefix("W-").removeprefix("W").lstrip("#").strip()
@@ -1897,6 +1922,7 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
     AKTIONEN = {
         "bestand": bestand_api,
         "gewicht": gewicht_api,
+        "nachdrucken": nachdrucken_api,
         "kunden_suchen": lambda x: {"treffer": vk.kunden_suchen(x.get("name"))},
         "kunde_anlegen": lambda x: dict(zip(("kunde_id", "neu"), vk.kunde_anlegen(
             x.get("name"), x.get("telefon"), notiz=x.get("notiz")))),

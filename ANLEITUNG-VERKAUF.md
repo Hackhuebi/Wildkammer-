@@ -171,6 +171,11 @@ In der Liste steht dann „✓ bezahlt“ bzw. der bezahlte Betrag. Beim Teilen 
 zur neuen Vorbestellung. Nach dem Umwandeln zeigt die Bestellung „zu viel bezahlt“, falls das Fleisch billiger war.
 Vorbestellungen zählen nicht zum Umsatz. Per Claude: vorbestellung=ja, Werkzeuge „zurückstellen“ und „Vorbestellung umwandeln“.
 
+## Etikett nachdrucken (ab 2.28.0)
+Beschädigtes Etikett: Tüte (W-…) oder Wurst-/Honigpackung (P-…) öffnen → „Etikett nochmal drucken“. Gleiche Nummer, Bestand bleibt.
+QR kaputt: Scannen → „Etikett suchen“ → Nummer vom Etikett eintippen → Öffnen (lagert nichts aus).
+Per Claude: „Druck das Etikett W-000123 nochmal“.
+
 ## Grenzen
 
 - **Verhörer und Fehlzuordnungen:** Claude kann sich verhören oder einen Kunden falsch zuordnen. Die Rückmeldung nach jeder Buchung ist deine Kontrolle. Ein Fehler lässt sich stornieren, solange nichts geliefert ist.
