@@ -164,3 +164,32 @@ def test_umwandeln_direkt_in_der_liste(c):
     r = c.post(f"/bestellungen/{oid}/aktivieren", data={"zurueck": "/bestellungen?filter=vorbestellt"})
     assert r.headers["Location"].startswith("/bestellungen?filter=vorbestellt&m=") and "f=1" not in r.headers["Location"]
     assert frei(c, "Salami") == 1
+
+
+def test_vorbestellung_bezahlen(c):
+    api(c, "kunde_anlegen", name="Ida")
+    oid = api(c, "bestellung_anlegen", kunde="Ida", vorbestellung="ja",
+              positionen=[{"produkt": "Salami", "menge": 2}])["angelegt"]["bestellung_id"]
+    html = c.get(f"/bestellungen/{oid}").get_data(as_text=True)
+    assert "Vorauszahlung" in html and "Bezahlt (" in html
+    c.post(f"/bestellungen/{oid}/bezahlt")
+    assert "✓ Bezahlt" in c.get(f"/bestellungen/{oid}").get_data(as_text=True)
+    assert "✓ bezahlt" in c.get("/bestellungen?filter=vorbestellt").get_data(as_text=True)
+    # Mit Fleischwunsch: nur Betrag erfassen
+    p = api(c, "bestellung_anlegen", kunde="Ida", vorbestellung="ja",
+            positionen=[{"wildart": "Reh", "teil": "Keule", "menge": 1}])["angelegt"]["bestellung_id"]
+    c.post(f"/bestellungen/{p}/erhalten", data={"betrag": "25", "art": "teil"})
+    html = c.get(f"/bestellungen/{p}").get_data(as_text=True)
+    assert "25,00 € bezahlt" in html.replace("\xa0", " ")
+
+
+def test_bezahlte_bestellung_teilen_uebertraegt_zahlung(c):
+    zugang(c, "Salami", 4)
+    api(c, "kunde_anlegen", name="Jan")
+    oid = api(c, "bestellung_anlegen", kunde="Jan", positionen=[{"produkt": "Salami", "menge": 4}])["angelegt"]["bestellung_id"]
+    c.post(f"/bestellungen/{oid}/bezahlt")
+    r = api(c, "zurueckstellen", bestellung_id=oid, positionen=[{"produkt": "Salami", "menge": 1}])
+    vk = c.application.config["VERKAUF"]
+    alt, neu = vk.bestellung(oid), vk.bestellung(r["vorbestellung"]["bestellung_id"])
+    assert alt["bezahlt"] and alt["bezahlt_cent"] == alt["summe_cent"]
+    assert neu["bezahlt"] and neu["zahlungen"][0]["notiz"] == f"übertragen von #{oid}"

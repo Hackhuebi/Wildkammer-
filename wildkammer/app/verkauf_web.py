@@ -1234,7 +1234,8 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
     <span class="leise">#{{ b.id }} · {{ de(b.datum) }}</span></td>
   <td class="zahl">{{ euro(b.summe_cent) }}{% if b.preis_offen %} +{% endif %}</td>
   <td><div class="status">{% if b.status == 'storniert' %}<span class="leise">storniert</span>
-      {% elif b.status == 'zurueckgestellt' %}{% if b.id in (lieferbar_ids|default([])) %}<span class="ok">✓ lieferbar</span>
+      {% elif b.status == 'zurueckgestellt' %}{% if b.bezahlt_cent %}<span class="ok">{{ '✓ bezahlt' if b.bezahlt else euro(b.bezahlt_cent) ~ ' bezahlt' }}</span><br>{% endif %}
+      {% if b.id in (lieferbar_ids|default([])) %}<span class="ok">✓ lieferbar</span>
       <form method="post" action="{{ url_for('bestellung_aktivieren', oid=b.id) }}"
         onsubmit="return confirm('{{ b.kunde|e }}: Vorbestellung in Bestellung umwandeln? Die Ware wird reserviert.')">
       <input type="hidden" name="zurueck" value="{{ zurueck_zu }}"><button class="klein">umwandeln</button></form>{% else %}<span style="color:var(--hinweis)">⏳ vorbestellt</span>{% endif %}{% else %}
@@ -1419,6 +1420,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   <tr><th>Gesamt</th><th class="zahl">{{ euro(b.summe_cent) }}</th></tr>
   </table></div>
   {% if b.status != 'zurueckgestellt' %}<p>Bezahlt {{ euro(b.bezahlt_cent) }} · Offen <b>{{ euro(b.offen_cent) }}</b>
+     {% if b.bezahlt_cent > b.summe_cent and not b.preis_offen and b.status != 'storniert' %} · <b style="color:var(--hinweis)">zu viel bezahlt: {{ euro(b.bezahlt_cent - b.summe_cent) }}</b>{% endif %}
      {% if b.preis_offen %}<br><span class="leise">Für einige Tüten fehlt Kilopreis oder Gewicht.</span>{% endif %}</p>{% endif %}
   {% if b.status not in ('storniert', 'zurueckgestellt') %}
   <div class="zeile">
@@ -1435,6 +1437,24 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   <table class="knapp">{% for z in bedarf %}<tr><td>{{ z.ware }}</td>
     <td class="zahl">{% if z.frei >= z.braucht %}<span class="ok">✓ {{ z.frei }} frei</span>{% else %}<span class="leise">{{ z.frei }} von {{ z.braucht }} frei</span>{% endif %}</td></tr>{% endfor %}</table>
   <form method="post" action="{{ url_for('bestellung_aktivieren', oid=b.id) }}" style="margin-top:10px"><button class="gross" {{ 'disabled' if not bedarf_ok }}>In Bestellung umwandeln</button></form>
+</div>
+<h2>Vorauszahlung</h2>
+<div class="karte">
+  {% if b.bezahlt %}<p class="ok" style="margin:0"><b>✓ Bezahlt ({{ euro(b.bezahlt_cent) }})</b></p>
+  {% else %}
+  {% if b.bezahlt_cent %}<p style="margin-top:0"><b>{{ euro(b.bezahlt_cent) }} bezahlt</b>{% if not b.preis_offen %} · offen {{ euro(b.summe_cent - b.bezahlt_cent) }}{% endif %}</p>{% endif %}
+  {% if not b.preis_offen %}<form method="post" action="{{ url_for('bestellung_bezahlt', oid=b.id) }}" style="margin-bottom:12px">
+    <button class="gross">Bezahlt ({{ euro(b.summe_cent - b.bezahlt_cent) }})</button></form>{% endif %}
+  <form method="post" action="{{ url_for('bestellung_erhalten', oid=b.id) }}">
+    <div class="form-zeile">
+      <label>Erhalten (€)<input name="betrag" inputmode="decimal" required placeholder="0,00"></label>
+      <label>Art<input name="methode" placeholder="Bar, PayPal …"></label>
+    </div>
+    <button class="neben" name="art" value="teil">Zahlung speichern</button>
+  </form>
+  {% if b.preis_offen %}<p class="leise">Das Fleisch wird erst nach Gewicht abgerechnet. Trag ein, was du bekommen hast;
+  nach dem Umwandeln siehst du, ob noch etwas offen ist oder zu viel bezahlt wurde.</p>{% endif %}
+  {% endif %}
 </div>{% endif %}
 {% if b.status not in ('storniert', 'zurueckgestellt') and not b.bezahlt and b.offen_cent > 0 %}
 <h2>PayPal</h2>

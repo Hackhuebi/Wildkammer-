@@ -802,7 +802,27 @@ class Verkauf:
                           (self._jetzt(), oid))
             stand = self._lagerstand(v)
         self.einstellung_setzen("vorbestellung_lagerstand", stand)
+        self._ueberzahlung_uebertragen(oid, neu)
         return self.bestellung(neu)
+
+    def _ueberzahlung_uebertragen(self, von, nach):
+        """War die alte Bestellung schon bezahlt, wandert das jetzt zu viel Bezahlte zur abgespaltenen Vorbestellung."""
+        b = self.bestellung(von)
+        zu_viel = b["bezahlt_cent"] - b["summe_cent"]
+        if b["preis_offen"] or zu_viel <= 0:
+            return
+        with self.d._verbindung() as v:
+            for z in v.execute("SELECT * FROM zahlungen WHERE bestellung_id = ? ORDER BY id DESC", (von,)).fetchall():
+                if zu_viel <= 0:
+                    break
+                teil = min(zu_viel, z["betrag_cent"])
+                if teil == z["betrag_cent"]:
+                    v.execute("DELETE FROM zahlungen WHERE id = ?", (z["id"],))
+                else:
+                    v.execute("UPDATE zahlungen SET betrag_cent = betrag_cent - ? WHERE id = ?", (teil, z["id"]))
+                v.execute("INSERT INTO zahlungen(bestellung_id, betrag_cent, datum, methode, notiz) VALUES(?, ?, ?, ?, ?)",
+                          (nach, teil, z["datum"], z["methode"], f"übertragen von #{von}"))
+                zu_viel -= teil
 
     def _aktivieren(self, v, oid):
         b = v.execute("SELECT * FROM bestellungen WHERE id = ?", (oid,)).fetchone()

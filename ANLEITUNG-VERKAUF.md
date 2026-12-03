@@ -166,6 +166,9 @@ für denselben Kunden (Notiz „Rest aus #…“), der Rest bleibt. „Ganze Bes
 Vorbestellungen werden NIE von selbst aktiv. In der Liste bei „✓ lieferbar“ direkt „umwandeln“ oder in der Vorbestellung „In Bestellung umwandeln“ tippen (geht nur, wenn alles frei ist).
 Kommt neue Ware (Wurst eingebucht, Plus-Korrektur, neue Tüte) und reicht sie für eine Vorbestellung, steht sie auf Heute
 als „jetzt lieferbar“, in der Liste mit „✓ lieferbar“, und mit eingestelltem Gerät (Mehr → Zahlungen) kommt einmal eine Nachricht.
+Vorauszahlung (ab 2.27.0): In der Vorbestellung „Bezahlt (Betrag)“ oder bei Fleisch nach Gewicht „Erhalten“ + „Zahlung speichern“.
+In der Liste steht dann „✓ bezahlt“ bzw. der bezahlte Betrag. Beim Teilen einer bezahlten Bestellung wandert das zu viel Bezahlte
+zur neuen Vorbestellung. Nach dem Umwandeln zeigt die Bestellung „zu viel bezahlt“, falls das Fleisch billiger war.
 Vorbestellungen zählen nicht zum Umsatz. Per Claude: vorbestellung=ja, Werkzeuge „zurückstellen“ und „Vorbestellung umwandeln“.
 
 ## Grenzen
