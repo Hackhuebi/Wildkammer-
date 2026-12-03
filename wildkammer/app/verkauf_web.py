@@ -622,7 +622,7 @@ Alles wird zusammen gebucht oder gar nichts.</p>
     <br><span class="leise">{% if t.zaehlbar %}„4 mal {{ t.name }}“ = ein Etikett „4x {{ t.name }}“{% else %}„4 mal {{ t.name }}“ = vier Etiketten{% endif %}</span></span>
   <form method="post"><input type="hidden" name="zaehlbar_id" value="{{ t.id }}"><input type="hidden" name="an" value="{{ '0' if t.zaehlbar else '1' }}">
     <button class="neben klein">{{ 'Stückzahl aus' if t.zaehlbar else 'Stückzahl an' }}</button></form>
-  <form method="post" onsubmit="return confirm('{{ t.name }} löschen? Vorhandene Tüten bleiben.')">
+  <form method="post" data-frage="{{ t.name }} löschen? Vorhandene Tüten bleiben.">
     <button class="neben klein" name="loeschen" value="{{ t.id }}" aria-label="{{ t.name }} löschen">{{ eimer|safe }}</button></form>
 </div>{% else %}<p class="leise">Noch keine eigenen Teilstücke.</p>{% endfor %}
 </div>
@@ -1100,7 +1100,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
 {% for p in preise %}<tr>
   <td><a href="{{ url_for('preise', art=p.art, teil=p.teil) }}">{{ p.art }}</a>{% if ' ' in p.art %}<br><span class="leise">alter Eintrag</span>{% endif %}</td>
   <td>{{ p.teil }}</td><td class="zahl">{{ euro(p.preis_kg_cent) }}</td>
-  <td><form method="post" onsubmit="return confirm('Preis {{ p.art }} – {{ p.teil }} löschen?')"><input type="hidden" name="art" value="{{ p.art }}">
+  <td><form method="post" data-frage="Preis {{ p.art }} – {{ p.teil }} löschen?"><input type="hidden" name="art" value="{{ p.art }}">
     <input type="hidden" name="teil" value="{{ p.teil }}"><input type="hidden" name="preis" value="">
     <button class="neben klein" aria-label="Löschen">{{ eimer|safe }}</button></form></td></tr>
 {% else %}<tr><td colspan="4" class="leise">Noch keine Kilopreise.</td></tr>{% endfor %}</table></div>"""
@@ -1199,14 +1199,14 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
 {% set liste = bestellungen %}{% include_tabelle %}
 {% if andere or not bestellungen %}<details class="karte"><summary><b>Doppelt angelegt oder Tippfehler?</b></summary>
 {% if andere %}<form class="form-zeile" method="post" action="{{ url_for('kunde_zusammenfuehren', kid=k.id) }}"
-  onsubmit="return confirm('Alle Bestellungen von {{ k.name|e }} auf den gewählten Kunden übertragen?')">
+  data-frage="Alle Bestellungen von {{ k.name }} auf den gewählten Kunden übertragen?">
   <label>Bestellungen übertragen auf<select name="nach" required>
     <option value="" disabled selected>Bitte wählen</option>
     {% for a in andere %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>
   <button class="neben">Zusammenführen</button></form>
 <p class="leise">{{ k.name }} verschwindet danach aus der Kundenliste.</p>{% endif %}
 {% if not bestellungen %}<form method="post" action="{{ url_for('kunde_loeschen', kid=k.id) }}"
-  onsubmit="return confirm('{{ k.name|e }} löschen?')"><button class="gefahr">Kunden löschen</button></form>{% endif %}
+  data-frage="{{ k.name }} löschen?"><button class="gefahr">Kunden löschen</button></form>{% endif %}
 </details>{% endif %}"""
         return seite(vorlage.replace("{% include_tabelle %}", TABELLE), k["name"], k=k,
                      bestellungen=vk.bestellungen("alle", kid), zurueck_zu=url_for("kunde", kid=kid),
@@ -1246,7 +1246,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
       {% elif b.status == 'zurueckgestellt' %}{% if b.bezahlt_cent %}<span class="ok">{{ '✓ bezahlt' if b.bezahlt else euro(b.bezahlt_cent) ~ ' bezahlt' }}</span><br>{% endif %}
       {% if b.id in (lieferbar_ids|default([])) %}<span class="ok">✓ lieferbar</span>
       <form method="post" action="{{ url_for('bestellung_aktivieren', oid=b.id) }}"
-        onsubmit="return confirm('{{ b.kunde|e }}: Vorbestellung in Bestellung umwandeln? Die Ware wird reserviert.')">
+        data-frage="{{ b.kunde }}: Vorbestellung in Bestellung umwandeln? Die Ware wird reserviert.">
       <input type="hidden" name="zurueck" value="{{ zurueck_zu }}"><button class="klein">umwandeln</button></form>{% else %}<span style="color:var(--hinweis)">⏳ vorbestellt</span>{% endif %}{% else %}
       {% if b.bezahlt %}<span class="ok">✓ bezahlt</span>
       {% elif b.preis_offen %}<span class="leise">Preis offen</span>
@@ -1254,7 +1254,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
       <input type="hidden" name="zurueck" value="{{ zurueck_zu }}"><button class="klein neben">bezahlt</button></form>{% endif %}
       {% if b.status == 'ausgeliefert' %}<span class="ok">✓ geliefert</span>
       {% else %}<form method="post" action="{{ url_for('bestellung_ausgeliefert', oid=b.id) }}"
-        onsubmit="return confirm('{{ b.kunde|e }}: alles als geliefert buchen?')">
+        data-frage="{{ b.kunde }}: alles als geliefert buchen?">
       <input type="hidden" name="zurueck" value="{{ zurueck_zu }}"><button class="klein neben">geliefert</button></form>{% endif %}
       {% endif %}</div></td>
 </tr>{% else %}<tr><td colspan="4" class="leise">Keine Bestellungen.</td></tr>{% endfor %}

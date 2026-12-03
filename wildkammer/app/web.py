@@ -161,7 +161,13 @@ RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 </nav>
 {% if meldung %}<div class="meldung {{ 'fehler' if fehler }}" role="status">{{ meldung }}</div>{% endif %}
 """
-ENDE = "</main></body></html>"
+# Rückfragen stehen als Text in data-frage, nicht im JavaScript: So bricht kein Apostroph im Namen den Knopf.
+ENDE = """</main><script>
+document.addEventListener("submit", function (e) {
+  var k = e.submitter, f = (k && k.dataset.frage) || e.target.dataset.frage;
+  if (f && !confirm(f)) e.preventDefault();
+}, true);
+</script></body></html>"""
 
 BESTAND = RAHMEN + """
 {% if entwuerfe %}<h2>Nicht eingebucht</h2>

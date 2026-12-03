@@ -88,3 +88,28 @@ def test_bezahlt_mit_fehlerfaelle(c):
     assert x["bestellung"]["offen"] == "6,00 €"
     html = c.get(f"/bestellungen/{a}").get_data(as_text=True)
     assert 'value="6,00"' in html and "Rabatt von Hand ändern" in html
+
+
+def test_kopie_einmal_pro_nacht(tmp_path):
+    from datetime import datetime
+    import erinnerung
+    from db import ZONE, Datenbank
+    from verkauf import Verkauf
+    vk = Verkauf(Datenbank(tmp_path / "w.db"))
+    abgelegt = []
+    nacht = datetime(2026, 12, 4, 2, 30, tzinfo=ZONE)
+    assert not erinnerung.kopie_ablegen(vk, nacht, abgelegt.append)
+    frueh = datetime(2026, 12, 4, 3, 5, tzinfo=ZONE)
+    assert erinnerung.kopie_ablegen(vk, frueh, abgelegt.append)
+    assert not erinnerung.kopie_ablegen(vk, frueh, abgelegt.append)
+    assert len(abgelegt) == 1
+
+
+def test_rueckfrage_mit_apostroph(tmp_path):
+    import web
+    from db import Datenbank
+    app = web.erstelle_app(Datenbank(tmp_path / "w.db"))
+    c = app.test_client()
+    kid = c.post("/api/verkauf/kunde_anlegen", json={"name": "Hans' Hofladen"}).get_json()["kunde_id"]
+    html = c.get(f"/kunden/{kid}").get_data(as_text=True)
+    assert 'data-frage="Hans&#39; Hofladen löschen?"' in html and "confirm('Hans" not in html

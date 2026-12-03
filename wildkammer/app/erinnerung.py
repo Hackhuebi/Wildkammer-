@@ -5,7 +5,6 @@ import os
 import threading
 import time
 import urllib.request
-from datetime import datetime
 
 from verkauf import euro
 
@@ -80,10 +79,15 @@ def pruefen(vk, jetzt=None, anfrage=_anfrage):
     return len(liste)
 
 
+_sperre = threading.Lock()
+
+
 def vorbestellungen(vk, anfrage=None):
-    """Nach neuer Ware: meldet aufs Handy, welche Vorbestellungen jetzt lieferbar wären. Umgewandelt wird von Hand."""
+    """Nach neuer Ware: meldet aufs Handy, welche Vorbestellungen jetzt lieferbar wären. Umgewandelt wird von Hand.
+    Läuft nach jeder Änderung und im Hintergrund – die Sperre verhindert, dass beide gleichzeitig dieselbe melden."""
     anfrage = anfrage or _anfrage
-    neu = vk.vorbestellungen_bei_zugang()
+    with _sperre:
+        neu = vk.vorbestellungen_bei_zugang()
     ziel = vk.einstellung("erinnerung_ziel")
     if neu and ziel:
         zeilen = []
@@ -97,16 +101,36 @@ def vorbestellungen(vk, anfrage=None):
     return neu
 
 
+def kopie_ablegen(vk, jetzt=None, ablegen=None):
+    """Einmal pro Nacht (ab 3 Uhr) eine Kopie der Datenbank nach /share – nicht nur beim Start.
+    Sonst wäre die Kopie nach Wochen ohne Neustart veraltet."""
+    jetzt = jetzt or vk.d.uhr()
+    heute = jetzt.date().isoformat()
+    if jetzt.hour < 3 or vk.einstellung("kopie_zuletzt") == heute:
+        return False
+    if ablegen is None:
+        import einspielen
+        ablegen = einspielen.daten_ablegen
+    ablegen(vk.d)
+    vk.einstellung_setzen("kopie_zuletzt", heute)
+    return True
+
+
 def starten(vk):
     def schleife():
         while True:
             try:
-                pruefen(vk, datetime.now())
+                # Berliner Zeit aus der Datenbank-Uhr; datetime.now() wäre im Container UTC
+                pruefen(vk)
             except Exception as fehler:  # Nachricht ist ein Zusatz; das Lager läuft weiter
                 print("Wildkammer: Erinnerung fehlgeschlagen:", fehler)
             try:
                 vorbestellungen(vk)
             except Exception as fehler:
                 print("Wildkammer: Vorbestellungen prüfen fehlgeschlagen:", fehler)
+            try:
+                kopie_ablegen(vk)
+            except Exception as fehler:
+                print("Wildkammer: Kopie nach /share fehlgeschlagen:", fehler)
             time.sleep(60)
     threading.Thread(target=schleife, daemon=True, name="erinnerung").start()
