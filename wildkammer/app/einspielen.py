@@ -36,7 +36,7 @@ def _melden(titel, text):
         print("Wildkammer: Meldung fehlgeschlagen:", fehler)
 
 
-def einspielen(ha=_ha, melden=_melden, version="", erzeugt=None, nur_erzeugt=False):
+def einspielen(ha=_ha, melden=_melden, version="", erzeugt=None, nur_erzeugt=False, schluessel=None):
     """Gibt zurück: 'gleich', 'neu', 'zurueck' (Fehler, alte Dateien wiederhergestellt) oder 'aus'.
     erzeugt: zusätzliche Dateien {name: inhalt}, die das Add-on selbst erzeugt (z. B. eigene Teilstücke)."""
     if not os.path.isdir(os.path.dirname(ZIEL)) or (not nur_erzeugt and not os.path.isdir(QUELLE)):
@@ -45,6 +45,9 @@ def einspielen(ha=_ha, melden=_melden, version="", erzeugt=None, nur_erzeugt=Fal
     dateien = {} if nur_erzeugt else {
         n: open(os.path.join(QUELLE, n), encoding="utf-8").read()
         for n in sorted(os.listdir(QUELLE)) if n.endswith(".yaml")}
+    if schluessel:
+        import zugang
+        dateien = {n: zugang.kopf_einfuegen(inhalt, schluessel) for n, inhalt in dateien.items()}
     dateien.update(erzeugt or {})
     geaendert = []
     for name, neu in sorted(dateien.items()):
@@ -89,6 +92,22 @@ def einspielen(ha=_ha, melden=_melden, version="", erzeugt=None, nur_erzeugt=Fal
         print("Wildkammer: Neu laden fehlgeschlagen:", fehler)
         melden("Wildkammer aktualisiert", f"Version {version}: {namen} eingespielt. Bitte Home Assistant neu starten.")
     return "neu"
+
+
+def schluessel_eingespielt(schluessel):
+    """Steht der Schlüssel in allen eingespielten Wildkammer-Paketen, die Port 8099 aufrufen?"""
+    if not os.path.isdir(ZIEL) or not os.path.isdir(QUELLE):
+        return False
+    for name in os.listdir(QUELLE):
+        if not name.endswith(".yaml"):
+            continue
+        quelle = open(os.path.join(QUELLE, name), encoding="utf-8").read()
+        if ":8099/api" not in quelle:
+            continue
+        ziel = os.path.join(ZIEL, name)
+        if not os.path.exists(ziel) or schluessel not in open(ziel, encoding="utf-8").read():
+            return False
+    return True
 
 
 UMZUG = os.environ.get("WILDKAMMER_UMZUG", "/share/wildkammer/wildkammer-letzter-start.db")

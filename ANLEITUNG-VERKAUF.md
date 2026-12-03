@@ -176,6 +176,15 @@ Beschädigtes Etikett: Tüte (W-…) oder Wurst-/Honigpackung (P-…) öffnen �
 QR kaputt: Scannen → „Etikett suchen“ → Nummer vom Etikett eintippen → Öffnen (lagert nichts aus).
 Per Claude: „Druck das Etikett W-000123 nochmal“.
 
+## Zugang & PIN (ab 2.29.0)
+Port 8099 (QR-Scan mit der Handykamera, direkter Aufruf) braucht einmal pro Gerät eine PIN; das Gerät merkt sich den Zugang.
+PIN ansehen/ändern: In der Home-Assistant-App Wildkammer → Mehr → Zugang & PIN (nur dort sichtbar, nicht über Port 8099).
+Notausgang: Die PIN steht beim Start auch im Protokoll des Add-ons.
+„Alle Handys abmelden“ oder neue PIN: Alle gemerkten Geräte müssen die PIN neu eingeben.
+Home Assistant (Sprachbefehle, Claude-Werkzeuge) nutzt einen geheimen Schlüssel, den das Add-on erzeugt
+(/data/wildkammer-schluessel) und beim Einspielen in die Pakete schreibt. Kein Eingriff nötig.
+Scheitert das Einspielen, bleiben Aufrufe von Home Assistant bis dahin ohne Schlüssel erlaubt (Hinweis auf der Zugang-Seite).
+
 ## Grenzen
 
 - **Verhörer und Fehlzuordnungen:** Claude kann sich verhören oder einen Kunden falsch zuordnen. Die Rückmeldung nach jeder Buchung ist deine Kontrolle. Ein Fehler lässt sich stornieren, solange nichts geliefert ist.

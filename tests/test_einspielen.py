@@ -78,3 +78,18 @@ def test_umzug_ueber_share(tmp_path, monkeypatch):
     assert Datenbank(str(neu)).liste(status="entwurf") == [] and neu.exists()
     # Vorhandene Daten werden nie überschrieben
     assert not e.daten_holen(str(neu))
+
+
+def test_schluessel_wird_eingespielt(tmp_path, monkeypatch):
+    e, quelle, ha = _laden(tmp_path, monkeypatch)
+    (quelle / "wildetikett.yaml").write_text("x:\n  rest_command:\n    a:\n      url: http://1.2.3.4:8099/api/status\n")
+    assert not e.schluessel_eingespielt("geheim")
+    ha_api = lambda pfad, daten=None: {"result": "valid"}
+    assert e.einspielen(ha_api, lambda t, x: None, schluessel="geheim") == "neu"
+    text = (ha / "packages" / "wildetikett.yaml").read_text()
+    assert 'X-Wildkammer-Schluessel: "geheim"' in text
+    assert e.schluessel_eingespielt("geheim") and not e.schluessel_eingespielt("anders")
+    # Fehlerhafte Konfiguration: alte Datei zurück, dann gilt der Schlüssel als nicht eingespielt
+    (quelle / "wildetikett.yaml").write_text("x:\n  rest_command:\n    a:\n      url: http://1.2.3.4:8099/api/status2\n")
+    assert e.einspielen(lambda p, d=None: {"result": "invalid", "errors": "x"}, lambda t, x: None, schluessel="neu") == "zurueck"
+    assert not e.schluessel_eingespielt("neu")

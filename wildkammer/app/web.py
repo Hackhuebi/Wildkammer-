@@ -1,5 +1,6 @@
 """Weboberfläche und Schnittstelle der Wildkammer."""
 import csv
+import hmac
 import json
 import io
 import os
@@ -11,6 +12,7 @@ from urllib.parse import urlparse
 from flask import Flask, Response, abort, jsonify, redirect, render_template_string, request, url_for
 
 import druck
+import zugang
 from verkauf import ist_rohware
 import teile
 import zahlen
@@ -144,7 +146,7 @@ SYMBOLE = {
 # Welcher Reiter unten leuchtet: nach dem ersten Pfadteil.
 BEREICH = {"": "heute", "heute": "heute", "fleisch": "fleisch", "s": "fleisch", "wurst": "wurst", "w": "wurst", "preise": "mehr",
            "bestellungen": "bestellungen", "packliste": "bestellungen",
-           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "mehr": "mehr"}
+           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "zugang": "mehr", "mehr": "mehr"}
 
 RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -399,6 +401,7 @@ def erstelle_app(pfad, uhr=None):
   <li><a href="{{ url_for('teilstuecke') }}">{{ symbole.fleisch|safe }}Teilstücke</a></li>
   <li><a href="{{ url_for('preise') }}">{{ symbole.preise|safe }}Kilopreise Fleisch</a></li>
   <li><a href="{{ url_for('sicherung') }}">{{ symbole.sicherung|safe }}Sicherung</a></li>
+  <li><a href="{{ url_for('zugang_seite') }}">{{ symbole.sicherung|safe }}Zugang &amp; PIN</a></li>
 </ul></div>
 <p class="leise" style="text-align:center;margin-top:24px">Wildkammer {{ version }}</p>
 """ + ENDE
@@ -413,6 +416,120 @@ def erstelle_app(pfad, uhr=None):
         return innen(umgebung, antwort)
 
     app.wsgi_app = mit_ingress_pfad
+
+    app.config["ZUGANG"] = os.environ.get("WILDKAMMER_ZUGANG", "an") != "aus"
+    app.config["SCHLUESSEL"] = zugang.schluessel_laden(
+        os.path.join(os.path.dirname(os.path.abspath(str(pfad))), "wildkammer-schluessel"))
+    # Nur wenn die Pakete mit Schlüssel in Home Assistant liegen, wird er verlangt (sonst gingen Sprachbefehle kaputt)
+    app.config.setdefault("SCHLUESSEL_PFLICHT", True)
+    sperre = zugang.Sperre()
+
+    def _pin_und_stand():
+        vk = app.config["VERKAUF"]
+        pin = vk.einstellung("zugang_pin")
+        if not pin:
+            pin = zugang.pin_neu()
+            vk.einstellung_setzen("zugang_pin", pin)
+        return pin, vk.einstellung("zugang_stand") or "1"
+
+    def _ingress():
+        return request.remote_addr == zugang.INGRESS
+
+    @app.before_request
+    def zugang_pruefen():
+        if not app.config["ZUGANG"] or _ingress():
+            return
+        kopf = request.headers.get(zugang.KOPF, "")
+        if kopf and hmac.compare_digest(kopf, app.config["SCHLUESSEL"]):
+            return
+        if request.path.startswith("/api/") and not app.config["SCHLUESSEL_PFLICHT"]:
+            return
+        if request.endpoint == "anmelden":
+            return
+        _, stand = _pin_und_stand()
+        geraet = request.cookies.get(zugang.COOKIE, "")
+        if geraet and hmac.compare_digest(geraet, zugang.geraet_wert(app.config["SCHLUESSEL"], stand)):
+            return
+        if request.path.startswith("/api/"):
+            return jsonify(ok=False, fehler="nicht_angemeldet"), 401
+        return redirect(url_for("anmelden", weiter=request.full_path.rstrip("?")), 303)
+
+    @app.route("/anmelden", methods=["GET", "POST"])
+    def anmelden():
+        weiter = request.values.get("weiter") or "/"
+        if not weiter.startswith("/") or weiter.startswith("//"):
+            weiter = "/"
+        meldung = None
+        if request.method == "POST":
+            adresse = request.remote_addr or "?"
+            pin, stand = _pin_und_stand()
+            if sperre.gesperrt(adresse):
+                meldung = "Zu viele falsche Versuche. Bitte in 15 Minuten nochmal."
+            elif hmac.compare_digest((request.form.get("pin") or "").strip(), pin):
+                sperre.richtig(adresse)
+                antwort = redirect(weiter, 303)
+                antwort.set_cookie(zugang.COOKIE, zugang.geraet_wert(app.config["SCHLUESSEL"], stand),
+                                   max_age=zugang.GUELTIG, httponly=True, samesite="Lax")
+                return antwort
+            else:
+                sperre.falsch(adresse)
+                meldung = "Die PIN stimmt nicht."
+        vorlage = RAHMEN + """
+<div class="karte">
+  <p style="margin-top:0"><b>Dieses Handy ist noch nicht freigeschaltet.</b><br>
+  <span class="leise">Die PIN steht in der Home-Assistant-App unter Wildkammer → Mehr → Zugang & PIN.
+  Danach merkt sich dieses Gerät den Zugang.</span></p>
+  <form method="post">
+    <input type="hidden" name="weiter" value="{{ weiter }}">
+    <label>PIN<input name="pin" type="password" inputmode="numeric" autocomplete="one-time-code" autofocus required
+      maxlength="8" pattern="[0-9]{4,8}"></label>
+    <p><button class="gross">Freischalten</button></p>
+  </form>
+</div>""" + ENDE
+        return render_template_string(vorlage, titel="Freischalten", weiter=weiter, meldung=meldung,
+                                      fehler=bool(meldung), **kontext)
+
+    @app.route("/zugang", methods=["GET", "POST"])
+    def zugang_seite():
+        # PIN nur in der Home-Assistant-App zeigen, nicht über Port 8099
+        if app.config["ZUGANG"] and not _ingress():
+            abort(403)
+        vk = app.config["VERKAUF"]
+        pin, stand = _pin_und_stand()
+        meldung, fehler = request.args.get("m"), False
+        if request.method == "POST":
+            if request.form.get("abmelden"):
+                vk.einstellung_setzen("zugang_stand", str(int(stand) + 1))
+                return redirect(url_for("zugang_seite", m="Alle Handys abgemeldet. Beim nächsten Scan fragt es nach der PIN."), 303)
+            neu = (request.form.get("pin") or "").strip()
+            if not re.fullmatch(r"[0-9]{4,8}", neu):
+                meldung, fehler = "Die PIN muss aus 4 bis 8 Ziffern bestehen.", True
+            else:
+                vk.einstellung_setzen("zugang_pin", neu)
+                vk.einstellung_setzen("zugang_stand", str(int(stand) + 1))
+                return redirect(url_for("zugang_seite", m="Neue PIN gespeichert. Alle Handys müssen sie einmal neu eingeben."), 303)
+        vorlage = RAHMEN + """
+<a class="zurueck" href="{{ url_for('mehr') }}">{{ pfeil|safe }} Zurück</a>
+<div class="karte">
+  <p style="margin-top:0">Wer ein Etikett mit der Handykamera scannt oder die Wildkammer direkt über
+  <b>Port 8099</b> öffnet, braucht einmal diese PIN. Danach merkt sich das Handy den Zugang.
+  In der Home-Assistant-App braucht es keine PIN.</p>
+  <p style="font-size:2rem;letter-spacing:.3em;margin:8px 0"><b>{{ pin }}</b></p>
+</div>
+<h2>PIN ändern</h2>
+<form class="karte form-zeile" method="post">
+  <label>Neue PIN (4–8 Ziffern)<input name="pin" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" required></label>
+  <button class="neben">Speichern</button>
+</form>
+<h2>Gemerkte Handys</h2>
+<form class="karte" method="post" data-frage="Alle Handys abmelden? Beim nächsten Scan fragt es wieder nach der PIN.">
+  <p class="leise" style="margin-top:0">Handy verloren oder verkauft? Dann hier alle abmelden.</p>
+  <button class="neben" name="abmelden" value="1">Alle Handys abmelden</button>
+</form>
+{% if not pflicht %}<p class="leise">Hinweis: Die Home-Assistant-Pakete mit dem Schlüssel sind noch nicht eingespielt.
+Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{% endif %}""" + ENDE
+        return render_template_string(vorlage, titel="Zugang & PIN", pin=pin, meldung=meldung, fehler=fehler,
+                                      pflicht=app.config["SCHLUESSEL_PFLICHT"], **kontext)
 
     @app.before_request
     def herkunft_pruefen():
@@ -790,13 +907,27 @@ if __name__ == "__main__":
         if os.path.exists(os.environ.get("WILDKAMMER_DB", "/data/wildkammer.db")):
             import teile as _t
             _erzeugt[_t.DATEI] = _V(Datenbank(os.environ.get("WILDKAMMER_DB", "/data/wildkammer.db"))).teile_paket()
-        print("Wildkammer: Pakete", einspielen.einspielen(version=VERSION, erzeugt=_erzeugt))
+        _schluessel = zugang.schluessel_laden(os.path.join(os.path.dirname(
+            os.environ.get("WILDKAMMER_DB", "/data/wildkammer.db")), "wildkammer-schluessel"))
+        print("Wildkammer: Pakete", einspielen.einspielen(version=VERSION, erzeugt=_erzeugt, schluessel=_schluessel))
     except Exception as fehler:  # Das Lager soll auch dann laufen, wenn das Einspielen scheitert
         print("Wildkammer: Pakete nicht eingespielt:", fehler)
     pfad = os.environ.get("WILDKAMMER_DB", "/data/wildkammer.db")
     if einspielen.daten_holen(pfad):
         print("Wildkammer: Daten aus /share übernommen")
     anwendung = erstelle_app(pfad)
+    anwendung.config["SCHLUESSEL_PFLICHT"] = einspielen.schluessel_eingespielt(anwendung.config["SCHLUESSEL"])
+    try:
+        # Notausgang: Die PIN steht auch im Protokoll des Add-ons (nur für Admins sichtbar)
+        from verkauf import Verkauf as _V2
+        _vk = _V2(Datenbank(pfad))
+        if not _vk.einstellung("zugang_pin"):
+            _vk.einstellung_setzen("zugang_pin", zugang.pin_neu())
+        print("Wildkammer: PIN für Handys (Mehr → Zugang & PIN):", _vk.einstellung("zugang_pin"))
+    except Exception as fehler:
+        print("Wildkammer: PIN nicht lesbar:", fehler)
+    if not anwendung.config["SCHLUESSEL_PFLICHT"]:
+        print("Wildkammer: Pakete ohne Schlüssel in Home Assistant – Aufrufe von Home Assistant noch ohne Schlüssel erlaubt")
     try:
         einspielen.daten_ablegen(Datenbank(pfad))
     except Exception as fehler:
