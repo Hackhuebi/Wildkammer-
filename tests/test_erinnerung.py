@@ -108,7 +108,7 @@ def test_kopie_einmal_pro_nacht(tmp_path):
 def test_rueckfrage_mit_apostroph(tmp_path):
     import web
     from db import Datenbank
-    app = web.erstelle_app(Datenbank(tmp_path / "w.db"))
+    app = web.erstelle_app(tmp_path / "w.db")
     c = app.test_client()
     kid = c.post("/api/verkauf/kunde_anlegen", json={"name": "Hans' Hofladen"}).get_json()["kunde_id"]
     html = c.get(f"/kunden/{kid}").get_data(as_text=True)
