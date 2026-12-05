@@ -109,3 +109,24 @@ def vorlagen_einspielen(quelle, ordner):
         shutil.copyfile(os.path.join(quelle, datei), os.path.join(ordner, datei))
         neu.append(name)
     return neu
+
+
+def roh(ordner, name):
+    """(Bytes, MIME) eines gespeicherten Bildes, z. B. für die Vorschau in der App."""
+    name = name_pruefen(name)
+    for pfad in _pfade(ordner, name):
+        if os.path.exists(pfad):
+            daten = open(pfad, "rb").read()
+            return daten, _art(daten)[1]
+    raise BildFehler("bild_unbekannt")
+
+
+def loeschen(ordner, name):
+    name = name_pruefen(name)
+    weg = False
+    for pfad in _pfade(ordner, name):
+        if os.path.exists(pfad):
+            os.remove(pfad)
+            weg = True
+    if not weg:
+        raise BildFehler("bild_unbekannt")

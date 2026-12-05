@@ -141,13 +141,14 @@ SYMBOLE = {
     "auswertung": _symbol('<path d="M4 20h16"/><rect x="5.5" y="12" width="3" height="6" rx=".8"/><rect x="10.5" y="7" width="3" height="11" rx=".8"/><rect x="15.5" y="9.5" width="3" height="8.5" rx=".8"/>'),
     "glocke": _symbol('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
     "preise": _symbol('<path d="M3.5 12.5 11 5h7.5v7.5L11 20z"/><circle cx="15" cy="9" r="1.4"/>'),
+    "bild": _symbol('<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 17"/>'),
     "sicherung": _symbol('<path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>'),
 }
 
 # Welcher Reiter unten leuchtet: nach dem ersten Pfadteil.
 BEREICH = {"": "heute", "heute": "heute", "fleisch": "fleisch", "s": "fleisch", "wurst": "wurst", "w": "wurst", "preise": "mehr",
            "bestellungen": "bestellungen", "packliste": "bestellungen",
-           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "zugang": "mehr", "mehr": "mehr"}
+           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "zugang": "mehr", "bilder": "mehr", "mehr": "mehr"}
 
 RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -400,6 +401,7 @@ def erstelle_app(pfad, uhr=None):
   <li><a href="{{ url_for('auswertung') }}">{{ symbole.auswertung|safe }}Auswertung</a></li>
   <li><a href="{{ url_for('erinnerung_seite') }}">{{ symbole.glocke|safe }}Zahlungen &amp; Erinnerung</a></li>
   <li><a href="{{ url_for('teilstuecke') }}">{{ symbole.fleisch|safe }}Teilstücke</a></li>
+  <li><a href="{{ url_for('bilder_seite') }}">{{ symbole.bild|safe }}Bilder &amp; Aufkleber</a></li>
   <li><a href="{{ url_for('preise') }}">{{ symbole.preise|safe }}Kilopreise Fleisch</a></li>
   <li><a href="{{ url_for('sicherung') }}">{{ symbole.sicherung|safe }}Sicherung</a></li>
   <li><a href="{{ url_for('zugang_seite') }}">{{ symbole.sicherung|safe }}Zugang &amp; PIN</a></li>
@@ -645,6 +647,87 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
     @app.get("/api/bilder")
     def api_bilder():
         return jsonify(ok=True, bilder=bilder.liste(app.config["BILDER"]))
+
+    @app.get("/bilder/<name>/vorschau")
+    def bild_vorschau(name):
+        try:
+            daten, mime = bilder.roh(app.config["BILDER"], name)
+        except bilder.BildFehler:
+            abort(404)
+        return Response(daten, mimetype=mime, headers={"Cache-Control": "no-cache"})
+
+    @app.route("/bilder", methods=["GET", "POST"])
+    def bilder_seite():
+        ordner = app.config["BILDER"]
+        meldung, fehler = request.args.get("m"), request.args.get("f") == "1"
+        texte = {"name_ungueltig": "Name: nur Buchstaben, Ziffern, - und _ (höchstens 40 Zeichen).",
+                 "kein_bild": "Das ist kein PNG- oder JPEG-Bild.", "zu_gross": "Das Bild ist größer als 512 KB.",
+                 "bild_unbekannt": "Bild nicht gefunden."}
+        zurueck = lambda m, f=False: redirect(url_for("bilder_seite", m=m, f="1" if f else None), 303)
+        if request.method == "POST":
+            f = request.form
+            try:
+                if f.get("loeschen"):
+                    bilder.loeschen(ordner, f["loeschen"])
+                    return zurueck(f"{f['loeschen']} gelöscht.")
+                if "datei" in request.files:
+                    datei = request.files["datei"]
+                    roh_daten = datei.read(bilder.GROESSE_MAX + 1)
+                    if not roh_daten:
+                        return zurueck("Bitte ein Bild auswählen.", True)
+                    if len(roh_daten) > bilder.GROESSE_MAX:
+                        raise bilder.BildFehler("zu_gross")
+                    name = f.get("name") or os.path.splitext(datei.filename or "")[0]
+                    import base64
+                    name = bilder.speichern(ordner, name, base64.b64encode(roh_daten).decode())
+                    return zurueck(f"{name} gespeichert.")
+                name = bilder.name_pruefen(f.get("bild"))
+                bilder.roh(ordner, name)
+                anzahl = min(max(_ganz(f.get("anzahl")) or 1, 1), 20)
+                breite = min(max(_ganz(f.get("breite")) or 50, 10), 50)
+                hoehe = min(max(_ganz(f.get("hoehe")) or 50, 10), 200)
+                dichte = min(max(_ganz(f.get("dichte")) or 3, 1), 5)
+                drucken = app.config.get("BILD_DRUCKEN", druck.bild_drucken)
+                n = drucken(name, anzahl, breite, hoehe, dichte)
+                if n >= anzahl:
+                    return zurueck(f"{anzahl} × {name} gedruckt.")
+                if n:
+                    return zurueck(f"Nur {n} von {anzahl} gedruckt – Drucker prüfen.", True)
+                return zurueck("Der Drucker hat nicht gedruckt. Ist er an und verbunden?", True)
+            except bilder.BildFehler as e:
+                return zurueck(texte.get(e.kennwort, e.kennwort), True)
+        vorlage = RAHMEN + """
+<a class="zurueck" href="{{ url_for('mehr') }}">{{ pfeil|safe }} Zurück</a>
+{% for b in liste %}<form class="karte" method="post" style="margin-bottom:12px">
+  <input type="hidden" name="bild" value="{{ b }}">
+  <div style="display:flex;gap:14px;align-items:center">
+    <img src="{{ url_for('bild_vorschau', name=b) }}" alt="{{ b }}"
+      style="width:88px;height:88px;object-fit:contain;background:#fff;border-radius:10px;flex:none">
+    <div style="flex:1;min-width:0"><b>{{ b }}</b>
+      <div class="feld" style="margin-top:8px">Anzahl<input name="anzahl" type="number" min="1" max="20" value="1"
+        inputmode="numeric" data-stepper aria-label="Anzahl {{ b }}"></div></div>
+  </div>
+  <details style="margin-top:10px"><summary class="leise">Format: 50 × 50 mm, Dichte 3</summary>
+    <div class="form-zeile" style="margin-top:8px">
+      <label>Breite mm<input name="breite" type="number" min="10" max="50" value="50" inputmode="numeric"></label>
+      <label>Höhe mm<input name="hoehe" type="number" min="10" max="200" value="50" inputmode="numeric"></label>
+      <label>Dichte 1–5<input name="dichte" type="number" min="1" max="5" value="3" inputmode="numeric"></label>
+    </div></details>
+  <div style="display:flex;gap:8px;margin-top:12px">
+    <button class="gross" style="flex:1">Drucken</button>
+    <button class="neben" name="loeschen" value="{{ b }}" formnovalidate data-frage="{{ b }} löschen?" aria-label="{{ b }} löschen">{{ eimer|safe }}</button>
+  </div>
+</form>{% else %}<p class="leise">Noch keine Bilder gespeichert.</p>{% endfor %}
+<h2>Neues Bild</h2>
+<form class="karte" method="post" enctype="multipart/form-data">
+  <label>Bild (PNG oder JPEG, höchstens 512 KB)<input type="file" name="datei" accept="image/png,image/jpeg" required></label>
+  <label>Name (optional)<input name="name" maxlength="40" autocomplete="off" placeholder="z. B. logo"></label>
+  <p class="leise">Am besten schwarz-weiß, 8 Pixel je mm: 400 × 400 Pixel für 50 × 50 mm.</p>
+  <button class="neben gross">Speichern</button>
+</form>""" + verkauf_web.SKRIPT + ENDE
+        vorlage = vorlage.replace("<style>{{ stil|safe }}", "<style>{{ stil|safe }}" + verkauf_web.STIL_EXTRA)
+        return render_template_string(vorlage, titel="Bilder & Aufkleber", liste=bilder.liste(ordner),
+                                      meldung=meldung, fehler=fehler, **kontext)
 
     # ---------- Oberfläche ----------
     @app.get("/fleisch")

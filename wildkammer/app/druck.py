@@ -28,3 +28,19 @@ def drucken(etikett, ha=None, versuche=2, pause=4, schlafen=time.sleep, skript="
         if nr + 1 < versuche:
             schlafen(pause)
     return False
+
+
+def bild_drucken(name, anzahl=1, breite_mm=50, hoehe_mm=50, dichte=3, ha=None):
+    """Gespeichertes Bild über das Home-Assistant-Skript wildkammer_bild_drucken. Gibt die Zahl gedruckter Etiketten zurück."""
+    ha = ha or einspielen._ha
+    try:
+        antwort = ha("/services/script/wildkammer_bild_drucken?return_response",
+                     {"bild": name, "anzahl": anzahl, "breite_mm": breite_mm, "hoehe_mm": hoehe_mm, "dichte": dichte})
+    except Exception as fehler:
+        print("Wildkammer: Bilddruck fehlgeschlagen:", fehler)
+        return 0
+    r = (antwort or {}).get("service_response") or {}
+    try:
+        return int(r.get("gedruckt") or 0)
+    except (TypeError, ValueError):
+        return 0

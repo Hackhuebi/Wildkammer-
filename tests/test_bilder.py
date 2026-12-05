@@ -82,3 +82,28 @@ def test_paket_hat_bildskripte():
     assert {"wildkammer_bild_drucken", "wildkammer_bild_rendern", "wildkammer_bilder"} <= set(paket["script"])
     druck = paket["script"]["wildkammer_bild_rendern"]["sequence"][1]["repeat"]["sequence"][0]
     assert druck["action"] == "niimbot.print" and druck["data"]["payload"][0]["type"] == "dlimg"
+
+
+def test_bilder_seite_drucken_hochladen_loeschen(tmp_path, monkeypatch):
+    import io
+    monkeypatch.setenv("WILDKAMMER_BILDER_VORLAGEN", str(Path(__file__).parent.parent / "wildkammer" / "bilder"))
+    from web import erstelle_app
+    app = erstelle_app(tmp_path / "b.db")
+    gedruckt = []
+    app.config["BILD_DRUCKEN"] = lambda name, n, b, h, d: gedruckt.append((name, n, b, h, d)) or n
+    c = app.test_client()
+    html = c.get("/bilder").get_data(as_text=True)
+    assert "huebijagd" in html and "Drucken" in html and "data-stepper" in html
+    assert c.get("/bilder/huebijagd/vorschau").mimetype == "image/png"
+    assert "Bilder &amp; Aufkleber" in c.get("/mehr").get_data(as_text=True)
+    r = c.post("/bilder", data={"bild": "huebijagd", "anzahl": "3"})
+    assert gedruckt == [("huebijagd", 3, 50, 50, 3)] and "f=1" not in r.headers["Location"]
+    app.config["BILD_DRUCKEN"] = lambda *a: 0
+    assert "f=1" in c.post("/bilder", data={"bild": "huebijagd"}).headers["Location"]
+    png = (Path(__file__).parent.parent / "wildkammer" / "bilder" / "huebijagd.png").read_bytes()
+    r = c.post("/bilder", data={"datei": (io.BytesIO(png), "Mein Logo.png")}, content_type="multipart/form-data")
+    assert "mein-logo" in c.get(r.headers["Location"]).get_data(as_text=True)
+    r = c.post("/bilder", data={"datei": (io.BytesIO(b"kein bild"), "x.png")}, content_type="multipart/form-data")
+    assert "f=1" in r.headers["Location"]
+    c.post("/bilder", data={"loeschen": "mein-logo"})
+    assert "mein-logo" not in c.get("/bilder").get_data(as_text=True)

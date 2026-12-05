@@ -188,6 +188,7 @@ Scheitert das Einspielen, bleiben Aufrufe von Home Assistant bis dahin ohne Schl
 ## Eigene Bilder drucken (ab 2.30.0)
 Aufkleber oder Logos druckt der B1 als Bild (PNG oder JPEG, schwarz-weiß, 8 Pixel je mm, z. B. 400 × 400 für 50 × 50 mm).
 Mitgeliefert ist der Hübijagd-Tütenaufkleber unter dem Namen `huebijagd`.
+In der App (ab 2.30.1): Mehr → Bilder & Aufkleber → Anzahl wählen → Drucken. Dort auch neue Bilder hochladen und löschen.
 Per Sprache: „Drucke 10 Aufkleber“ oder „Drucke Tütenaufkleber“.
 Per Claude: Werkzeug „Wildkammer Bild drucken“ mit `bild` = Name oder das Bild selbst als Base64; mit `name` wird ein neues Bild gespeichert. „Wildkammer Bilder“ listet die gespeicherten.
 Die Bilder liegen unter /data/bilder und sind wie alles unter /api/ nur mit Schlüssel abrufbar.
