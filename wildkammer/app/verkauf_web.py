@@ -1502,6 +1502,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   <label>Betrag (€)<input id="pp-betrag" inputmode="decimal" value="{{ paypal_betrag }}" placeholder="z. B. 25,00" autocomplete="off"></label>
   <p style="margin:10px 0 0;word-break:break-all"><a id="pp-link" href="{{ paypal_link }}">{{ paypal_link }}</a></p>
   <textarea id="pp-text" rows="4" style="width:100%;font-size:.9rem;margin-top:8px">{{ paypal_text }}</textarea>
+  <a class="knopf" id="pp-oeffnen" href="{{ paypal_link }}" target="_blank" rel="noopener" style="margin-top:8px">PayPal öffnen</a>
   <div class="zeile" style="margin-top:8px">
     <button type="button" id="pp-teilen">Nachricht senden …</button>
     <button type="button" class="neben" id="pp-kopieren">Kopieren</button>
@@ -1522,7 +1523,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   feld.addEventListener("input", function () {
     var c = cent(feld.value);
     var neu = "https://paypal.me/" + name + (c ? "/" + Math.floor(c / 100) + "." + String(c % 100).padStart(2, "0") + "EUR" : "");
-    a.href = neu; a.textContent = neu;
+    a.href = neu; a.textContent = neu; document.getElementById("pp-oeffnen").href = neu;
     // Text mitziehen: alten Link und alten Betrag ersetzen, eigene Änderungen am Text bleiben
     var text = t.value.split(alt).join(neu);
     if (c) text = text.replace(/(\d{1,3}(\.\d{3})*,\d{2}|…)\s?€/, euro(c));
