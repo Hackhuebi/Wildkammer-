@@ -1276,13 +1276,37 @@ class Verkauf:
             alle.pop(name, None)
         self.einstellung_setzen("fest_varianten", json.dumps(alle, ensure_ascii=False))
 
+    def fest_zaehlbar(self):
+        import json
+        try:
+            return set(json.loads(self.einstellung("fest_zaehlbar") or "[]"))
+        except ValueError:
+            return set()
+
+    def fest_zaehlbar_setzen(self, name, an):
+        import json
+        import teile
+        if name not in teile.STANDARD:
+            raise Fehler("teil_ungueltig")
+        alle = self.fest_zaehlbar()
+        (alle.add if an else alle.discard)(name)
+        self.einstellung_setzen("fest_zaehlbar", json.dumps(sorted(alle), ensure_ascii=False))
+
+    def ist_zaehlbar(self, teil):
+        """Druckt „4 mal <teil>“ ein Etikett „4x <teil>“? Feste und eigene Teilstücke."""
+        flach = (teil or "").strip().casefold()
+        if any(n.casefold() == flach for n in self.fest_zaehlbar()):
+            return True
+        return any(x["name"].casefold() == flach and x["zaehlbar"] for x in self.teilstuecke())
+
     def teilstueck_loeschen(self, tid):
         with self.d._verbindung() as v:
             v.execute("DELETE FROM teilstuecke WHERE id = ?", (tid,))
 
     def teile_paket(self):
         import teile
-        return teile.paket([(t["name"], t["varianten"], t["zaehlbar"]) for t in self.teilstuecke()], self.fest_varianten())
+        return teile.paket([(t["name"], t["varianten"], t["zaehlbar"]) for t in self.teilstuecke()], self.fest_varianten(),
+                           self.fest_zaehlbar())
 
     # ---------------- Einstellungen und Zahlungserinnerung ----------------
     STANDARD = {"paypal": "", "erinnerung_tage": "3", "erinnerung_uhrzeit": "18:00", "erinnerung_ziel": "", "erinnerung_zuletzt": ""}

@@ -599,6 +599,7 @@ Alles wird zusammen gebucht oder gar nichts.</p>
                     return redirect(url_for("teilstuecke", m="Gespeichert." + _teile_einspielen()), 303)
                 if f.get("fest"):
                     vk.fest_varianten_setzen(f["fest"], f.get("varianten"))
+                    vk.fest_zaehlbar_setzen(f["fest"], f.get("zaehlbar") == "1")
                     return redirect(url_for("teilstuecke", m="Gespeichert." + _teile_einspielen()), 303)
                 if f.get("zaehlbar_id"):
                     vk.teilstueck_zaehlbar(int(f["zaehlbar_id"]), f.get("an") == "1")
@@ -612,10 +613,11 @@ Alles wird zusammen gebucht oder gar nichts.</p>
             return redirect(url_for("teilstuecke", m=f"„{name}“ angelegt." + _teile_einspielen()), 303)
         eigene = vk.teilstuecke()
         fest = vk.fest_varianten()
+        fest_z = vk.fest_zaehlbar()
         eingebaut = dict(teile.EINGEBAUT)
         alle = [dict(name=n, art="fest", varianten=", ".join(x for x in (
                     ", ".join(teile.woerter(n, eingebaut.get(n, ""))[1:]), fest.get(n, "")) if x),
-                     extra=fest.get(n, ""), zaehlbar=False, id=None) for n in teile.STANDARD]
+                     extra=fest.get(n, ""), zaehlbar=n in fest_z, id=None) for n in teile.STANDARD]
         alle += [dict(name=x["name"], art="eigen", varianten=x["varianten"], extra=x["varianten"],
                       zaehlbar=bool(x["zaehlbar"]), id=x["id"]) for x in eigene]
         alle.sort(key=lambda x: x["name"].casefold())
@@ -643,10 +645,9 @@ Alles wird zusammen gebucht oder gar nichts.</p>
     {% if t.art == 'eigen' %}<input type="hidden" name="aendern_id" value="{{ t.id }}">
     {% else %}<input type="hidden" name="fest" value="{{ t.name }}">{% endif %}
     <label>Weitere Aussprachen (mit Komma)<input name="varianten" maxlength="120" value="{{ t.extra }}" placeholder="z. B. Hachse, Haxen"></label>
-    {% if t.art == 'eigen' %}<label style="display:flex;flex-direction:row;gap:10px;align-items:center;margin-top:8px">
+    <label style="display:flex;flex-direction:row;gap:10px;align-items:center;margin-top:8px">
       <input type="checkbox" name="zaehlbar" value="1" {{ 'checked' if t.zaehlbar }} style="width:22px;height:22px;margin:0;flex:none">
-      Stückzahl aufs Etikett („4 mal {{ t.name }}“ = ein Etikett „4x {{ t.name }}“)</label>
-    {% else %}<p class="leise">Festes Teilstück: „4 mal {{ t.name }}“ druckt vier Etiketten.</p>{% endif %}
+      Stückzahl aufs Etikett („4 mal {{ t.name }}“ = ein Etikett „4x {{ t.name }}“, sonst vier Etiketten)</label>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button class="neben" style="flex:1">Speichern</button>
       <a class="knopf neben" href="{{ url_for('preise') }}" style="flex:1;text-align:center">Kilopreise</a>
@@ -1495,11 +1496,12 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   nach dem Umwandeln siehst du, ob noch etwas offen ist oder zu viel bezahlt wurde.</p>{% endif %}
   {% endif %}
 </div>{% endif %}
-{% if b.status not in ('storniert', 'zurueckgestellt') and not b.bezahlt and b.offen_cent > 0 %}
+{% if b.status != 'storniert' and not b.bezahlt and (b.offen_cent > 0 or b.preis_offen or b.status == 'zurueckgestellt') %}
 <h2>PayPal</h2>
-{% if paypal_link %}<div class="karte">
-  <p style="margin-top:0;word-break:break-all"><a href="{{ paypal_link }}">{{ paypal_link }}</a></p>
-  <textarea id="pp-text" rows="4" style="width:100%;font-size:.9rem">{{ paypal_text }}</textarea>
+{% if paypal_name %}<div class="karte">
+  <label>Betrag (€)<input id="pp-betrag" inputmode="decimal" value="{{ paypal_betrag }}" placeholder="z. B. 25,00" autocomplete="off"></label>
+  <p style="margin:10px 0 0;word-break:break-all"><a id="pp-link" href="{{ paypal_link }}">{{ paypal_link }}</a></p>
+  <textarea id="pp-text" rows="4" style="width:100%;font-size:.9rem;margin-top:8px">{{ paypal_text }}</textarea>
   <div class="zeile" style="margin-top:8px">
     <button type="button" id="pp-teilen">Nachricht senden …</button>
     <button type="button" class="neben" id="pp-kopieren">Kopieren</button>
@@ -1509,6 +1511,23 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
 <script>
 (function () {
   var t = document.getElementById("pp-text"), h = document.getElementById("pp-hinweis");
+  var feld = document.getElementById("pp-betrag"), a = document.getElementById("pp-link");
+  var name = {{ paypal_name|tojson }}, alt = a.href;
+  function cent(x) {
+    x = (x || "").replace(/\s|€/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+    var n = Math.round(parseFloat(x) * 100);
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+  function euro(c) { return (c / 100).toFixed(2).replace(".", ",") + " €"; }
+  feld.addEventListener("input", function () {
+    var c = cent(feld.value);
+    var neu = "https://paypal.me/" + name + (c ? "/" + Math.floor(c / 100) + "." + String(c % 100).padStart(2, "0") + "EUR" : "");
+    a.href = neu; a.textContent = neu;
+    // Text mitziehen: alten Link und alten Betrag ersetzen, eigene Änderungen am Text bleiben
+    var text = t.value.split(alt).join(neu);
+    if (c) text = text.replace(/(\d{1,3}(\.\d{3})*,\d{2}|…)\s?€/, euro(c));
+    t.value = text; alt = neu;
+  });
   function melden(x) { h.textContent = x; h.hidden = false; }
   function kopieren() {
     var ok = function () { melden("✓ Kopiert. In WhatsApp oder SMS einfügen."); };
@@ -1642,14 +1661,19 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
   <button class="gefahr">{{ 'Vorbestellung stornieren' if b.status == 'zurueckgestellt' else 'Bestellung stornieren' }}</button></form>{% endif %}"""
         geliefert_teil = b["status"] == "offen" and (any(z["ausgeliefert"] for z in b["wurst"])
                                                       or any(f["ausgeliefert"] for f in b["fleisch"]))
-        link = b["paypal_link"]
+        paypal_name = vk.einstellung("paypal") or ""
+        betrag = b["offen_cent"] if b["offen_cent"] > 0 and not b["preis_offen"] else 0
+        link = (f"https://paypal.me/{paypal_name}" + (f"/{betrag // 100}.{betrag % 100:02d}EUR" if betrag else "")
+                if paypal_name else "")
         vorname = b["kunde"].split(" ")[0]
         posten = ", ".join([f"{z['menge']}× {z['produktname']}" for z in b["wurst"]]
-                           + [f"{f['art']} {f['teil']}" for f in b["fleisch"]])
-        paypal_text = (f"Hallo {vorname}, für deine Bestellung ({posten}) sind noch {euro(b['offen_cent'])} offen. "
+                           + [f"{f['art']} {f['teil']}" for f in b["fleisch"]]
+                           + [f"{w['menge']}× {w['art']} {w['teil']}" for w in b.get("wunsch", [])])
+        paypal_text = (f"Hallo {vorname}, für deine Bestellung ({posten}) sind noch {euro(betrag) if betrag else '… €'} offen. "
                        f"Du kannst gern per PayPal zahlen: {link} Danke!") if link else ""
+        paypal_betrag = f"{betrag / 100:.2f}".replace(".", ",") if betrag else ""
         return seite(vorlage, f"Bestellung {oid}", b=b, geliefert_teil=geliefert_teil,
-                     paypal_link=link, paypal_text=paypal_text, bedarf=(bed := _bedarf(b) if b["status"] == "zurueckgestellt" else []),
+                     paypal_link=link, paypal_text=paypal_text, paypal_name=paypal_name, paypal_betrag=paypal_betrag, bedarf=(bed := _bedarf(b) if b["status"] == "zurueckgestellt" else []),
                      bedarf_ok=all(z["frei"] >= z["braucht"] for z in bed),
                      push=bool(vk.einstellung("erinnerung_ziel")),
                      produkte=vk.produkte() if b["status"] == "offen" else [],

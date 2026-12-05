@@ -107,14 +107,34 @@ AKTIONEN = [
 ]
 
 
-def paket(eigene, fest_extra=None):
+def _fest_stueck(name, formen):
+    """Feste Teilstücke mit Stückzahl: „4 mal Rücken“ ohne Vorsatz erkennt schon wildetikett.yaml (die Wildkammer
+    macht daraus per Einstellung ein Etikett „4x Rücken“). Hier nur die Sätze mit „Etikett“ davor, damit sich nichts doppelt."""
+    w = "(" + "|".join(formen) + ")" if len(formen) > 1 else formen[0]
+    vorsatz = "[drucke|druck] [ein] (etikett|etiketten) [für|mit] "
+    return [
+        {"trigger": "conversation", "id": f"{name}#stueck", "command": [f"{vorsatz}{MENGE} {w}", f"{vorsatz}{MENGE} {w} {{gewicht}}"]},
+        {"trigger": "conversation", "id": f"{name}#beides", "command": [
+            f"(drucke|druck) {ANZAHL} (etikett|etiketten) [für|mit|je|à] {MENGE} {w}",
+            f"(drucke|druck) {ANZAHL} (etikett|etiketten) [für|mit|je|à] {MENGE} {w} {{gewicht}}"]},
+    ]
+
+
+def paket(eigene, fest_extra=None, fest_zaehlbar=()):
     """eigene: [(name, varianten[, zaehlbar])] -> Inhalt von wildkammer_teile.yaml (JSON ist gültiges YAML)."""
     kopf = ("# Wird von der Wildkammer erzeugt (Mehr → Teilstücke) und bei jeder Änderung überschrieben.\n"
             "# Eigene Änderungen bitte nicht hier machen.\n")
     """fest_extra: {Name eines festen Teilstücks: zusätzliche Aussprachen}."""
     fest_extra = dict(fest_extra or {})
+    eingebaut = {n for n, _ in EINGEBAUT}
     ausloeser = []
-    for name, varianten, *rest in list(EINGEBAUT) + list(eigene):
+    for name in sorted(fest_zaehlbar or ()):
+        if name in eingebaut:
+            continue  # die eingebauten laufen unten wie eigene, mit Stückzahl
+        formen = woerter(name, fest_extra.get(name, ""))
+        if formen:
+            ausloeser += _fest_stueck(name, formen)
+    for name, varianten, *rest in [(n, v, n in set(fest_zaehlbar or ())) for n, v in EINGEBAUT] + list(eigene):
         if name in fest_extra:
             varianten = ", ".join(x for x in (varianten, fest_extra.pop(name)) if x)
         formen = woerter(name, varianten)

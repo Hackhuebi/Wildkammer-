@@ -223,3 +223,23 @@ def test_uebersicht_alle_teilstuecke_bearbeiten(c):
     ruecken = next(x for x in trig if x["id"] == "Rücken")
     assert "[etikett] (rücke|ziemer)" in ruecken["command"]
     assert "f=1" in c.post("/teilstuecke", data={"fest": "Gibtsnicht", "varianten": "x"}).headers["Location"]
+
+
+def test_stueckzahl_fuer_feste_teilstuecke(c):
+    vk = c.application.config["VERKAUF"]
+    c.post("/teilstuecke", data={"fest": "Rücken", "varianten": "", "zaehlbar": "1"})
+    assert vk.ist_zaehlbar("Rücken") and not vk.ist_zaehlbar("Keule")
+    e = c.post("/api/eingabe", json={"menge": "4", "teil": "Rücken", "modus": "menge"}).get_json()
+    assert e["anzahl"] == 1 and e["stueckzahl"] == 4
+    e = c.post("/api/eingabe", json={"menge": "4", "teil": "Rücken", "modus": "drucke"}).get_json()
+    assert e["anzahl"] == 4 and e["stueckzahl"] == 0
+    e = c.post("/api/eingabe", json={"menge": "4", "teil": "Keule", "modus": "menge"}).get_json()
+    assert e["anzahl"] == 4 and e["stueckzahl"] == 0
+    ids = [x["id"] for x in yaml.safe_load(vk.teile_paket())["wildkammer_teile"]["automation"][0]["triggers"]]
+    assert "Rücken#stueck" in ids and "Rücken#beides" in ids and "Rücken" not in ids
+    c.post("/teilstuecke", data={"fest": "Hack mager", "zaehlbar": "1"})
+    ids = [x["id"] for x in yaml.safe_load(vk.teile_paket())["wildkammer_teile"]["automation"][0]["triggers"]]
+    assert "Hack mager#stueck" in ids and "Hack mager#menge" not in ids
+    assert "checked" in c.get("/teilstuecke").get_data(as_text=True)
+    c.post("/teilstuecke", data={"fest": "Rücken", "varianten": ""})
+    assert not vk.ist_zaehlbar("Rücken")

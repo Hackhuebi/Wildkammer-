@@ -53,8 +53,8 @@ def test_menge(text, n):
 def test_schnittstelle(tmp_path):
     c = erstelle_app(tmp_path / "t.db").test_client()
     assert c.post("/api/eingabe", json={"gewicht": "1,5 Kilo", "menge": "dreimal"}).get_json() == {
-        "ok": True, "anzahl": 3, "gewicht_g": 1500}
-    assert c.post("/api/eingabe", json={}).get_json() == {"ok": True, "anzahl": 1, "gewicht_g": 0}
+        "ok": True, "anzahl": 3, "gewicht_g": 1500, "stueckzahl": 0}
+    assert c.post("/api/eingabe", json={}).get_json() == {"ok": True, "anzahl": 1, "gewicht_g": 0, "stueckzahl": 0}
     assert c.post("/api/eingabe", json={"gewicht": "im Ofen"}).get_json()["fehler"] == "gewicht_ungueltig"
     assert c.post("/api/eingabe", json={"menge": "viele"}).get_json()["fehler"] == "menge_ungueltig"
 
@@ -65,4 +65,4 @@ def test_echte_zahlen_statt_text(tmp_path):
     assert zahlen.gewicht(800) == 800
     c = erstelle_app(tmp_path / "z.db").test_client()
     assert c.post("/api/eingabe", json={"gewicht": 800, "menge": 2}).get_json() == {
-        "ok": True, "anzahl": 2, "gewicht_g": 800}
+        "ok": True, "anzahl": 2, "gewicht_g": 800, "stueckzahl": 0}

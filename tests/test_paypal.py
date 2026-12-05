@@ -72,3 +72,13 @@ def test_keine_app_adresse_mehr_auf_mehr(c, monkeypatch):
     monkeypatch.setattr(erinnerung, "_ziel_url", "/abc123_wildkammer")
     html = c.get("/mehr").get_data(as_text=True)
     assert "homeassistant://navigate" not in html and "Als Symbol aufs iPhone" not in html
+
+
+def test_paypal_betrag_aenderbar(c):
+    c.post("/erinnerung", data={"paypal": "hackhuebi", "tage": "3", "uhrzeit": "18:00"})
+    vk = c.application.config["VERKAUF"]
+    vk.kunde_anlegen("Olga")
+    b = vk.bestellung_anlegen([{"wildart": "Reh", "teil": "Keule", "menge": 1}], kunde="Olga", vorbestellung=True)
+    html = c.get(f"/bestellungen/{b['id']}").get_data(as_text=True)
+    # Vorbestellung mit Preis nach Gewicht: Link ohne Betrag, Feld zum Eintragen
+    assert 'id="pp-betrag"' in html and 'href="https://paypal.me/hackhuebi"' in html and "… €" in html

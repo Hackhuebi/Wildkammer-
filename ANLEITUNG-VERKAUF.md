@@ -204,6 +204,11 @@ Eigene Teilstücke mit „Stückzahl an“: „drucke Etikett 5 mal Schnitzel“
 „drucke 4 Etiketten 5 mal Schnitzel“ → vier Etiketten „5x Schnitzel“. Auch ohne „drucke“: „Etikett 5 mal Schnitzel“ (ab 2.31.1).
 Mehr → Teilstücke zeigt alle Teilstücke; „bearbeiten“ für weitere Aussprachen (auch bei festen) und Stückzahl (eigene).
 
+## Stückzahl für alle Teilstücke, PayPal-Betrag (ab 2.32.0)
+Mehr → Teilstücke → bearbeiten → „Stückzahl aufs Etikett“ geht jetzt auch bei festen Teilstücken (Rücken, Keule …).
+Dann: „4 mal Rücken“ oder „Etikett 4 mal Rücken“ = ein Etikett „4x Rücken“; „drucke 4 Etiketten Rücken“ = vier Etiketten.
+Bestellung → PayPal: Betrag lässt sich ändern, Link und Nachricht passen sich an. Auch bei Vorbestellungen (Anzahlung).
+
 ## Grenzen
 
 - **Verhörer und Fehlzuordnungen:** Claude kann sich verhören oder einen Kunden falsch zuordnen. Die Rückmeldung nach jeder Buchung ist deine Kontrolle. Ein Fehler lässt sich stornieren, solange nichts geliefert ist.

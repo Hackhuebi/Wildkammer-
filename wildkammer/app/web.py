@@ -590,7 +590,12 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             gramm = zahlen.gewicht(daten.get("gewicht"))
         except ValueError:
             raise Fehler("gewicht_ungueltig")
-        return jsonify(ok=True, anzahl=anzahl, gewicht_g=gramm or 0)
+        stueckzahl = 0
+        vk = app.config.get("VERKAUF")
+        # „4 mal Rücken“ bei einem Teilstück mit Stückzahl: ein Etikett „4x Rücken“ statt vier Etiketten
+        if daten.get("modus") == "menge" and anzahl > 1 and vk and vk.ist_zaehlbar(daten.get("teil")):
+            anzahl, stueckzahl = 1, anzahl
+        return jsonify(ok=True, anzahl=anzahl, gewicht_g=gramm or 0, stueckzahl=stueckzahl)
 
     @app.get("/api/status")
     def api_status():

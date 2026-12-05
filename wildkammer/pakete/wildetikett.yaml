@@ -34,7 +34,7 @@ wildetikett:
       url: http://192.168.178.60:8099/api/eingabe
       method: POST
       content_type: application/json
-      payload: '{"gewicht": {{ gewicht | default("") | string | to_json }}, "menge": {{ menge | default("") | string | to_json }}}'
+      payload: '{"gewicht": {{ gewicht | default("") | string | to_json }}, "menge": {{ menge | default("") | string | to_json }}, "teil": {{ teil | default("") | string | to_json }}, "modus": {{ modus | default("") | string | to_json }}}'
     wild_status:
       url: http://192.168.178.60:8099/api/status
       method: GET
@@ -1032,6 +1032,9 @@ wildetikett:
             menge: >-
               {% set w = trigger.sentence.split(' ') %}
               {{ w[1] if '#drucke' in trigger.id else w[0] if '#menge' in trigger.id else '' }}
+            # Damit die Wildkammer bei Teilstücken mit Stückzahl aus „4 mal“ ein Etikett „4x“ macht
+            teil: "{{ trigger.id.split('#')[0] }}"
+            modus: "{{ trigger.id.split('#')[1] if '#' in trigger.id else '' }}"
           response_variable: eingabe
         - if: "{{ not eingabe.content.ok }}"
           then:
@@ -1045,10 +1048,11 @@ wildetikett:
             teil: "{{ trigger.id.split('#')[0] }}"
             gewicht_g: "{{ eingabe.content.gewicht_g }}"
             anzahl: "{{ eingabe.content.anzahl }}"
+            stueckzahl: "{{ eingabe.content.stueckzahl | default(0) }}"
           response_variable: r
         - set_conversation_response: >-
             {% if r.ok %}
-            {%- if eingabe.content.anzahl > 1 %}{{ eingabe.content.anzahl }} mal {% endif -%}
+            {%- if eingabe.content.stueckzahl | default(0) > 1 %}{{ eingabe.content.stueckzahl }} Stück {% elif eingabe.content.anzahl > 1 %}{{ eingabe.content.anzahl }} mal {% endif -%}
             {{ trigger.id.split('#')[0] }}
             {%- set g = eingabe.content.gewicht_g %}
             {%- if g and g < 1000 %}, {{ g }} Gramm
