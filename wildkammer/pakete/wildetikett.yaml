@@ -41,6 +41,17 @@ wildetikett:
     wild_bestand:
       url: "http://192.168.178.60:8099/api/bestand?teil={{ teil | default('') | urlencode }}"
       method: GET
+    wild_bild_speichern:
+      url: http://192.168.178.60:8099/api/bild
+      method: POST
+      content_type: application/json
+      payload: '{"name": {{ name | string | to_json }}, "daten": {{ daten | string | to_json }}}'
+    wild_bild_holen:
+      url: "http://192.168.178.60:8099/api/bild/{{ name | string | urlencode }}"
+      method: GET
+    wild_bilder:
+      url: http://192.168.178.60:8099/api/bilder
+      method: GET
 
   script:
     # ---------- Bausteine ----------
@@ -104,6 +115,158 @@ wildetikett:
               gedruckt: true
         - stop: "Gedruckt"
           response_variable: fertig
+
+    # ---------- Eigene Bilder (Aufkleber, Logos) ----------
+    wildkammer_bild_rendern:
+      alias: "Wildkammer: Bild rendern"
+      mode: queued
+      max: 10
+      fields:
+        url: { description: "Bild als data-URI" }
+        breite_mm: { description: "Etikettbreite in mm" }
+        hoehe_mm: { description: "Etiketthöhe in mm" }
+        dichte: { description: "Druckdichte 1 bis 5" }
+        anzahl: { description: "Anzahl" }
+      sequence:
+        - variables:
+            # Der B1 druckt mit 8 Punkten je mm, sein Druckkopf ist 384 Punkte (48 mm) breit.
+            breite_px: "{{ [ (breite_mm | int(50)) * 8, 384 ] | min }}"
+            hoehe_px: "{{ [ [ (hoehe_mm | int(50)) * 8, 80 ] | max, 1600 ] | min }}"
+            gedruckt: 0
+        - repeat:
+            count: "{{ [ [ anzahl | int(1), 1 ] | max, 50 ] | min }}"
+            sequence:
+              - action: niimbot.print
+                target:
+                  device_id: 9cea996fbc0962ebe6d27af33baf87e9
+                data:
+                  width: "{{ breite_px }}"
+                  height: "{{ hoehe_px }}"
+                  density: "{{ [ [ dichte | int(3), 1 ] | max, 5 ] | min }}"
+                  payload:
+                    - type: dlimg
+                      url: "{{ url }}"
+                      x: 0
+                      "y": 0
+                      xsize: "{{ breite_px }}"
+                      ysize: "{{ hoehe_px }}"
+                      mode: contain
+                # Der B1 meldet manchmal einen Fehler, obwohl gedruckt wurde.
+                continue_on_error: true
+              - variables:
+                  gedruckt: "{{ gedruckt + 1 }}"
+        - variables:
+            fertig:
+              ok: true
+              gedruckt: "{{ gedruckt }}"
+        - stop: "Gedruckt"
+          response_variable: fertig
+
+    wildkammer_bild_drucken:
+      alias: "Wildkammer Bild drucken"
+      description: >-
+        Druckt ein eigenes Bild (Aufkleber, Logo) auf dem Etikettendrucker B1. bild ist entweder der Name
+        eines gespeicherten Bildes (z. B. huebijagd) oder ein Bild als Base64/data-URI (PNG oder JPEG,
+        schwarz-weiß, 8 Pixel je mm). Mit name wird ein neues Bild zusätzlich unter diesem Namen gespeichert.
+      mode: queued
+      max: 5
+      fields:
+        bild:
+          name: bild
+          description: Name eines gespeicherten Bildes oder das Bild als Base64/data-URI
+          required: true
+          selector:
+            text:
+        name:
+          name: name
+          description: Optional, speichert ein neues Bild unter diesem Namen
+          selector:
+            text:
+        anzahl:
+          name: anzahl
+          description: Anzahl Etiketten (1 bis 50)
+          default: 1
+          selector:
+            number: { min: 1, max: 50, mode: box }
+        breite_mm:
+          name: breite_mm
+          description: Etikettbreite in mm (Standard 50, höchstens 48 bedruckbar)
+          default: 50
+          selector:
+            number: { min: 10, max: 50, mode: box }
+        hoehe_mm:
+          name: hoehe_mm
+          description: Etiketthöhe in mm (Standard 50)
+          default: 50
+          selector:
+            number: { min: 10, max: 200, mode: box }
+        dichte:
+          name: dichte
+          description: Druckdichte 1 (hell) bis 5 (dunkel), Standard 3
+          default: 3
+          selector:
+            number: { min: 1, max: 5, mode: box }
+      sequence:
+        - variables:
+            roh: "{{ bild | default('') | string | trim }}"
+            ist_bild: "{{ roh | length > 100 }}"
+            daten: "{{ roh if roh.startswith('data:') else 'data:image/png;base64,' ~ roh }}"
+        - if: "{{ ist_bild and (name | default('') | string | trim) != '' }}"
+          then:
+            - action: rest_command.wild_bild_speichern
+              data:
+                name: "{{ name }}"
+                daten: "{{ daten }}"
+              response_variable: gespeichert
+            - if: "{{ not gespeichert.content.ok }}"
+              then:
+                - variables:
+                    ergebnis: "{{ gespeichert.content }}"
+                - stop: "Nicht gespeichert"
+                  response_variable: ergebnis
+        - if: "{{ ist_bild }}"
+          then:
+            - action: script.wildkammer_bild_rendern
+              data:
+                url: "{{ daten }}"
+                breite_mm: "{{ breite_mm | default(50) }}"
+                hoehe_mm: "{{ hoehe_mm | default(50) }}"
+                dichte: "{{ dichte | default(3) }}"
+                anzahl: "{{ anzahl | default(1) }}"
+              response_variable: druck
+            - stop: "Gedruckt"
+              response_variable: druck
+        - action: rest_command.wild_bild_holen
+          data:
+            name: "{{ roh }}"
+          response_variable: gefunden
+        - if: "{{ not gefunden.content.ok }}"
+          then:
+            - variables:
+                ergebnis: "{{ gefunden.content }}"
+            - stop: "Bild unbekannt"
+              response_variable: ergebnis
+        - action: script.wildkammer_bild_rendern
+          data:
+            url: "{{ gefunden.content.daten }}"
+            breite_mm: "{{ breite_mm | default(50) }}"
+            hoehe_mm: "{{ hoehe_mm | default(50) }}"
+            dichte: "{{ dichte | default(3) }}"
+            anzahl: "{{ anzahl | default(1) }}"
+          response_variable: druck
+        - stop: "Gedruckt"
+          response_variable: druck
+
+    wildkammer_bilder:
+      alias: "Wildkammer Bilder"
+      description: Listet die gespeicherten Bilder, die Wildkammer Bild drucken per Name drucken kann.
+      sequence:
+        - action: rest_command.wild_bilder
+          response_variable: antwort
+        - variables:
+            ergebnis: "{{ antwort.content }}"
+        - stop: "Fertig"
+          response_variable: ergebnis
 
     # ---------- Für die Routinen ----------
     wild_drucken:
@@ -1047,3 +1210,23 @@ wildetikett:
                   response_variable: r
                 - set_conversation_response: >-
                     {{ 'Stück ' ~ r.stueck ~ ', ' ~ r.art ~ '.' if r.ok else 'Erst die Wildart sagen.' }}
+
+    - id: wild_sprache_aufkleber
+      alias: "Wild-Sprache: Tütenaufkleber"
+      mode: queued
+      max: 5
+      triggers:
+        - trigger: conversation
+          command:
+            - "(drucke|druck) [(ein|einen|eine|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|zwanzig|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|25|30|40|50)] (aufkleber|tütenaufkleber|tüten aufkleber|hübijagd aufkleber)"
+      actions:
+        - variables:
+            anzahl: "{% set w = trigger.sentence.lower().split(' ') %}{% set z = {'ein': 1, 'einen': 1, 'eine': 1, 'zwei': 2, 'drei': 3, 'vier': 4, 'fünf': 5, 'sechs': 6, 'sieben': 7, 'acht': 8, 'neun': 9, 'zehn': 10, 'zwanzig': 20} %}{{ (z.get(w[1], w[1] | int(1)) if w | length > 2 else 1) | int(1) }}"
+        - action: script.wildkammer_bild_drucken
+          data:
+            bild: huebijagd
+            anzahl: "{{ anzahl }}"
+          response_variable: r
+          continue_on_error: true
+        - set_conversation_response: >-
+            {{ (anzahl ~ ' Aufkleber gedruckt.') if (r is defined and r.ok | default(false)) else 'Der Drucker hat nicht gedruckt.' }}

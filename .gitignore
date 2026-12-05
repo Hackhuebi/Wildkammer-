@@ -1,3 +1,7 @@
 __pycache__/
 .pytest_cache/
 *.db
+
+# Reste aus Testläufen
+<db.Datenbank object at*
+/wildkammer-schluessel

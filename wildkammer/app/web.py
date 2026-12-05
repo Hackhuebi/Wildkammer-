@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 
 from flask import Flask, Response, abort, jsonify, redirect, render_template_string, request, url_for
 
+import bilder
 import druck
 import zugang
 from verkauf import ist_rohware
@@ -617,6 +618,33 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             kilo = f"{sum(gewogen) / 1000:.1f}".replace(".", ",")
             text += f". {len(gewogen)} davon gewogen, zusammen {kilo} Kilogramm"
         return jsonify(ok=True, anzahl=len(zeilen), je_art=je, text=text)
+
+    # ---------- Eigene Bilder für den Etikettendrucker ----------
+    bilder_ordner = os.path.join(os.path.dirname(os.path.abspath(str(pfad))), "bilder")
+    app.config["BILDER"] = bilder_ordner
+    try:
+        bilder.vorlagen_einspielen(os.environ.get("WILDKAMMER_BILDER_VORLAGEN", "/bilder"), bilder_ordner)
+    except OSError as fehler:
+        print("Wildkammer: Bildvorlagen nicht übernommen:", fehler)
+
+    def _bild_antwort(tun):
+        try:
+            return jsonify(ok=True, **tun())
+        except bilder.BildFehler as f:
+            return jsonify(ok=False, fehler=f.kennwort, bilder=bilder.liste(app.config["BILDER"]))
+
+    @app.post("/api/bild")
+    def api_bild_speichern():
+        daten = request.get_json(silent=True) or {}
+        return _bild_antwort(lambda: dict(name=bilder.speichern(app.config["BILDER"], daten.get("name"), daten.get("daten"))))
+
+    @app.get("/api/bild/<name>")
+    def api_bild_holen(name):
+        return _bild_antwort(lambda: dict(name=bilder.name_pruefen(name), daten=bilder.laden(app.config["BILDER"], name)))
+
+    @app.get("/api/bilder")
+    def api_bilder():
+        return jsonify(ok=True, bilder=bilder.liste(app.config["BILDER"]))
 
     # ---------- Oberfläche ----------
     @app.get("/fleisch")
