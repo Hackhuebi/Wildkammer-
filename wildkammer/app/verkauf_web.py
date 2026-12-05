@@ -1506,6 +1506,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   <div class="zeile" style="margin-top:8px;flex-wrap:wrap">
     <button type="button" id="pp-teilen">Nachricht senden …</button>
     <a class="knopf neben" id="pp-whatsapp" href="#" target="_blank" rel="noopener">WhatsApp</a>
+    <a class="knopf neben" id="pp-sms" href="#">SMS</a>
     <button type="button" class="neben" id="pp-kopieren">Kopieren</button>
   </div>
   <p class="leise" id="pp-hinweis" hidden></p>
@@ -1542,11 +1543,12 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   }
   // WhatsApp-Link: geht auch dort, wo das Teilen-Menü fehlt (Home-Assistant-App auf Android)
   var wa = document.getElementById("pp-whatsapp");
+  var sms = document.getElementById("pp-sms");
   function waLink() { return "https://wa.me/?text=" + encodeURIComponent(t.value); }
-  wa.href = waLink();
-  t.addEventListener("input", function () { wa.href = waLink(); });
-  feld.addEventListener("input", function () { wa.href = waLink(); });
-  wa.addEventListener("click", function () { wa.href = waLink(); });
+  function links() { wa.href = waLink(); sms.href = "sms:&body=" + encodeURIComponent(t.value); }
+  links();
+  t.addEventListener("input", links); feld.addEventListener("input", links);
+  wa.addEventListener("click", links); sms.addEventListener("click", links);
   document.getElementById("pp-kopieren").addEventListener("click", kopieren);
   document.getElementById("pp-teilen").addEventListener("click", function () {
     if (navigator.share) {
