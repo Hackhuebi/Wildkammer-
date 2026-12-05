@@ -195,6 +195,14 @@ Die Bilder liegen unter /data/bilder und sind wie alles unter /api/ nur mit Schl
 Einmalig: „Wildkammer Bild drucken“ und „Wildkammer Bilder“ unter Einstellungen → Sprachassistenten → Freigeben für Claude freigeben.
 Braucht die Niimbot-Integration mit Unterstützung für `dlimg` mit data-URI (imagespec). Druckt sie nichts, die Integration in HACS aktualisieren.
 
+## Wiegen, Hack mager/durchwachsen, Stückzahl per Sprache (ab 2.31.0)
+Fleisch → Rohware → antippen: Liste aller Tüten ohne Gewicht, Gramm eintippen, „Gewichte speichern“. Aus einer Tüte führt
+„Zurück zur Liste“ wieder dorthin. Im Filter gibt es „Gewicht: nur ohne Gewicht“.
+Neue feste Teilstücke „Hack mager“ und „Hack durchwachsen“ (Sprache: „mageres Hack 500 Gramm“, „durchwachsenes Hack“).
+Von Reh/Schwarzwild usw. sind sie Rohware wie Hack; als Gemischt verkäuflich, mit eigenem Kilopreis.
+Eigene Teilstücke mit „Stückzahl an“: „drucke Etikett 5 mal Schnitzel“ → ein Etikett „5x Schnitzel“;
+„drucke 4 Etiketten 5 mal Schnitzel“ → vier Etiketten „5x Schnitzel“.
+
 ## Grenzen
 
 - **Verhörer und Fehlzuordnungen:** Claude kann sich verhören oder einen Kunden falsch zuordnen. Die Rückmeldung nach jeder Buchung ist deine Kontrolle. Ein Fehler lässt sich stornieren, solange nichts geliefert ist.

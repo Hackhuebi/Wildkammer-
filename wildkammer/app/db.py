@@ -276,8 +276,10 @@ class Datenbank:
         with self._verbindung() as v:
             v.execute("UPDATE pakete SET gewicht_g=? WHERE id=?", (gramm, nummer))
 
-    def liste(self, art="", teil="", status="lager", monate=0, jahr=0):
+    def liste(self, art="", teil="", status="lager", monate=0, jahr=0, ohne_gewicht=False):
         sql, werte = "SELECT * FROM pakete WHERE status != 'entwurf'", []
+        if ohne_gewicht:
+            sql += " AND gewicht_g IS NULL"
         if status:
             sql += " AND status=?"
             werte.append(status)

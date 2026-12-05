@@ -6,12 +6,18 @@ import re
 # Mitgelieferte Teilstücke (stehen fest in wildetikett.yaml)
 STANDARD = ["Braten", "Keule", "Rücken", "Filet", "Blatt", "Nacken", "Rippen", "Gulasch", "Ragout", "Hack",
             "Wurstfleisch", "Knochen", "Leber", "Herz", "Bauch", "Oberschale", "Unterschale", "Nuss", "Hüfte"]
+# Mitgeliefert, aber über dieses Paket gesprochen (nicht in wildetikett.yaml): Name, gesprochene Formen
+EINGEBAUT = [("Hack mager", "mageres Hack, mager Hack, Hack mager, Magerhack"),
+             ("Hack durchwachsen", "durchwachsenes Hack, durchwachsen Hack, Hack durchwachsen")]
+STANDARD += [n for n, _ in EINGEBAUT]
 ERLAUBT = re.compile(r"[A-Za-zÄÖÜäöüß][A-Za-zÄÖÜäöüß \-]{0,29}")
 DATEI = "wildkammer_teile.yaml"
 
 _w = "zwei drei vier fünf sechs sieben acht neun zehn".split()
 _z = [str(i) for i in range(2, 11)]
-MENGE = "(" + "|".join(_z + [z + "x" for z in _z] + [z + "mal" for z in _z] + _w + [w + "mal" for w in _w]) + ") [mal]"
+MENGE = "(" + "|".join(_z + [z + "x" for z in _z] + [z + "mal" for z in _z] + [z + "-mal" for z in _z]
+                       + _w + [w + "mal" for w in _w]) + ") [mal]"
+VORSATZ = "[(drucke|druck) [ein] [etikett|etiketten] [für|mit]] "
 ANZAHL = "(" + "|".join(_z + _w) + ")"
 
 
@@ -40,18 +46,39 @@ def _ausloeser(name, formen, zaehlbar=False):
         {"trigger": "conversation", "id": name, "command": [
             f"[etikett] {w}", f"[etikett] {w} {{gewicht}}",
             f"(drucke|druck) [ein] [etikett] [für] {w}", f"(drucke|druck) [ein] [etikett] [für] {w} {{gewicht}}"]},
-        {"trigger": "conversation", "id": f"{name}#{'stueck' if zaehlbar else 'menge'}", "command": [f"{MENGE} {w}", f"{MENGE} {w} {{gewicht}}"]},
+        # „5 mal Schnitzel“, auch „drucke Etikett 5 mal Schnitzel“
+        {"trigger": "conversation", "id": f"{name}#{'stueck' if zaehlbar else 'menge'}",
+         "command": [f"{VORSATZ}{MENGE} {w}", f"{VORSATZ}{MENGE} {w} {{gewicht}}"]},
         {"trigger": "conversation", "id": f"{name}#drucke", "command": [
             f"(drucke|druck) {ANZAHL} (etikett|etiketten) [für] {w}",
             f"(drucke|druck) {ANZAHL} (etikett|etiketten) [für] {w} {{gewicht}}"]},
-    ]
+    ] + ([
+        # „drucke 4 Etiketten 5 mal Schnitzel“: vier Etiketten mit je „5x Schnitzel“
+        {"trigger": "conversation", "id": f"{name}#beides", "command": [
+            f"(drucke|druck) {ANZAHL} (etikett|etiketten) [für|mit|je|à] {MENGE} {w}",
+            f"(drucke|druck) {ANZAHL} (etikett|etiketten) [für|mit|je|à] {MENGE} {w} {{gewicht}}"]},
+    ] if zaehlbar else [])
+
+
+# Alle gesprochenen Zahlen vor dem Gewicht, z. B. „drucke 4 Etiketten 5 mal Schnitzel 800 Gramm“ -> [4, 5]
+_ZAHLEN = (
+    "{% set zw = {'zwei': 2, 'drei': 3, 'vier': 4, 'fünf': 5, 'fuenf': 5, 'sechs': 6, 'sieben': 7, 'acht': 8,"
+    " 'neun': 9, 'zehn': 10} %}"
+    "{% set s = trigger.sentence | lower %}{% set g = trigger.slots.gewicht | default('') | string | lower | trim %}"
+    "{% if g and g in s %}{% set s = s[:s.rfind(g)] %}{% endif %}"
+    "{% set ns = namespace(n=[]) %}"
+    "{% for t in s.replace('-', ' ').replace(',', ' ').replace('.', ' ').split() %}"
+    "{% set k = t %}{% if k.endswith('mal') and k | length > 3 %}{% set k = k[:-3] %}"
+    "{% elif k.endswith('x') and k | length > 1 and (k[:-1].isdigit() or k[:-1] in zw) %}{% set k = k[:-1] %}{% endif %}"
+    "{% if k.isdigit() %}{% set ns.n = ns.n + [k | int] %}{% elif k in zw %}{% set ns.n = ns.n + [zw[k]] %}{% endif %}"
+    "{% endfor %}{{ ns.n }}")
 
 
 AKTIONEN = [
+    {"variables": {"zahlen": _ZAHLEN}},
     {"action": "rest_command.wild_eingabe",
      "data": {"gewicht": "{{ trigger.slots.gewicht | default('') }}",
-              "menge": "{% set w = trigger.sentence.split(' ') %}"
-                       "{{ w[1] if '#drucke' in trigger.id else w[0] if ('#menge' in trigger.id or '#stueck' in trigger.id) else '' }}"},
+              "menge": "{{ zahlen[0] if ('#' in trigger.id and zahlen | length > 0) else '' }}"},
      "response_variable": "eingabe"},
     {"if": "{{ not eingabe.content.ok }}", "then": [
         {"set_conversation_response": "{% if eingabe.content.fehler == 'gewicht_ungueltig' %}Das Gewicht habe ich "
@@ -62,10 +89,13 @@ AKTIONEN = [
     {"action": "script.wild_sprache_etikett",
      "data": {"teil": "{{ trigger.id.split('#')[0] }}", "gewicht_g": "{{ eingabe.content.gewicht_g }}",
               "anzahl": "{{ 1 if '#stueck' in trigger.id else eingabe.content.anzahl }}",
-              "stueckzahl": "{{ eingabe.content.anzahl if '#stueck' in trigger.id else 0 }}"},
+              "stueckzahl": "{{ eingabe.content.anzahl if '#stueck' in trigger.id"
+                            " else (zahlen[1] if '#beides' in trigger.id and zahlen | length > 1 else 0) }}"},
      "response_variable": "r"},
     {"set_conversation_response":
-        "{% if r.ok %}{% if '#stueck' in trigger.id %}{{ eingabe.content.anzahl }} Stück "
+        "{% if r.ok %}{% if '#beides' in trigger.id %}{{ eingabe.content.anzahl }} Etiketten mit je "
+        "{{ zahlen[1] if zahlen | length > 1 else '' }} Stück "
+        "{% elif '#stueck' in trigger.id %}{{ eingabe.content.anzahl }} Stück "
         "{% elif eingabe.content.anzahl > 1 %}{{ eingabe.content.anzahl }} mal {% endif %}"
         "{{ trigger.id.split('#')[0] }}{% set g = eingabe.content.gewicht_g %}"
         "{% if g and g < 1000 %}, {{ g }} Gramm{% elif g %}, {{ (g / 1000) | string | replace('.', ',') }} Kilo{% endif %}"
@@ -82,7 +112,7 @@ def paket(eigene):
     kopf = ("# Wird von der Wildkammer erzeugt (Mehr → Teilstücke) und bei jeder Änderung überschrieben.\n"
             "# Eigene Änderungen bitte nicht hier machen.\n")
     ausloeser = []
-    for name, varianten, *rest in eigene:
+    for name, varianten, *rest in list(EINGEBAUT) + list(eigene):
         formen = woerter(name, varianten)
         if formen:
             ausloeser += _ausloeser(name, formen, bool(rest and rest[0]))

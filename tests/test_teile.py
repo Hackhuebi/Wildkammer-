@@ -19,12 +19,14 @@ def test_teilstueck_anlegen_und_loeschen(c):
     vk = c.application.config["VERKAUF"]
     d = yaml.safe_load(vk.teile_paket())
     a = d["wildkammer_teile"]["automation"][0]
-    assert [t["id"] for t in a["triggers"]] == ["Haxe", "Haxe#menge", "Haxe#drucke"]
-    assert "(drucke|druck) [ein] [etikett] [für] (haxe|hachse|haxen) {gewicht}" in a["triggers"][0]["command"]
-    assert a["actions"][2]["action"] == "script.wild_sprache_etikett"
+    assert [t["id"] for t in a["triggers"] if t["id"].startswith("Haxe")] == ["Haxe", "Haxe#menge", "Haxe#drucke"]
+    haxe = next(x for x in a["triggers"] if x["id"] == "Haxe")
+    assert "(drucke|druck) [ein] [etikett] [für] (haxe|hachse|haxen) {gewicht}" in haxe["command"]
+    assert a["actions"][3]["action"] == "script.wild_sprache_etikett"
     tid = vk.teilstuecke()[0]["id"]
     c.post("/teilstuecke", data={"loeschen": str(tid)})
-    assert yaml.safe_load(vk.teile_paket()) == {"wildkammer_teile": {"automation": []}}
+    ids = [x["id"] for x in yaml.safe_load(vk.teile_paket())["wildkammer_teile"]["automation"][0]["triggers"]]
+    assert not any(i.startswith("Haxe") for i in ids) and "Hack mager" in ids
     # Mit eigenem Teilstück kann die Wildkammer Tüten anlegen
     c.post("/api/wildart", json={"art": "Reh"})
     assert c.post("/api/anlegen", json={"teil": "Haxe"}).get_json()["teil"] == "Haxe"
@@ -77,12 +79,13 @@ def test_stueckzahl_schnitzel(c):
     c.post("/teilstuecke", data={"name": "Schnitzel"})
     vk = c.application.config["VERKAUF"]
     tid = vk.teilstuecke()[0]["id"]
-    ids = lambda: [t["id"] for t in yaml.safe_load(vk.teile_paket())["wildkammer_teile"]["automation"][0]["triggers"]]
+    ids = lambda: [t["id"] for t in yaml.safe_load(vk.teile_paket())["wildkammer_teile"]["automation"][0]["triggers"]
+                   if t["id"].startswith("Schnitzel")]
     assert "Schnitzel#menge" in ids()
     c.post("/teilstuecke", data={"zaehlbar_id": str(tid), "an": "1"})
-    assert ids() == ["Schnitzel", "Schnitzel#stueck", "Schnitzel#drucke"]
+    assert ids() == ["Schnitzel", "Schnitzel#stueck", "Schnitzel#drucke", "Schnitzel#beides"]
     a = yaml.safe_load(vk.teile_paket())["wildkammer_teile"]["automation"][0]
-    assert "#stueck" in a["actions"][2]["data"]["stueckzahl"]
+    assert "#stueck" in a["actions"][3]["data"]["stueckzahl"]
     # Sprachweg: Add-on bekommt stueckzahl und liefert das Etikett „4x Schnitzel“
     c.post("/api/wildart", json={"art": "Reh"})
     e = c.post("/api/anlegen", json={"teil": "Schnitzel", "gewicht_g": 0, "stueckzahl": 4}).get_json()
@@ -172,3 +175,35 @@ def test_erneut_drucken_und_letzte(c):
     assert "650 g" in zuletzt and "10/2025" in zuletzt
     html = c.get("/etikett?v=1").get_data(as_text=True)
     assert 'value="650"' in html and 'value="2025-10"' in html and '<option value="monat" selected' in html
+
+
+def _zahlen(satz, gewicht=""):
+    import jinja2
+    import teile
+    vorlage = teile.AKTIONEN[0]["variables"]["zahlen"]
+    return jinja2.Environment().from_string(vorlage).render(
+        trigger={"sentence": satz, "slots": {"gewicht": gewicht} if gewicht else {}})
+
+
+def test_zahlen_aus_dem_satz():
+    assert _zahlen("Drucke Etikett 5 mal Schnitzel") == "[5]"
+    assert _zahlen("drucke etikett 5-mal schnitzel") == "[5]"
+    assert _zahlen("fünfmal Schnitzel") == "[5]"
+    assert _zahlen("5x Haxe") == "[5]"
+    assert _zahlen("drucke vier Etiketten 5 mal Schnitzel 800 Gramm", "800 Gramm") == "[4, 5]"
+    assert _zahlen("Hack mager 500 Gramm", "500 Gramm") == "[]"
+
+
+def test_sprachmuster_fuer_schnitzel():
+    """Die neuen Sätze müssen auf das Muster passen (geprüft mit hassil, wie Home Assistant)."""
+    import pytest
+    hassil = pytest.importorskip("hassil")
+    import teile
+    from hassil import Intents
+    from hassil.recognize import recognize
+    trig = {x["id"]: x["command"] for x in teile._ausloeser("Schnitzel", ["schnitzel"], True)}
+    for tid, saetze in {"Schnitzel#stueck": ["drucke Etikett 5 mal Schnitzel", "5 mal Schnitzel", "fünfmal Schnitzel"],
+                        "Schnitzel#beides": ["drucke 4 Etiketten 5 mal Schnitzel"]}.items():
+        intents = Intents.from_dict({"language": "de", "intents": {"x": {"data": [{"sentences": trig[tid]}]}}})
+        for s in saetze:
+            assert recognize(s, intents) is not None, (tid, s)

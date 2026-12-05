@@ -54,3 +54,29 @@ def test_filter_kennt_gemischt_und_hack(c):
     assert ">Gemischt</option>" in filt
     assert ">Hack</option>" in html.split('name="teil"')[1].split("</select>")[0]
     assert c.get("/fleisch?art=Gemischt&teil=Hack").status_code == 200
+
+
+def test_wiegen_liste_und_ruecksprung(c):
+    c.post("/api/wildart", json={"art": "Schwarzwild"})
+    nummern = []
+    for teil in ("Hack", "Hack", "Hack mager"):
+        n = int(c.post("/api/anlegen", json={"teil": teil}).get_json()["nummer"])
+        c.post(f"/api/gedruckt/{n}")
+        nummern.append(n)
+    html = c.get("/fleisch").get_data(as_text=True)
+    assert "/wiegen?art=Schwarzwild&amp;teil=Hack" in html and "Schwarzwild Hack mager" in html
+    html = c.get("/wiegen?art=Schwarzwild&teil=Hack").get_data(as_text=True)
+    assert html.count('name="g') == 2
+    # Tüte öffnen und zurück
+    html = c.get(f"/s/{nummern[0]}?zurueck=/wiegen?art%3DSchwarzwild%26teil%3DHack").get_data(as_text=True)
+    assert "Zurück zur Liste" in html
+    r = c.post(f"/s/{nummern[0]}/gewicht", data={"gramm": "4200", "zurueck": "/wiegen?art=Schwarzwild&teil=Hack"})
+    assert r.headers["Location"].startswith("/wiegen?art=Schwarzwild&teil=Hack&m=")
+    assert c.post(f"/s/{nummern[0]}/gewicht", data={"gramm": "1", "zurueck": "//boese.de"}).headers["Location"].startswith("/s/")
+    # Mehrere auf einmal
+    c.post("/wiegen", data={"art": "Schwarzwild", "teil": "Hack", f"g{nummern[1]}": "3900"})
+    assert "Alle Tüten" in c.get("/wiegen?art=Schwarzwild&teil=Hack").get_data(as_text=True)
+    # Hack mager ist auch Rohware, Gemischt Hack mager nicht
+    from verkauf import ist_rohware
+    assert ist_rohware("Reh", "Hack mager") and not ist_rohware("Gemischt", "Hack durchwachsen")
+    assert "nur ohne Gewicht" in c.get("/fleisch?ohne_gewicht=1").get_data(as_text=True)

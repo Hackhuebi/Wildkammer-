@@ -148,7 +148,7 @@ SYMBOLE = {
 # Welcher Reiter unten leuchtet: nach dem ersten Pfadteil.
 BEREICH = {"": "heute", "heute": "heute", "fleisch": "fleisch", "s": "fleisch", "wurst": "wurst", "w": "wurst", "preise": "mehr",
            "bestellungen": "bestellungen", "packliste": "bestellungen",
-           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "zugang": "mehr", "bilder": "mehr", "mehr": "mehr"}
+           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "zugang": "mehr", "bilder": "mehr", "wiegen": "fleisch", "mehr": "mehr"}
 
 RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -194,11 +194,11 @@ BESTAND = RAHMEN + """
 <a class="knopf" href="{{ url_for('etikett_von_hand') }}" style="margin:12px 0">Etikett von Hand</a>
 {% if rohware %}<h2>Rohware für die Wurst</h2>
 <div class="karte" style="padding:4px 14px"><ul class="menue">{% for g in rohware %}
-  <li><a href="{{ url_for('bestand', art=g.art, teil=g.teil) }}"><span style="flex:1">{{ g.art }} {{ g.teil }}<br>
+  <li><a href="{{ url_for('wiegen', art=g.art, teil=g.teil) if g.anzahl > g.gewogen else url_for('bestand', art=g.art, teil=g.teil) }}"><span style="flex:1">{{ g.art }} {{ g.teil }}<br>
     <span class="leise" style="font-weight:400">{{ g.anzahl }} Tüte{{ 'n' if g.anzahl != 1 }} · {{ ('%.1f' % (g.gramm / 1000)).replace('.', ',') }} kg gewogen
     {% if g.anzahl > g.gewogen %} · <span style="color:var(--hinweis)">{{ g.anzahl - g.gewogen }} ohne Gewicht</span>{% endif %}</span></span></a></li>{% endfor %}
 </ul></div>
-<p class="leise">Nicht verkäuflich. Gewicht nachtragen: Tüte antippen → Gewicht.</p>{% endif %}
+<p class="leise">Nicht verkäuflich. Antippen, um fehlende Gewichte nachzutragen.</p>{% endif %}
 <h2>Auswahl</h2>
 <form class="filter karte" method="get">
   <label>Status<select name="status">
@@ -210,6 +210,8 @@ BESTAND = RAHMEN + """
     {% for a in wahl.teile %}<option {{ 'selected' if f.teil == a }}>{{ a }}</option>{% endfor %}</select></label>
   <label>Jahr<select name="jahr"><option value="0">Alle</option>
     {% for a in wahl.jahre %}<option {{ 'selected' if f.jahr|string == a }}>{{ a }}</option>{% endfor %}</select></label>
+  <label>Gewicht<select name="ohne_gewicht">
+    <option value="">egal</option><option value="1" {{ 'selected' if f.ohne_gewicht }}>nur ohne Gewicht</option></select></label>
   <label>Älter als<select name="monate">
     {% for m, n in [(0,'egal'),(3,'3 Monate'),(6,'6 Monate'),(12,'12 Monate')] %}
     <option value="{{ m }}" {{ 'selected' if f.monate == m }}>{{ n }}</option>{% endfor %}</select></label>
@@ -234,7 +236,7 @@ BESTAND = RAHMEN + """
 """ + ENDE
 
 TUETE = RAHMEN + """
-<a class="zurueck" href="{{ url_for('bestand') }}">{{ pfeil|safe }} Zurück zum Fleisch</a>
+<a class="zurueck" href="{{ zurueck or url_for('bestand') }}">{{ pfeil|safe }} {{ 'Zurück zur Liste' if zurueck else 'Zurück zum Fleisch' }}</a>
 <div class="karte">
   <p class="leise">{{ code(p.id) }} · Stück {{ p.stueck_id }} · {{ namen[p.status] }}</p>
   <p class="etikett">{{ p.art }} – {% if p.stueckzahl %}{{ p.stueckzahl }}x {% endif %}{{ p.teil }}</p>
@@ -254,6 +256,7 @@ TUETE = RAHMEN + """
 {% if p.status != 'entwurf' %}
 <h2>Gewicht</h2>
 <form class="filter karte" method="post" action="{{ url_for('tuete_gewicht', nummer=p.id) }}">
+  <input type="hidden" name="zurueck" value="{{ zurueck or '' }}">
   <label>Gramm<input name="gramm" type="number" inputmode="numeric" min="1" max="50000" value="{{ p.gewicht_g or '' }}"></label>
   <button class="neben">Speichern</button>
 </form>
@@ -552,7 +555,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         a = request.args
         return dict(
             art=a.get("art", ""), teil=a.get("teil", ""), status=a.get("status", "lager"),
-            monate=_ganz(a.get("monate")), jahr=_ganz(a.get("jahr")),
+            monate=_ganz(a.get("monate")), jahr=_ganz(a.get("jahr")), ohne_gewicht=a.get("ohne_gewicht") == "1",
         )
 
     # ---------- Schnittstelle für Home Assistant ----------
@@ -767,7 +770,8 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         # Auch Entwürfe zeigen: Der Drucker meldet manchmal einen Fehler, obwohl das Etikett gedruckt wurde.
         p = _tuete_oder_404(nummer, entwurf_ok=True)
         return render_template_string(
-            TUETE, titel=code(nummer), p=p, meldung=request.args.get("m"), rohware=ist_rohware(p["art"], p["teil"]), **kontext
+            TUETE, titel=code(nummer), p=p, meldung=request.args.get("m"), rohware=ist_rohware(p["art"], p["teil"]),
+            zurueck=_sicher_zurueck(request.args.get("zurueck")), **kontext
         )
 
     @app.post("/s/<int:nummer>/einbuchen")
@@ -813,7 +817,55 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         _tuete_oder_404(nummer)
         g = _ganz(request.form.get("gramm"))
         d.gewicht(nummer, g if 0 < g <= 50000 else None)
+        ziel = _sicher_zurueck(request.form.get("zurueck"))
+        if ziel:
+            trenn = "&" if "?" in ziel else "?"
+            return redirect(f"{ziel}{trenn}m={code(nummer)}+gespeichert", 303)
         return redirect(url_for("tuete", nummer=nummer, m="Gewicht gespeichert."), 303)
+
+    def _sicher_zurueck(ziel):
+        """Nur eigene Seiten als Rücksprung (kein Weiterleiten auf fremde Adressen)."""
+        ziel = (ziel or "").strip()
+        if not ziel.startswith("/") or ziel.startswith("//") or "\\" in ziel:
+            return ""
+        return ziel.split("&m=")[0].split("?m=")[0]
+
+    @app.route("/wiegen", methods=["GET", "POST"])
+    def wiegen():
+        """Tüten ohne Gewicht nacheinander wiegen: Gramm eintippen, Speichern, nächste."""
+        art, teil = request.values.get("art", ""), request.values.get("teil", "")
+        meldung = request.args.get("m")
+        if request.method == "POST":
+            gespeichert = 0
+            for k, wert in request.form.items():
+                if k.startswith("g") and k[1:].isdigit() and wert.strip():
+                    g = _ganz(wert)
+                    if 0 < g <= 50000 and d.paket(int(k[1:])):
+                        d.gewicht(int(k[1:]), g)
+                        gespeichert += 1
+            return redirect(url_for("wiegen", art=art or None, teil=teil or None,
+                                    m=f"{gespeichert} Gewicht{'e' if gespeichert != 1 else ''} gespeichert."), 303)
+        zeilen = d.liste(art=art, teil=teil, ohne_gewicht=True)
+        if not art and not teil:
+            zeilen = [p for p in zeilen if ist_rohware(p["art"], p["teil"])]
+        hier = url_for("wiegen", art=art or None, teil=teil or None)
+        vorlage = RAHMEN + """
+<a class="zurueck" href="{{ url_for('bestand') }}">{{ pfeil|safe }} Zurück zum Fleisch</a>
+{% if zeilen %}<form method="post" class="karte" style="padding:4px 14px">
+  <input type="hidden" name="art" value="{{ art }}"><input type="hidden" name="teil" value="{{ teil }}">
+  {% for p in zeilen %}<div style="display:flex;gap:10px;align-items:center;padding:10px 0;{{ 'border-top:1px solid var(--linie)' if not loop.first }}">
+    <span style="flex:1;min-width:0"><a href="{{ url_for('tuete', nummer=p.id, zurueck=hier) }}"><b>{{ code(p.id) }}</b></a><br>
+      <span class="leise">{{ p.art }} {{ p.teil }} · {{ de(p.datum) }}</span></span>
+    <label style="width:110px;margin:0"><span class="leise">Gramm</span><input name="g{{ p.id }}" type="number" inputmode="numeric"
+      min="1" max="50000" aria-label="Gramm {{ code(p.id) }}"></label>
+  </div>{% endfor %}
+  <p><button class="gross">Gewichte speichern</button></p>
+  <p class="leise">Leere Felder bleiben offen. Gespeicherte Tüten verschwinden aus dieser Liste.</p>
+</form>{% else %}<div class="karte"><p class="ok" style="margin:0"><b>✓ Alle Tüten{{ ' ' ~ art ~ ' ' ~ teil if art or teil }} sind gewogen.</b></p></div>{% endif %}
+""" + ENDE
+        titel = f"Wiegen: {art} {teil}".strip() if (art or teil) else "Rohware wiegen"
+        return render_template_string(vorlage, titel=titel, zeilen=zeilen, art=art, teil=teil, hier=hier,
+                                      meldung=meldung, **kontext)
 
     def _letzte_eingaben(vk):
         if not vk:

@@ -188,7 +188,8 @@ ROHWARE_TEILE = {"hack"}
 
 
 def ist_rohware(art, teil):
-    return _flach(teil) in ROHWARE_TEILE and _flach(art).split(" ")[0] != _flach(GEMISCHT)
+    """Hack (auch „Hack mager“, „Hack durchwachsen“) von Reh, Schwarzwild usw. ist Rohware; verkauft wird Gemischt."""
+    return _flach(teil).split(" ")[0] in ROHWARE_TEILE and _flach(art).split(" ")[0] != _flach(GEMISCHT)
 
 
 def _woerter(text):
