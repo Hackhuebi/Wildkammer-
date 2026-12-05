@@ -185,6 +185,15 @@ Home Assistant (Sprachbefehle, Claude-Werkzeuge) nutzt einen geheimen Schlüssel
 (/data/wildkammer-schluessel) und beim Einspielen in die Pakete schreibt. Kein Eingriff nötig.
 Scheitert das Einspielen, bleiben Aufrufe von Home Assistant bis dahin ohne Schlüssel erlaubt (Hinweis auf der Zugang-Seite).
 
+## Eigene Bilder drucken (ab 2.30.0)
+Aufkleber oder Logos druckt der B1 als Bild (PNG oder JPEG, schwarz-weiß, 8 Pixel je mm, z. B. 400 × 400 für 50 × 50 mm).
+Mitgeliefert ist der Hübijagd-Tütenaufkleber unter dem Namen `huebijagd`.
+Per Sprache: „Drucke 10 Aufkleber“ oder „Drucke Tütenaufkleber“.
+Per Claude: Werkzeug „Wildkammer Bild drucken“ mit `bild` = Name oder das Bild selbst als Base64; mit `name` wird ein neues Bild gespeichert. „Wildkammer Bilder“ listet die gespeicherten.
+Die Bilder liegen unter /data/bilder und sind wie alles unter /api/ nur mit Schlüssel abrufbar.
+Einmalig: „Wildkammer Bild drucken“ und „Wildkammer Bilder“ unter Einstellungen → Sprachassistenten → Freigeben für Claude freigeben.
+Braucht die Niimbot-Integration mit Unterstützung für `dlimg` mit data-URI (imagespec). Druckt sie nichts, die Integration in HACS aktualisieren.
+
 ## Grenzen
 
 - **Verhörer und Fehlzuordnungen:** Claude kann sich verhören oder einen Kunden falsch zuordnen. Die Rückmeldung nach jeder Buchung ist deine Kontrolle. Ein Fehler lässt sich stornieren, solange nichts geliefert ist.

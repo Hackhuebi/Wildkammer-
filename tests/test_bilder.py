@@ -1,0 +1,84 @@
+import base64
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).parent.parent / "wildkammer" / "app"))
+import bilder  # noqa: E402
+import zugang  # noqa: E402
+
+VORLAGEN = Path(__file__).parent.parent / "wildkammer" / "bilder"
+PNG = (VORLAGEN / "huebijagd.png").read_bytes()
+B64 = base64.b64encode(PNG).decode()
+LAN = {"REMOTE_ADDR": "192.168.178.23"}
+
+
+def test_name_pruefen():
+    assert bilder.name_pruefen("Hübijagd") == "huebijagd"
+    assert bilder.name_pruefen("Tüten Aufkleber") == "tueten-aufkleber"
+    for falsch in ("", "../geheim", "a/b", "x" * 41, ".versteckt"):
+        with pytest.raises(bilder.BildFehler):
+            bilder.name_pruefen(falsch)
+
+
+def test_speichern_laden_liste(tmp_path):
+    assert bilder.speichern(tmp_path, "Logo", B64) == "logo"
+    assert bilder.speichern(tmp_path, "logo2", "data:image/png;base64," + B64) == "logo2"
+    assert bilder.liste(tmp_path) == ["logo", "logo2"]
+    assert bilder.laden(tmp_path, "logo") == "data:image/png;base64," + B64
+    with pytest.raises(bilder.BildFehler, match="bild_unbekannt"):
+        bilder.laden(tmp_path, "fehlt")
+
+
+def test_kein_bild_und_zu_gross(tmp_path):
+    for daten in ("", "kein base64!", base64.b64encode(b"<svg></svg>").decode()):
+        with pytest.raises(bilder.BildFehler, match="kein_bild"):
+            bilder.speichern(tmp_path, "x", daten)
+    gross = base64.b64encode(PNG[:8] + b"0" * (bilder.GROESSE_MAX + 1)).decode()
+    with pytest.raises(bilder.BildFehler, match="zu_gross"):
+        bilder.speichern(tmp_path, "x", gross)
+
+
+def test_vorlagen_ueberschreiben_eigene_nicht(tmp_path):
+    ziel = tmp_path / "bilder"
+    assert bilder.vorlagen_einspielen(VORLAGEN, ziel) == ["huebijagd"]
+    (ziel / "huebijagd.png").write_bytes(PNG + b"eigen")
+    assert bilder.vorlagen_einspielen(VORLAGEN, ziel) == []
+    assert (ziel / "huebijagd.png").read_bytes().endswith(b"eigen")
+
+
+@pytest.fixture
+def app(tmp_path, monkeypatch):
+    monkeypatch.setenv("WILDKAMMER_ZUGANG", "an")
+    monkeypatch.setenv("WILDKAMMER_BILDER_VORLAGEN", str(VORLAGEN))
+    from web import erstelle_app
+    return erstelle_app(tmp_path / "z.db")
+
+
+def test_api_mit_schluessel(app):
+    c = app.test_client()
+    kopf = {zugang.KOPF: app.config["SCHLUESSEL"]}
+    assert c.get("/api/bilder", headers=kopf, environ_base=LAN).get_json() == {"ok": True, "bilder": ["huebijagd"]}
+    r = c.post("/api/bild", json={"name": "Neu", "daten": B64}, headers=kopf, environ_base=LAN).get_json()
+    assert r == {"ok": True, "name": "neu"}
+    r = c.get("/api/bild/neu", headers=kopf, environ_base=LAN).get_json()
+    assert r["ok"] and r["daten"].startswith("data:image/png;base64,")
+    r = c.get("/api/bild/fehlt", headers=kopf, environ_base=LAN).get_json()
+    assert r["fehler"] == "bild_unbekannt" and r["bilder"] == ["huebijagd", "neu"]
+
+
+def test_api_ohne_schluessel_gesperrt(app):
+    c = app.test_client()
+    assert c.get("/api/bild/huebijagd", environ_base=LAN).status_code == 401
+    assert c.post("/api/bild", json={"name": "x", "daten": B64}, environ_base=LAN).status_code == 401
+
+
+def test_paket_hat_bildskripte():
+    import yaml
+    text = (Path(__file__).parent.parent / "wildkammer" / "pakete" / "wildetikett.yaml").read_text(encoding="utf-8")
+    paket = yaml.safe_load(text)["wildetikett"]
+    assert {"wildkammer_bild_drucken", "wildkammer_bild_rendern", "wildkammer_bilder"} <= set(paket["script"])
+    druck = paket["script"]["wildkammer_bild_rendern"]["sequence"][1]["repeat"]["sequence"][0]
+    assert druck["action"] == "niimbot.print" and druck["data"]["payload"][0]["type"] == "dlimg"
