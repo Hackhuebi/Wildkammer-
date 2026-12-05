@@ -593,42 +593,72 @@ Alles wird zusammen gebucht oder gar nichts.</p>
     def teilstuecke():
         if request.method == "POST":
             f = request.form
-            if f.get("zaehlbar_id"):
-                vk.teilstueck_zaehlbar(int(f["zaehlbar_id"]), f.get("an") == "1")
-                return redirect(url_for("teilstuecke", m="Gespeichert." + _teile_einspielen()), 303)
-            if f.get("loeschen"):
-                vk.teilstueck_loeschen(int(f["loeschen"]))
-                return redirect(url_for("teilstuecke", m="Gelöscht." + _teile_einspielen()), 303)
             try:
+                if f.get("aendern_id"):
+                    vk.teilstueck_aendern(int(f["aendern_id"]), f.get("varianten"), f.get("zaehlbar") == "1")
+                    return redirect(url_for("teilstuecke", m="Gespeichert." + _teile_einspielen()), 303)
+                if f.get("fest"):
+                    vk.fest_varianten_setzen(f["fest"], f.get("varianten"))
+                    return redirect(url_for("teilstuecke", m="Gespeichert." + _teile_einspielen()), 303)
+                if f.get("zaehlbar_id"):
+                    vk.teilstueck_zaehlbar(int(f["zaehlbar_id"]), f.get("an") == "1")
+                    return redirect(url_for("teilstuecke", m="Gespeichert." + _teile_einspielen()), 303)
+                if f.get("loeschen"):
+                    vk.teilstueck_loeschen(int(f["loeschen"]))
+                    return redirect(url_for("teilstuecke", m="Gelöscht." + _teile_einspielen()), 303)
                 name = vk.teilstueck_anlegen(f.get("name"), f.get("varianten"), f.get("zaehlbar") == "1")
             except Fehler as e:
                 return redirect(url_for("teilstuecke", m=FEHLERTEXT.get(e.kennwort, e.kennwort) + ".", f=1), 303)
             return redirect(url_for("teilstuecke", m=f"„{name}“ angelegt." + _teile_einspielen()), 303)
+        eigene = vk.teilstuecke()
+        fest = vk.fest_varianten()
+        eingebaut = dict(teile.EINGEBAUT)
+        alle = [dict(name=n, art="fest", varianten=", ".join(x for x in (
+                    ", ".join(teile.woerter(n, eingebaut.get(n, ""))[1:]), fest.get(n, "")) if x),
+                     extra=fest.get(n, ""), zaehlbar=False, id=None) for n in teile.STANDARD]
+        alle += [dict(name=x["name"], art="eigen", varianten=x["varianten"], extra=x["varianten"],
+                      zaehlbar=bool(x["zaehlbar"]), id=x["id"]) for x in eigene]
+        alle.sort(key=lambda x: x["name"].casefold())
         vorlage = """
-<form class="karte" method="post">
+<details class="karte"{{ ' open' if not eigene }}><summary><b>Neues Teilstück anlegen</b></summary>
+<form method="post" style="margin-top:10px">
   <div class="form-zeile">
-    <label>Neues Teilstück<input name="name" required maxlength="30" placeholder="z. B. Haxe"></label>
+    <label>Name<input name="name" required maxlength="30" placeholder="z. B. Haxe"></label>
     <label>So sage ich es auch (freiwillig)<input name="varianten" maxlength="120" placeholder="z. B. Hachse, Haxen"></label>
   </div>
-  <label class="haken"><input type="checkbox" name="zaehlbar" value="1"> Stückzahl aufs Etikett
-    <span class="leise">– „4 mal Schnitzel“ druckt dann <b>ein</b> Etikett „4x Schnitzel“</span></label>
-  <p class="leise">Danach geht sofort „Etikett Haxe“, „drucke 3 Etiketten Haxe“ oder „Haxe 800 Gramm“.</p>
+  <label style="display:flex;flex-direction:row;gap:10px;align-items:center"><input type="checkbox" name="zaehlbar" value="1"
+    style="width:22px;height:22px;margin:0;flex:none"> Stückzahl aufs Etikett („4 mal Schnitzel“ = ein Etikett „4x Schnitzel“)</label>
   <p><button class="gross">Anlegen</button></p>
-</form>
-<h2>Eigene Teilstücke</h2>
+</form></details>
+<h2>Alle Teilstücke ({{ alle|length }})</h2>
 <div class="karte" style="padding:4px 14px">
-{% for t in eigene %}<div style="display:flex;align-items:center;gap:10px;padding:10px 0;{{ 'border-top:1px solid var(--linie)' if not loop.first }}">
-  <span style="flex:1;min-width:0"><b>{{ t.name }}</b>{% if t.varianten %}<br><span class="leise">auch: {{ t.varianten }}</span>{% endif %}
-    <br><span class="leise">{% if t.zaehlbar %}„4 mal {{ t.name }}“ = ein Etikett „4x {{ t.name }}“{% else %}„4 mal {{ t.name }}“ = vier Etiketten{% endif %}</span></span>
-  <form method="post"><input type="hidden" name="zaehlbar_id" value="{{ t.id }}"><input type="hidden" name="an" value="{{ '0' if t.zaehlbar else '1' }}">
-    <button class="neben klein">{{ 'Stückzahl aus' if t.zaehlbar else 'Stückzahl an' }}</button></form>
-  <form method="post" data-frage="{{ t.name }} löschen? Vorhandene Tüten bleiben.">
-    <button class="neben klein" name="loeschen" value="{{ t.id }}" aria-label="{{ t.name }} löschen">{{ eimer|safe }}</button></form>
-</div>{% else %}<p class="leise">Noch keine eigenen Teilstücke.</p>{% endfor %}
+{% for t in alle %}<details style="padding:10px 0;{{ 'border-top:1px solid var(--linie)' if not loop.first }}">
+  <summary style="display:flex;gap:8px;align-items:center;cursor:pointer;list-style:none">
+    <span style="flex:1;min-width:0"><b>{{ t.name }}</b>
+      {% if t.art == 'eigen' %}<span class="marke">eigen</span>{% endif %}
+      {% if t.zaehlbar %}<span class="marke">Stückzahl</span>{% endif %}
+      {% if t.varianten %}<br><span class="leise">auch: {{ t.varianten }}</span>{% endif %}</span>
+    <span class="leise">bearbeiten ›</span></summary>
+  <form method="post" style="margin-top:10px">
+    {% if t.art == 'eigen' %}<input type="hidden" name="aendern_id" value="{{ t.id }}">
+    {% else %}<input type="hidden" name="fest" value="{{ t.name }}">{% endif %}
+    <label>Weitere Aussprachen (mit Komma)<input name="varianten" maxlength="120" value="{{ t.extra }}" placeholder="z. B. Hachse, Haxen"></label>
+    {% if t.art == 'eigen' %}<label style="display:flex;flex-direction:row;gap:10px;align-items:center;margin-top:8px">
+      <input type="checkbox" name="zaehlbar" value="1" {{ 'checked' if t.zaehlbar }} style="width:22px;height:22px;margin:0;flex:none">
+      Stückzahl aufs Etikett („4 mal {{ t.name }}“ = ein Etikett „4x {{ t.name }}“)</label>
+    {% else %}<p class="leise">Festes Teilstück: „4 mal {{ t.name }}“ druckt vier Etiketten.</p>{% endif %}
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="neben" style="flex:1">Speichern</button>
+      <a class="knopf neben" href="{{ url_for('preise') }}" style="flex:1;text-align:center">Kilopreise</a>
+    </div>
+  </form>
+  {% if t.art == 'eigen' %}<form method="post" data-frage="{{ t.name }} löschen? Vorhandene Tüten bleiben." style="margin-top:8px">
+    <button class="neben klein" name="loeschen" value="{{ t.id }}" style="display:inline-flex;gap:6px;align-items:center">{{ eimer|safe }} Löschen</button></form>{% endif %}
+</details>{% endfor %}
 </div>
-<h2>Immer dabei</h2>
-<div class="karte"><p class="leise" style="margin:0">{{ standard|join(', ') }}</p></div>"""
-        return seite(vorlage, "Teilstücke", eigene=vk.teilstuecke(), standard=teile.STANDARD)
+<p class="leise">Gesagt wird z. B. „Etikett Haxe“, „Haxe 800 Gramm“, „drucke 3 Etiketten Haxe“.
+Mit Stückzahl: „drucke Etikett 4 mal Schnitzel“ oder „drucke 2 Etiketten 4 mal Schnitzel“.</p>"""
+        return seite(vorlage, "Teilstücke", eigene=eigene, alle=alle)
 
     # ======================= Notizen =======================
     NOTIZEN = """

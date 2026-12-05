@@ -1247,13 +1247,42 @@ class Verkauf:
                       (name, varianten, self._jetzt(), 1 if zaehlbar else 0))
         return name
 
+    def teilstueck_aendern(self, tid, varianten, zaehlbar):
+        import teile
+        with self.d._verbindung() as v:
+            z = v.execute("SELECT name FROM teilstuecke WHERE id = ?", (tid,)).fetchone()
+            if not z:
+                raise Fehler("teil_ungueltig")
+            v.execute("UPDATE teilstuecke SET varianten = ?, zaehlbar = ? WHERE id = ?",
+                      (", ".join(teile.woerter(z["name"], varianten)[1:]), 1 if zaehlbar else 0, tid))
+
+    def fest_varianten(self):
+        import json
+        try:
+            return json.loads(self.einstellung("fest_varianten") or "{}")
+        except ValueError:
+            return {}
+
+    def fest_varianten_setzen(self, name, varianten):
+        import json
+        import teile
+        if name not in teile.STANDARD:
+            raise Fehler("teil_ungueltig")
+        alle = self.fest_varianten()
+        extra = ", ".join(teile.woerter(name, varianten)[1:])
+        if extra:
+            alle[name] = extra
+        else:
+            alle.pop(name, None)
+        self.einstellung_setzen("fest_varianten", json.dumps(alle, ensure_ascii=False))
+
     def teilstueck_loeschen(self, tid):
         with self.d._verbindung() as v:
             v.execute("DELETE FROM teilstuecke WHERE id = ?", (tid,))
 
     def teile_paket(self):
         import teile
-        return teile.paket([(t["name"], t["varianten"], t["zaehlbar"]) for t in self.teilstuecke()])
+        return teile.paket([(t["name"], t["varianten"], t["zaehlbar"]) for t in self.teilstuecke()], self.fest_varianten())
 
     # ---------------- Einstellungen und Zahlungserinnerung ----------------
     STANDARD = {"paypal": "", "erinnerung_tage": "3", "erinnerung_uhrzeit": "18:00", "erinnerung_ziel": "", "erinnerung_zuletzt": ""}

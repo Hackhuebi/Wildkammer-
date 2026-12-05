@@ -17,7 +17,7 @@ _w = "zwei drei vier fünf sechs sieben acht neun zehn".split()
 _z = [str(i) for i in range(2, 11)]
 MENGE = "(" + "|".join(_z + [z + "x" for z in _z] + [z + "mal" for z in _z] + [z + "-mal" for z in _z]
                        + _w + [w + "mal" for w in _w]) + ") [mal]"
-VORSATZ = "[(drucke|druck) [ein] [etikett|etiketten] [für|mit]] "
+VORSATZ = "[drucke|druck] [ein] [etikett|etiketten] [für|mit] "
 ANZAHL = "(" + "|".join(_z + _w) + ")"
 
 
@@ -107,15 +107,24 @@ AKTIONEN = [
 ]
 
 
-def paket(eigene):
+def paket(eigene, fest_extra=None):
     """eigene: [(name, varianten[, zaehlbar])] -> Inhalt von wildkammer_teile.yaml (JSON ist gültiges YAML)."""
     kopf = ("# Wird von der Wildkammer erzeugt (Mehr → Teilstücke) und bei jeder Änderung überschrieben.\n"
             "# Eigene Änderungen bitte nicht hier machen.\n")
+    """fest_extra: {Name eines festen Teilstücks: zusätzliche Aussprachen}."""
+    fest_extra = dict(fest_extra or {})
     ausloeser = []
     for name, varianten, *rest in list(EINGEBAUT) + list(eigene):
+        if name in fest_extra:
+            varianten = ", ".join(x for x in (varianten, fest_extra.pop(name)) if x)
         formen = woerter(name, varianten)
         if formen:
             ausloeser += _ausloeser(name, formen, bool(rest and rest[0]))
+    # Feste Teilstücke aus wildetikett.yaml: nur die zusätzlichen Aussprachen, der Name selbst steht schon dort
+    for name, varianten in fest_extra.items():
+        formen = woerter(name, varianten)[1:]
+        if formen:
+            ausloeser += _ausloeser(name, formen)
     if not ausloeser:
         return kopf + "wildkammer_teile:\n  automation: []\n"
     automation = [{"id": "wild_sprache_eigene_teile", "alias": "Wild-Sprache: Etikett (eigene Teilstücke)",

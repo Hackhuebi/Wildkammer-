@@ -207,3 +207,19 @@ def test_sprachmuster_fuer_schnitzel():
         intents = Intents.from_dict({"language": "de", "intents": {"x": {"data": [{"sentences": trig[tid]}]}}})
         for s in saetze:
             assert recognize(s, intents) is not None, (tid, s)
+
+
+def test_uebersicht_alle_teilstuecke_bearbeiten(c):
+    c.post("/teilstuecke", data={"name": "Schnitzel"})
+    vk = c.application.config["VERKAUF"]
+    html = c.get("/teilstuecke").get_data(as_text=True)
+    assert "Alle Teilstücke" in html and "<b>Rücken</b>" in html and "<b>Schnitzel</b>" in html and "<b>Hack mager</b>" in html
+    tid = vk.teilstuecke()[0]["id"]
+    c.post("/teilstuecke", data={"aendern_id": str(tid), "varianten": "Schnitzelchen", "zaehlbar": "1"})
+    t = vk.teilstuecke()[0]
+    assert t["zaehlbar"] == 1 and t["varianten"] == "schnitzelchen"
+    c.post("/teilstuecke", data={"fest": "Rücken", "varianten": "Rücke, Ziemer"})
+    trig = yaml.safe_load(vk.teile_paket())["wildkammer_teile"]["automation"][0]["triggers"]
+    ruecken = next(x for x in trig if x["id"] == "Rücken")
+    assert "[etikett] (rücke|ziemer)" in ruecken["command"]
+    assert "f=1" in c.post("/teilstuecke", data={"fest": "Gibtsnicht", "varianten": "x"}).headers["Location"]

@@ -201,7 +201,8 @@ Fleisch → Rohware → antippen: Liste aller Tüten ohne Gewicht, Gramm eintipp
 Neue feste Teilstücke „Hack mager“ und „Hack durchwachsen“ (Sprache: „mageres Hack 500 Gramm“, „durchwachsenes Hack“).
 Von Reh/Schwarzwild usw. sind sie Rohware wie Hack; als Gemischt verkäuflich, mit eigenem Kilopreis.
 Eigene Teilstücke mit „Stückzahl an“: „drucke Etikett 5 mal Schnitzel“ → ein Etikett „5x Schnitzel“;
-„drucke 4 Etiketten 5 mal Schnitzel“ → vier Etiketten „5x Schnitzel“.
+„drucke 4 Etiketten 5 mal Schnitzel“ → vier Etiketten „5x Schnitzel“. Auch ohne „drucke“: „Etikett 5 mal Schnitzel“ (ab 2.31.1).
+Mehr → Teilstücke zeigt alle Teilstücke; „bearbeiten“ für weitere Aussprachen (auch bei festen) und Stückzahl (eigene).
 
 ## Grenzen
 
