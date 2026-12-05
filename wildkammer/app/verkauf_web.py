@@ -1503,8 +1503,9 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   <p style="margin:10px 0 0;word-break:break-all"><a id="pp-link" href="{{ paypal_link }}">{{ paypal_link }}</a></p>
   <textarea id="pp-text" rows="4" style="width:100%;font-size:.9rem;margin-top:8px">{{ paypal_text }}</textarea>
   <a class="knopf" id="pp-oeffnen" href="{{ paypal_link }}" target="_blank" rel="noopener" style="margin-top:8px">PayPal öffnen</a>
-  <div class="zeile" style="margin-top:8px">
+  <div class="zeile" style="margin-top:8px;flex-wrap:wrap">
     <button type="button" id="pp-teilen">Nachricht senden …</button>
+    <a class="knopf neben" id="pp-whatsapp" href="#" target="_blank" rel="noopener">WhatsApp</a>
     <button type="button" class="neben" id="pp-kopieren">Kopieren</button>
   </div>
   <p class="leise" id="pp-hinweis" hidden></p>
@@ -1539,9 +1540,22 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
     };
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t.value).then(ok, hand); else hand();
   }
+  // WhatsApp-Link: geht auch dort, wo das Teilen-Menü fehlt (Home-Assistant-App auf Android)
+  var wa = document.getElementById("pp-whatsapp");
+  function waLink() { return "https://wa.me/?text=" + encodeURIComponent(t.value); }
+  wa.href = waLink();
+  t.addEventListener("input", function () { wa.href = waLink(); });
+  feld.addEventListener("input", function () { wa.href = waLink(); });
+  wa.addEventListener("click", function () { wa.href = waLink(); });
   document.getElementById("pp-kopieren").addEventListener("click", kopieren);
   document.getElementById("pp-teilen").addEventListener("click", function () {
-    if (navigator.share) navigator.share({ text: t.value }).catch(function () {}); else kopieren();
+    if (navigator.share) {
+      navigator.share({ text: t.value }).catch(function (e) {
+        if (e && e.name !== "AbortError") window.open(waLink(), "_blank");
+      });
+    } else {
+      window.open(waLink(), "_blank");  // kein Teilen-Menü: direkt WhatsApp
+    }
   });
 })();
 </script>
