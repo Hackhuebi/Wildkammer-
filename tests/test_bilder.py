@@ -66,7 +66,7 @@ def test_api_mit_schluessel(app):
     r = c.get("/api/bild/neu", headers=kopf, environ_base=LAN).get_json()
     assert r["ok"] and r["daten"].startswith("data:image/png;base64,")
     r = c.get("/api/bild/fehlt", headers=kopf, environ_base=LAN).get_json()
-    assert r["fehler"] == "bild_unbekannt" and r["bilder"] == ["huebijagd", "wildmanufaktur-quadrat", "wildmanufaktur-quer", "neu"]
+    assert r["fehler"] == "bild_unbekannt" and r["bilder"] == ["huebijagd", "neu", "wildmanufaktur-quadrat", "wildmanufaktur-quer"]
 
 
 def test_api_ohne_schluessel_gesperrt(app):
