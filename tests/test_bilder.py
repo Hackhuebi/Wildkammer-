@@ -43,7 +43,7 @@ def test_kein_bild_und_zu_gross(tmp_path):
 
 def test_vorlagen_ueberschreiben_eigene_nicht(tmp_path):
     ziel = tmp_path / "bilder"
-    assert bilder.vorlagen_einspielen(VORLAGEN, ziel) == ["huebijagd", "huebisjagd-quer", "huebisjagd-rund"]
+    assert bilder.vorlagen_einspielen(VORLAGEN, ziel) == ["huebijagd", "wildmanufaktur-quadrat", "wildmanufaktur-quer"]
     (ziel / "huebijagd.png").write_bytes(PNG + b"eigen")
     assert bilder.vorlagen_einspielen(VORLAGEN, ziel) == []
     assert (ziel / "huebijagd.png").read_bytes().endswith(b"eigen")
@@ -60,13 +60,13 @@ def app(tmp_path, monkeypatch):
 def test_api_mit_schluessel(app):
     c = app.test_client()
     kopf = {zugang.KOPF: app.config["SCHLUESSEL"]}
-    assert c.get("/api/bilder", headers=kopf, environ_base=LAN).get_json() == {"ok": True, "bilder": ["huebijagd", "huebisjagd-quer", "huebisjagd-rund"]}
+    assert c.get("/api/bilder", headers=kopf, environ_base=LAN).get_json() == {"ok": True, "bilder": ["huebijagd", "wildmanufaktur-quadrat", "wildmanufaktur-quer"]}
     r = c.post("/api/bild", json={"name": "Neu", "daten": B64}, headers=kopf, environ_base=LAN).get_json()
     assert r == {"ok": True, "name": "neu"}
     r = c.get("/api/bild/neu", headers=kopf, environ_base=LAN).get_json()
     assert r["ok"] and r["daten"].startswith("data:image/png;base64,")
     r = c.get("/api/bild/fehlt", headers=kopf, environ_base=LAN).get_json()
-    assert r["fehler"] == "bild_unbekannt" and r["bilder"] == ["huebijagd", "huebisjagd-quer", "huebisjagd-rund", "neu"]
+    assert r["fehler"] == "bild_unbekannt" and r["bilder"] == ["huebijagd", "wildmanufaktur-quadrat", "wildmanufaktur-quer", "neu"]
 
 
 def test_api_ohne_schluessel_gesperrt(app):
@@ -120,4 +120,4 @@ def test_format_aus_bildgroesse(tmp_path):
     assert bilder.format_mm(str(tmp_path), "quer") == (50, 30)
     assert bilder.format_mm(str(tmp_path), "rund") == (50, 50)
     assert bilder.format_mm(str(tmp_path), "klein") == (20, 10)
-    assert bilder.format_mm(VORLAGEN, "huebisjagd-quer") == (50, 30)
+    assert bilder.format_mm(VORLAGEN, "wildmanufaktur-quer") == (50, 30)
