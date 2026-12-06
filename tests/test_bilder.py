@@ -121,3 +121,21 @@ def test_format_aus_bildgroesse(tmp_path):
     assert bilder.format_mm(str(tmp_path), "rund") == (50, 50)
     assert bilder.format_mm(str(tmp_path), "klein") == (20, 10)
     assert bilder.format_mm(VORLAGEN, "wildmanufaktur-quer") == (50, 30)
+
+
+def test_vorlage_wird_aktualisiert_eigene_nicht(tmp_path):
+    quelle, ziel = tmp_path / "q", tmp_path / "z"
+    quelle.mkdir()
+    png = (VORLAGEN / "huebijagd.png").read_bytes()
+    (quelle / "logo.png").write_bytes(png)
+    (quelle / "fremd.png").write_bytes(png)
+    assert bilder.vorlagen_einspielen(str(quelle), str(ziel)) == ["fremd", "logo"]
+    assert bilder.vorlagen_einspielen(str(quelle), str(ziel)) == []
+    # Nutzer ersetzt "fremd" durch ein eigenes Bild, dann kommt eine neue Fassung beider Vorlagen
+    eigen = (VORLAGEN / "wildmanufaktur-quer.png").read_bytes()
+    (ziel / "fremd.png").write_bytes(eigen)
+    neu = (VORLAGEN / "wildmanufaktur-quadrat.png").read_bytes()
+    (quelle / "logo.png").write_bytes(neu)
+    (quelle / "fremd.png").write_bytes(neu)
+    assert bilder.vorlagen_einspielen(str(quelle), str(ziel)) == ["logo"]
+    assert (ziel / "logo.png").read_bytes() == neu and (ziel / "fremd.png").read_bytes() == eigen

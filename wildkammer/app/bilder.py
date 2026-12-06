@@ -6,6 +6,8 @@ ohne Schlüssel oder Anmeldung abrufbar: Die Abfrage läuft über /api/ wie alle
 """
 import base64
 import binascii
+import hashlib
+import json
 import os
 import re
 import shutil
@@ -118,23 +120,52 @@ def liste(ordner):
     return sorted(namen)
 
 
+# Frühere Fassungen mitgelieferter Bilder: Liegt eine davon unverändert im Ordner, darf die neue sie ersetzen.
+ALTE_VORLAGEN = {
+    "c02c9e6338f7a272d4a0d41dc06b7734f805d253c0b7da37c2a13b6116e7dcd9",  # wildmanufaktur-quadrat 2.33.1
+    "ea676c0263fe70aad2937d998cb9433310ace1bffb3d1bc539e2483fe5d66230",  # wildmanufaktur-quer 2.33.1
+}
+
+
+def _pruefsumme(pfad):
+    with open(pfad, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
 def vorlagen_einspielen(quelle, ordner):
-    """Mitgelieferte Bilder (z. B. der Hübijagd-Aufkleber) einmalig übernehmen, eigene nie überschreiben."""
+    """Mitgelieferte Bilder (z. B. der Hübijagd-Aufkleber) übernehmen. Eigene Bilder werden nie überschrieben;
+    eine mitgelieferte Vorlage wird nur aktualisiert, solange sie im Ordner unverändert ist."""
     if not os.path.isdir(quelle):
         return []
     os.makedirs(ordner, exist_ok=True)
+    buch_pfad = os.path.join(ordner, ".vorlagen.json")
+    try:
+        with open(buch_pfad) as f:
+            buch = json.load(f)
+    except (OSError, ValueError):
+        buch = {}
     neu = []
     for datei in sorted(os.listdir(quelle)):
         name = os.path.splitext(datei)[0]
-        if name in liste(ordner):
-            continue
         try:
             name = name_pruefen(name)
             _art(open(os.path.join(quelle, datei), "rb").read(16))
         except BildFehler:
             continue
+        summe = _pruefsumme(os.path.join(quelle, datei))
+        if name in liste(ordner):
+            vorhanden = [p for p in _pfade(ordner, name) if os.path.exists(p)]
+            ist = _pruefsumme(vorhanden[0]) if vorhanden else None
+            if ist == summe or not (ist == buch.get(name) or ist in ALTE_VORLAGEN):
+                continue
+            for alt in vorhanden:
+                os.remove(alt)
         shutil.copyfile(os.path.join(quelle, datei), os.path.join(ordner, datei))
+        buch[name] = summe
         neu.append(name)
+    if neu:
+        with open(buch_pfad, "w") as f:
+            json.dump(buch, f)
     return neu
 
 
