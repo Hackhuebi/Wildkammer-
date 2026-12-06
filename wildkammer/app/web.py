@@ -715,10 +715,10 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
       <div class="feld" style="margin-top:8px">Anzahl<input name="anzahl" type="number" min="1" max="20" value="1"
         inputmode="numeric" data-stepper aria-label="Anzahl {{ b }}"></div></div>
   </div>
-  <details style="margin-top:10px"><summary class="leise">Format: 50 × 50 mm, Dichte 3</summary>
+  {% set fb, fh = formate[b] %}<details style="margin-top:10px"><summary class="leise">Format: {{ fb }} × {{ fh }} mm, Dichte 3</summary>
     <div class="form-zeile" style="margin-top:8px">
-      <label>Breite mm<input name="breite" type="number" min="10" max="50" value="50" inputmode="numeric"></label>
-      <label>Höhe mm<input name="hoehe" type="number" min="10" max="200" value="50" inputmode="numeric"></label>
+      <label>Breite mm<input name="breite" type="number" min="10" max="50" value="{{ fb }}" inputmode="numeric"></label>
+      <label>Höhe mm<input name="hoehe" type="number" min="10" max="200" value="{{ fh }}" inputmode="numeric"></label>
       <label>Dichte 1–5<input name="dichte" type="number" min="1" max="5" value="3" inputmode="numeric"></label>
     </div></details>
   <div style="display:flex;gap:8px;margin-top:12px">
@@ -734,7 +734,9 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
   <button class="neben gross">Speichern</button>
 </form>""" + verkauf_web.SKRIPT + ENDE
         vorlage = vorlage.replace("<style>{{ stil|safe }}", "<style>{{ stil|safe }}" + verkauf_web.STIL_EXTRA)
-        return render_template_string(vorlage, titel="Bilder & Aufkleber", liste=bilder.liste(ordner),
+        namen = bilder.liste(ordner)
+        return render_template_string(vorlage, titel="Bilder & Aufkleber", liste=namen,
+                                      formate={n: bilder.format_mm(ordner, n) for n in namen},
                                       meldung=meldung, fehler=fehler, **kontext)
 
     # ---------- Oberfläche ----------

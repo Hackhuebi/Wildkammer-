@@ -83,6 +83,33 @@ def laden(ordner, name):
     raise BildFehler("bild_unbekannt")
 
 
+def format_mm(ordner, name):
+    """Etikettformat aus der Bildgröße (8 Pixel je mm): Breite höchstens 50 mm, Höhe passend dazu."""
+    roh_lesen = None
+    for pfad in _pfade(ordner, name_pruefen(name)):
+        if os.path.exists(pfad):
+            roh_lesen = open(pfad, "rb").read(64 * 1024)
+            break
+    roh = roh_lesen or b""
+    breite = hoehe = 0
+    if roh.startswith(b"\x89PNG") and len(roh) >= 24:
+        breite, hoehe = int.from_bytes(roh[16:20], "big"), int.from_bytes(roh[20:24], "big")
+    elif roh.startswith(b"\xff\xd8"):
+        i = 2
+        while i + 9 < len(roh):
+            if roh[i] != 0xFF:
+                break
+            marke, laenge = roh[i + 1], int.from_bytes(roh[i + 2:i + 4], "big")
+            if marke in (0xC0, 0xC1, 0xC2):
+                hoehe, breite = int.from_bytes(roh[i + 5:i + 7], "big"), int.from_bytes(roh[i + 7:i + 9], "big")
+                break
+            i += 2 + laenge
+    if not breite or not hoehe:
+        return 50, 50
+    b = min(50, max(10, round(breite / 8)))
+    return b, min(200, max(10, round(b * hoehe / breite)))
+
+
 def liste(ordner):
     if not os.path.isdir(ordner):
         return []
