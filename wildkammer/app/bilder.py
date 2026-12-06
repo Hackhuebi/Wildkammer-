@@ -57,6 +57,11 @@ def entschluesseln(daten):
     return roh
 
 
+def _lesen(pfad, menge=-1):
+    with open(pfad, "rb") as f:
+        return f.read(menge)
+
+
 def _pfade(ordner, name):
     return [os.path.join(ordner, f"{name}.{endung}") for endung, _ in ARTEN.values()]
 
@@ -79,7 +84,7 @@ def laden(ordner, name):
     name = name_pruefen(name)
     for pfad in _pfade(ordner, name):
         if os.path.exists(pfad):
-            roh = open(pfad, "rb").read()
+            roh = _lesen(pfad)
             _, mime = _art(roh)
             return f"data:{mime};base64," + base64.b64encode(roh).decode()
     raise BildFehler("bild_unbekannt")
@@ -90,7 +95,7 @@ def format_mm(ordner, name):
     roh_lesen = None
     for pfad in _pfade(ordner, name_pruefen(name)):
         if os.path.exists(pfad):
-            roh_lesen = open(pfad, "rb").read(64 * 1024)
+            roh_lesen = _lesen(pfad, 64 * 1024)
             break
     roh = roh_lesen or b""
     breite = hoehe = 0
@@ -149,7 +154,7 @@ def vorlagen_einspielen(quelle, ordner):
         name = os.path.splitext(datei)[0]
         try:
             name = name_pruefen(name)
-            _art(open(os.path.join(quelle, datei), "rb").read(16))
+            _art(_lesen(os.path.join(quelle, datei), 16))
         except BildFehler:
             continue
         summe = _pruefsumme(os.path.join(quelle, datei))
@@ -174,7 +179,7 @@ def roh(ordner, name):
     name = name_pruefen(name)
     for pfad in _pfade(ordner, name):
         if os.path.exists(pfad):
-            daten = open(pfad, "rb").read()
+            daten = _lesen(pfad)
             return daten, _art(daten)[1]
     raise BildFehler("bild_unbekannt")
 
