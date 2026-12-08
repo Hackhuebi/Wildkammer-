@@ -1426,13 +1426,8 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
             vor = int(request.args.get("kunde", 0))
         except ValueError:
             vor = 0
-        arten = ["Schwarzwild", "Reh", "Rotwild", "Damwild", GEMISCHT]
-        for g in vk.fleisch_frei():
-            if g["art"].split(" ")[0] not in arten:
-                arten.append(g["art"].split(" ")[0])
-        teilliste = list(dict.fromkeys(teile.STANDARD + [x["name"] for x in vk.teilstuecke()]))
         return seite(vorlage, "Neue Bestellung", kunden=vk.kunden(), produkte=vk.produkte(),
-                     fleisch=vk.fleisch_frei(), vorauswahl=vor, arten=arten, teilliste=teilliste)
+                     fleisch=vk.fleisch_frei(), vorauswahl=vor, **_fleischwahl())
 
     @app.get("/bestellungen/<int:oid>")
     def bestellung(oid):
@@ -1517,7 +1512,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   var feld = document.getElementById("pp-betrag"), a = document.getElementById("pp-link");
   var name = {{ paypal_name|tojson }}, alt = a.href;
   function cent(x) {
-    x = (x || "").replace(/\s|€/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+    x = (x || "").replace(/\\s|€/g, "").replace(/\\.(?=\\d{3}(\\D|$))/g, "").replace(",", ".");
     var n = Math.round(parseFloat(x) * 100);
     return isFinite(n) && n > 0 ? n : 0;
   }
@@ -1528,7 +1523,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
     a.href = neu; a.textContent = neu; document.getElementById("pp-oeffnen").href = neu;
     // Text mitziehen: alten Link und alten Betrag ersetzen, eigene Änderungen am Text bleiben
     var text = t.value.split(alt).join(neu);
-    if (c) text = text.replace(/(\d{1,3}(\.\d{3})*,\d{2}|…)\s?€/, euro(c));
+    if (c) text = text.replace(/(\\d{1,3}(\\.\\d{3})*,\\d{2}|…)\\s?€/, euro(c));
     t.value = text; alt = neu;
   });
   function melden(x) { h.textContent = x; h.hidden = false; }
@@ -1593,6 +1588,47 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   onsubmit="return confirm('Zahlung über {{ euro(z.betrag_cent) }} löschen?')">
   <button class="klein neben" aria-label="Zahlung löschen">{{ eimer|safe }}</button></form></td></tr>{% endfor %}
 </table></div>{% endif %}
+{% if b.status == 'zurueckgestellt' %}<h2>Vorbestellung ändern</h2>
+<form class="karte" method="post" action="{{ url_for('bestellung_aendern', oid=b.id) }}">
+  <div class="form-zeile"><label>Datum<input name="datum" type="date" value="{{ b.datum }}"></label></div>
+  {% if b.wurst or b.wunsch %}<p class="leise">Menge auf 0 setzen entfernt die Position. Reserviert wird erst beim Umwandeln.</p>
+  <div class="rollbar"><table class="knapp">
+  {% for z in b.wurst %}<tr><td class="umbruch">{{ z.produktname }}</td>
+    <td><input name="m{{ z.id }}" type="number" min="0" max="100" inputmode="numeric" value="{{ z.menge }}"
+      data-stepper aria-label="{{ z.produktname }}"></td></tr>{% endfor %}
+  {% for w in b.wunsch %}<tr><td class="umbruch">{{ w.art }} {{ w.teil }}<br><span class="leise">Tüten</span></td>
+    <td><input name="u{{ w.id }}" type="number" min="0" max="100" inputmode="numeric" value="{{ w.menge }}"
+      data-stepper aria-label="{{ w.art }} {{ w.teil }}"></td></tr>{% endfor %}
+  </table></div>{% endif %}
+  <p><b>Wurst oder Honig dazu</b></p>
+  <div class="form-zeile">
+    <label>Produkt<select name="neu_produkt" data-ziel="neu_menge"><option value="" data-frei="0">–</option>
+      {% for p in produkte %}<option value="{{ p.id }}" data-frei="100">{{ p.name }} ({{ p.frei }} frei)</option>{% endfor %}</select></label>
+    <div class="feld">Menge<input name="neu_menge" type="number" min="0" max="0" inputmode="numeric" data-stepper data-leer
+      placeholder="0" aria-label="Menge neues Produkt"></div>
+  </div>
+  <p><b>Fleisch dazu</b></p>
+  <div class="form-zeile">
+    <label>Wildart<select name="x_art"><option value="">–</option>{% for a in arten %}<option>{{ a }}</option>{% endfor %}</select></label>
+    <label>Teilstück<select name="x_teil"><option value="">–</option>{% for x in teilliste %}<option>{{ x }}</option>{% endfor %}</select></label>
+    <div class="feld">Tüten<input name="x_menge" type="number" min="0" max="100" inputmode="numeric" data-stepper data-leer
+      placeholder="0" aria-label="Anzahl Tüten"></div>
+  </div>
+  <p><button class="gross">Änderungen speichern</button></p>
+</form>
+<script>
+document.querySelectorAll("select[data-ziel]").forEach(function (s) {
+  var i = s.form.elements[s.dataset.ziel];
+  s.addEventListener("change", function () {
+    var frei = Number(s.selectedOptions[0].dataset.frei || 0);
+    i.max = frei;
+    var v = parseInt(i.value || "0", 10) || 0;
+    if (frei && v === 0) i.value = 1;
+    if (v > frei) i.value = frei || "";
+    i.dispatchEvent(new Event("grenze"));
+  });
+});
+</script>{% endif %}
 {% if b.status == 'offen' %}<h2>Bestellung ändern</h2>
 <form class="karte" method="post" action="{{ url_for('bestellung_aendern', oid=b.id) }}">
   <div class="form-zeile"><label>Datum<input name="datum" type="date" value="{{ b.datum }}"></label></div>
@@ -1693,8 +1729,18 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
                      paypal_link=link, paypal_text=paypal_text, paypal_name=paypal_name, paypal_betrag=paypal_betrag, bedarf=(bed := _bedarf(b) if b["status"] == "zurueckgestellt" else []),
                      bedarf_ok=all(z["frei"] >= z["braucht"] for z in bed),
                      push=bool(vk.einstellung("erinnerung_ziel")),
-                     produkte=vk.produkte() if b["status"] == "offen" else [],
-                     fleisch=vk.fleisch_frei() if b["status"] == "offen" else [])
+                     produkte=vk.produkte() if b["status"] in ("offen", "zurueckgestellt") else [],
+                     fleisch=vk.fleisch_frei() if b["status"] == "offen" else [],
+                     **(_fleischwahl() if b["status"] == "zurueckgestellt" else {"arten": [], "teilliste": []}))
+
+    def _fleischwahl():
+        """Wildarten und Teilstücke für Fleischwünsche (Vorbestellungen)."""
+        arten = ["Schwarzwild", "Reh", "Rotwild", "Damwild", GEMISCHT]
+        for g in vk.fleisch_frei():
+            if g["art"].split(" ")[0] not in arten:
+                arten.append(g["art"].split(" ")[0])
+        teilliste = list(dict.fromkeys(teile.STANDARD + [x["name"] for x in vk.teilstuecke()]))
+        return {"arten": arten, "teilliste": teilliste}
 
     def _bedarf(b):
         """Was eine Vorbestellung braucht und was davon gerade frei ist."""
@@ -1797,16 +1843,20 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
             art, teil = f["neu_fleisch"].split(":", 1)
             fleisch_neu.append((art, teil, f["neu_tueten"].strip()))
         weg = [int(x) for x in f.getlist("weg") if x.isdigit()]
+        wunsch = {int(k[1:]): w.strip() for k, w in f.items() if k.startswith("u") and k[1:].isdigit() and w.strip() != ""}
+        if f.get("x_art") and f.get("x_teil") and f.get("x_menge", "").strip() not in ("", "0"):
+            fleisch_neu.append((f["x_art"], f["x_teil"], f["x_menge"].strip()))
 
         ziel = _ziel_nach(oid)
         try:
-            vk.bestellung_aendern(oid, mengen, neu, weg, fleisch_neu, f.get("datum") or None)
+            vk.bestellung_aendern(oid, mengen, neu, weg, fleisch_neu, f.get("datum") or None, wunsch_mengen=wunsch)
         except Fehler as e:
             text = FEHLERTEXT.get(e.kennwort, e.kennwort)
             if "ware" in e.info:
                 text += f": {e.info['ware']} (frei: {e.info.get('frei', '?')})"
             return _mit_meldung(ziel, text + ".", True)
-        return _mit_meldung(ziel, "Bestellung geändert.")
+        vor = vk.bestellung(oid)["status"] == "zurueckgestellt"
+        return _mit_meldung(ziel, "Vorbestellung geändert." if vor else "Bestellung geändert.")
 
     @app.post("/bestellungen/<int:oid>/zuruecknehmen")
     def bestellung_zuruecknehmen(oid):
@@ -1938,7 +1988,15 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
                 mengen[pos[0]["id"]] = menge
             else:
                 neu[p["id"]] = menge
-        b = vk.bestellung_aendern(oid, mengen, neu, datum=str(x.get("datum") or "").strip() or None)
+        b = None
+        if mengen or neu or str(x.get("datum") or "").strip():
+            b = vk.bestellung_aendern(oid, mengen, neu, datum=str(x.get("datum") or "").strip() or None)
+        if x.get("wildart") or x.get("teil"):
+            if x.get("menge") in (None, ""):
+                raise Fehler("menge_ungueltig", hinweis="Neue Gesamtzahl Tüten angeben, 0 entfernt den Wunsch")
+            b = vk.wunsch_setzen(oid, x.get("wildart"), x.get("teil"), x.get("menge"))
+        if b is None:
+            raise Fehler("nichts_gewaehlt", hinweis="produkt, wildart+teil oder datum angeben")
         return {"geaendert": kurz(b)}
 
     def wurst_api(x, art):

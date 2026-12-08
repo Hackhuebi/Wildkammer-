@@ -555,7 +555,7 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_bestellung_aendern:
       alias: Wildkammer Bestellung ändern
-      description: "Ändert eine offene Bestellung: setzt die neue Gesamtmenge eines Wurst- oder Honigprodukts (0 entfernt es, ein neues Produkt wird ergänzt, mehr nur aus freiem Lager) und/oder das Bestelldatum (JJJJ-MM-TT). Erst die Bestellung abfragen, um die Nummer zu kennen."
+      description: "Ändert eine offene Bestellung oder eine Vorbestellung: setzt die neue Gesamtmenge eines Wurst- oder Honigprodukts (0 entfernt es, ein neues Produkt wird ergänzt; bei offenen Bestellungen mehr nur aus freiem Lager, Vorbestellungen reservieren nichts) und/oder das Bestelldatum (JJJJ-MM-TT). Nur bei Vorbestellungen: wildart und teil mit menge setzen die Gesamtzahl Tüten dieses Fleischwunsches (0 entfernt ihn). Erst die Bestellung abfragen, um die Nummer zu kennen."
       mode: queued
       max: 20
       fields:
@@ -589,11 +589,23 @@ wildkammer_verkauf:
           required: false
           selector:
             text:
+        wildart:
+          name: wildart
+          description: Nur Vorbestellung – Wildart des Fleischwunsches, z. B. Reh
+          required: false
+          selector:
+            text:
+        teil:
+          name: teil
+          description: Nur Vorbestellung – Teilstück des Fleischwunsches, z. B. Rücken
+          required: false
+          selector:
+            text:
       sequence:
       - action: rest_command.wildkammer_verkauf
         data:
           aktion: bestellung_aendern
-          daten: "{{ {'bestellung_id': bestellung_id | default(''), 'produkt': produkt | default(''), 'menge': menge | default(''), 'datum': datum | default('')} }}"
+          daten: "{{ {'bestellung_id': bestellung_id | default(''), 'produkt': produkt | default(''), 'menge': menge | default(''), 'datum': datum | default(''), 'wildart': wildart | default(''), 'teil': teil | default('')} }}"
         response_variable: antwort
       - variables:
           ergebnis: "{{ antwort.content }}"

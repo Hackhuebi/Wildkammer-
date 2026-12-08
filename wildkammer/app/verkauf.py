@@ -1363,12 +1363,18 @@ class Verkauf:
             raise Fehler("bestellung_nicht_offen", status=b["status"])
         return b
 
-    def bestellung_aendern(self, oid, mengen=None, neu=None, fleisch_weg=(), fleisch_neu=None, datum=None):
-        """Ändert eine offene Bestellung in einem Schritt.
+    def bestellung_aendern(self, oid, mengen=None, neu=None, fleisch_weg=(), fleisch_neu=None, datum=None,
+                           wunsch_mengen=None):
+        """Ändert eine offene Bestellung oder eine Vorbestellung in einem Schritt.
         mengen: {position_id: neue Menge} (0 entfernt), neu: {produkt_id: Menge},
-        fleisch_weg: Zeilen-IDs der Tüten, fleisch_neu: [(Wildart, Teilstück, Anzahl)]."""
+        fleisch_weg: Zeilen-IDs der Tüten, fleisch_neu: [(Wildart, Teilstück, Anzahl)].
+        Vorbestellung: nichts wird reserviert, also keine Lagerprüfung; fleisch_neu wird zum Wunsch (Anzahl kommt dazu),
+        wunsch_mengen: {wunsch_id: neue Anzahl} (0 entfernt)."""
         with self.d._verbindung() as v:
-            self._offen(v, oid)
+            b = v.execute("SELECT * FROM bestellungen WHERE id = ?", (oid,)).fetchone()
+            vor = bool(b) and b["status"] == "zurueckgestellt"
+            if not vor:
+                self._offen(v, oid)
             for pos_id, menge in (mengen or {}).items():
                 menge = _ganz(menge)
                 z = v.execute("SELECT * FROM bestellpositionen WHERE id = ? AND bestellung_id = ?",
@@ -1379,7 +1385,7 @@ class Verkauf:
                     continue
                 if menge < z["ausgeliefert"] or menge < 0 or menge > 1000:
                     raise Fehler("menge_ungueltig", ware=z["produktname"])
-                if menge > z["menge"]:
+                if menge > z["menge"] and not vor:
                     frei = (v.execute(BESTAND_WURST, (z["produkt_id"],)).fetchone()[0]
                             - v.execute(RESERVIERT_WURST, (z["produkt_id"],)).fetchone()[0])
                     if frei < menge - z["menge"]:
@@ -1395,8 +1401,10 @@ class Verkauf:
                 p = v.execute("SELECT * FROM wurstprodukte WHERE id = ? AND aktiv = 1", (pid,)).fetchone()
                 if not p:
                     raise Fehler("produkt_unbekannt")
+                if menge > 100:
+                    raise Fehler("menge_ungueltig", ware=p["name"])
                 frei = v.execute(BESTAND_WURST, (pid,)).fetchone()[0] - v.execute(RESERVIERT_WURST, (pid,)).fetchone()[0]
-                if frei < menge:
+                if frei < menge and not vor:
                     raise Fehler("bestand_nicht_ausreichend", ware=p["name"], frei=max(frei, 0))
                 z = v.execute("SELECT id FROM bestellpositionen WHERE bestellung_id = ? AND produkt_id = ?",
                               (oid, pid)).fetchone()
@@ -1409,18 +1417,75 @@ class Verkauf:
             for zid in fleisch_weg:
                 v.execute("DELETE FROM bestell_fleisch WHERE id = ? AND bestellung_id = ? AND ausgeliefert = 0",
                           (zid, oid))
-            gewaehlt = []
-            for art, teil, menge in (fleisch_neu or []):
-                gewaehlt += self._fleisch_auswahl(v, art, teil, _ganz(menge), {g["id"] for g in gewaehlt})
-            for paket in gewaehlt:
-                v.execute("INSERT INTO bestell_fleisch(bestellung_id, paket_id, preis_cent) VALUES(?, ?, ?)",
-                          (oid, paket["id"], self._tuetenpreis(v, paket)))
+            if vor:
+                for wid, menge in (wunsch_mengen or {}).items():
+                    menge = _ganz(menge)
+                    z = v.execute("SELECT * FROM bestell_wunsch WHERE id = ? AND bestellung_id = ?", (wid, oid)).fetchone()
+                    if not z:
+                        raise Fehler("position_unbekannt")
+                    if not 0 <= menge <= 100:
+                        raise Fehler("menge_ungueltig", ware=f"{z['art']} {z['teil']}")
+                    if menge == 0:
+                        v.execute("DELETE FROM bestell_wunsch WHERE id = ?", (wid,))
+                    else:
+                        v.execute("UPDATE bestell_wunsch SET menge = ? WHERE id = ?", (menge, wid))
+                for art, teil, menge in (fleisch_neu or []):
+                    self._wunsch_dazu(v, oid, art, teil, _ganz(menge))
+            else:
+                gewaehlt = []
+                for art, teil, menge in (fleisch_neu or []):
+                    gewaehlt += self._fleisch_auswahl(v, art, teil, _ganz(menge), {g["id"] for g in gewaehlt})
+                for paket in gewaehlt:
+                    v.execute("INSERT INTO bestell_fleisch(bestellung_id, paket_id, preis_cent) VALUES(?, ?, ?)",
+                              (oid, paket["id"], self._tuetenpreis(v, paket)))
             if datum:
                 if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", datum):
                     raise Fehler("datum_ungueltig")
                 v.execute("UPDATE bestellungen SET datum = ? WHERE id = ?", (datum, oid))
             rest = v.execute("SELECT COUNT(*) FROM bestellpositionen WHERE bestellung_id = ?", (oid,)).fetchone()[0]
             rest += v.execute("SELECT COUNT(*) FROM bestell_fleisch WHERE bestellung_id = ?", (oid,)).fetchone()[0]
+            rest += v.execute("SELECT COUNT(*) FROM bestell_wunsch WHERE bestellung_id = ?", (oid,)).fetchone()[0]
+            if rest == 0:
+                raise Fehler("bestellung_leer")
+        return self.bestellung(oid)
+
+    def _wunsch_dazu(self, v, oid, art, teil, menge, gesamt=False):
+        """Fleischwunsch einer Vorbestellung ergänzen. Gleiche Ware wird zusammengezählt;
+        gesamt=True setzt die Anzahl stattdessen (0 entfernt)."""
+        art, teil = " ".join((art or "").split()), " ".join((teil or "").split())
+        if not art or not teil:
+            raise Fehler("fleisch_unklar", hinweis="Wildart und Teilstück angeben")
+        if ist_rohware(art, teil):
+            raise Fehler("rohware_nicht_verkaeuflich", ware=f"{art} {teil}",
+                         hinweis=f"{art} {teil} ist Rohware für die Wurst. Verkauft wird Hack als Wildart {GEMISCHT}.")
+        if not 0 <= menge <= 100 or (menge == 0 and not gesamt):
+            raise Fehler("menge_ungueltig", ware=f"{art} {teil}")
+        da = [z for z in v.execute("SELECT * FROM bestell_wunsch WHERE bestellung_id = ?", (oid,))
+              if _flach(z["art"]) == _flach(art) and _flach(z["teil"]) == _flach(teil)]
+        if da:
+            neu = menge if gesamt else da[0]["menge"] + menge
+            if neu > 100:
+                raise Fehler("menge_ungueltig", ware=f"{art} {teil}")
+            if neu == 0:
+                v.execute("DELETE FROM bestell_wunsch WHERE id = ?", (da[0]["id"],))
+            else:
+                v.execute("UPDATE bestell_wunsch SET menge = ? WHERE id = ?", (neu, da[0]["id"]))
+        elif menge:
+            v.execute("INSERT INTO bestell_wunsch(bestellung_id, art, teil, menge) VALUES(?, ?, ?, ?)",
+                      (oid, art, teil, menge))
+
+    def wunsch_setzen(self, oid, art, teil, menge):
+        """Gesamtzahl Tüten eines Fleischwunsches in einer Vorbestellung setzen (0 entfernt). Für Sprache/Claude."""
+        with self.d._verbindung() as v:
+            b = v.execute("SELECT * FROM bestellungen WHERE id = ?", (oid,)).fetchone()
+            if not b:
+                raise Fehler("bestellung_unbekannt")
+            if b["status"] != "zurueckgestellt":
+                raise Fehler("keine_vorbestellung", status=b["status"],
+                             hinweis="Fleisch in offenen Bestellungen wird über Tüten aus dem Lager geändert")
+            self._wunsch_dazu(v, oid, art, teil, _ganz(menge), gesamt=True)
+            rest = sum(v.execute(f"SELECT COUNT(*) FROM {t} WHERE bestellung_id = ?", (oid,)).fetchone()[0]
+                       for t in ("bestellpositionen", "bestell_wunsch"))
             if rest == 0:
                 raise Fehler("bestellung_leer")
         return self.bestellung(oid)

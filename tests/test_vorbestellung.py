@@ -193,3 +193,59 @@ def test_bezahlte_bestellung_teilen_uebertraegt_zahlung(c):
     alt, neu = vk.bestellung(oid), vk.bestellung(r["vorbestellung"]["bestellung_id"])
     assert alt["bezahlt"] and alt["bezahlt_cent"] == alt["summe_cent"]
     assert neu["bezahlt"] and neu["zahlungen"][0]["notiz"] == f"übertragen von #{oid}"
+
+
+def test_vorbestellung_aendern_ohne_lager(c):
+    import re
+    api(c, "kunde_anlegen", name="Dora")
+    a = api(c, "bestellung_anlegen", kunde="Dora", vorbestellung=True,
+            positionen=[{"produkt": "Salami", "menge": 2}, {"wildart": "Reh", "teil": "Rücken", "menge": 1}])
+    oid = a["angelegt"]["bestellung_id"]
+    html = c.get(f"/bestellungen/{oid}").get_data(as_text=True)
+    assert "Vorbestellung ändern" in html and ">Reh</option>" in html
+    b = api(c, "bestellungen", filter="vorbestellt")["bestellungen"][0]
+    pos = re.search(r'name="m(\d+)"', html).group(1)
+    wid = re.search(r'name="u(\d+)"', html).group(1)
+    pid = re.search(r'<option value="(\d+)" data-frei="100">Landjäger', html)
+    pid = pid.group(1) if pid else re.findall(r'<option value="(\d+)" data-frei="100">', html)[1]
+    # Salami auf 5 (kein Lager nötig), Rehrücken auf 2, neues Produkt und neues Fleisch dazu
+    r = c.post(f"/bestellungen/{oid}/aendern", data={f"m{pos}": "5", f"u{wid}": "2", "neu_produkt": pid, "neu_menge": "3",
+                                                     "x_art": "Schwarzwild", "x_teil": "Keule", "x_menge": "1"})
+    assert "f=1" not in r.headers["Location"], r.headers["Location"]
+    b = {x["bestellung_id"]: x for x in api(c, "bestellungen", filter="vorbestellt")["bestellungen"]}[oid]
+    text = " | ".join(b["positionen"])
+    assert "5 × Salami" in text and "2 × Reh Rücken" in text and "1 × Schwarzwild Keule" in text
+    assert len(b["positionen"]) == 4
+    # Gleiches Fleisch nochmal: wird zusammengezählt; Rohware geht nicht
+    c.post(f"/bestellungen/{oid}/aendern", data={"x_art": "Schwarzwild", "x_teil": "Keule", "x_menge": "2"})
+    b = {x["bestellung_id"]: x for x in api(c, "bestellungen", filter="vorbestellt")["bestellungen"]}[oid]
+    assert "3 × Schwarzwild Keule" in " | ".join(b["positionen"])
+    assert "f=1" in c.post(f"/bestellungen/{oid}/aendern",
+                           data={"x_art": "Schwarzwild", "x_teil": "Hack", "x_menge": "1"}).headers["Location"]
+    # Entfernen mit 0; Status bleibt Vorbestellung, nichts reserviert
+    html = c.get(f"/bestellungen/{oid}").get_data(as_text=True)
+    weg = {f"m{p}": "0" for p in re.findall(r'name="m(\d+)"', html)}
+    c.post(f"/bestellungen/{oid}/aendern", data=weg)
+    b = {x["bestellung_id"]: x for x in api(c, "bestellungen", filter="vorbestellt")["bestellungen"]}[oid]
+    assert all("Salami" not in p for p in b["positionen"]) and frei(c, "Salami") == 0
+    # Alles entfernen geht nicht
+    html = c.get(f"/bestellungen/{oid}").get_data(as_text=True)
+    alles = {f"u{w}": "0" for w in re.findall(r'name="u(\d+)"', html)}
+    assert "f=1" in c.post(f"/bestellungen/{oid}/aendern", data=alles).headers["Location"]
+
+
+def test_vorbestellung_aendern_per_api(c):
+    api(c, "kunde_anlegen", name="Ede")
+    oid = api(c, "bestellung_anlegen", kunde="Ede", vorbestellung=True,
+              positionen=[{"wildart": "Reh", "teil": "Keule", "menge": 1}])["angelegt"]["bestellung_id"]
+    r = api(c, "bestellung_aendern", bestellung_id=oid, produkt="Salami", menge=4)
+    assert r["ok"], r
+    r = api(c, "bestellung_aendern", bestellung_id=oid, wildart="Reh", teil="Keule", menge=3)
+    assert r["ok"] and any("3 × Reh Keule" in p for p in r["geaendert"]["positionen"]), r
+    r = api(c, "bestellung_aendern", bestellung_id=oid, wildart="Reh", teil="Keule", menge=0)
+    assert r["ok"] and all("Reh" not in p for p in r["geaendert"]["positionen"]), r
+    # Bei offenen Bestellungen kein Fleischwunsch
+    zugang(c, "Salami", 1)
+    oid2 = api(c, "bestellung_anlegen", kunde="Ede", positionen=[{"produkt": "Salami", "menge": 1}])["angelegt"]["bestellung_id"]
+    r = api(c, "bestellung_aendern", bestellung_id=oid2, wildart="Reh", teil="Keule", menge=1)
+    assert not r["ok"]
