@@ -249,3 +249,26 @@ def test_vorbestellung_aendern_per_api(c):
     oid2 = api(c, "bestellung_anlegen", kunde="Ede", positionen=[{"produkt": "Salami", "menge": 1}])["angelegt"]["bestellung_id"]
     r = api(c, "bestellung_aendern", bestellung_id=oid2, wildart="Reh", teil="Keule", menge=1)
     assert not r["ok"]
+
+
+def test_vorbestellungen_zusammen(c):
+    zugang(c, "Salami", 1)
+    api(c, "fleischpreis", wildart="Reh", teil="Rücken", preis_kg="30")
+    tuete(c, "Reh Bock", "Rücken", 800)
+    tuete(c, "Reh Ricke", "Rücken", 600)
+    api(c, "kunde_anlegen", name="Fritz")
+    api(c, "kunde_anlegen", name="Gerda")
+    a = api(c, "bestellung_anlegen", kunde="Fritz", vorbestellung=True,
+            positionen=[{"produkt": "Salami", "menge": 2}, {"wildart": "Reh", "teil": "Rücken", "menge": 1}])
+    api(c, "bestellung_anlegen", kunde="Gerda", vorbestellung=True,
+        positionen=[{"produkt": "Salami", "menge": 1}, {"wildart": "Reh", "teil": "Rücken", "menge": 2},
+                    {"wildart": "Damwild", "teil": "Keule", "menge": 1}])
+    assert api(c, "bezahlt", bestellung_id=a["angelegt"]["bestellung_id"], betrag="10")["ok"]
+    z = api(c, "bestellungen", filter="vorbestellt")["zusammen"]
+    assert any(w.startswith("3 × Salami (frei 1)") for w in z["waren"]), z
+    # 3 Tüten × Ø 700 g × 30 €/kg = 63 €
+    assert "3 × Reh Rücken (frei 2) – ca. 63,00" in " | ".join(z["waren"]), z
+    assert "Damwild Keule" in " | ".join(z["waren"]) and z["schon_angezahlt"].startswith("10,00")
+    html = c.get("/bestellungen?filter=vorbestellt").get_data(as_text=True)
+    assert "Alle 2 Vorbestellungen zusammen" in html and "Ø 700 g je Tüte" in html and "kein Kilopreis hinterlegt" in html
+    assert "Vorbestellungen zusammen" not in c.get("/bestellungen").get_data(as_text=True)

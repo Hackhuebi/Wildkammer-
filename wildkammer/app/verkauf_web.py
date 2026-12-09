@@ -1270,7 +1270,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
 <tr><th>Bestellung</th><th class="zahl">Summe</th><th>Status</th></tr>
 {% for b in liste %}<tr>
   <td class="umbruch"><a href="{{ url_for('bestellung', oid=b.id) }}"><b>{{ b.kunde }}</b></a><br>
-    <span class="posten">{% for z in b.wurst %}{{ z.menge }}× {{ z.produktname }}{{ ', ' if not loop.last or b.fleisch }}{% endfor %}{% for f in b.fleisch %}{{ f.art }} {{ f.teil }}{{ ', ' if not loop.last or b.wunsch }}{% endfor %}{% for w in b.wunsch %}{{ w.menge }}× {{ w.art }} {{ w.teil }}{{ ', ' if not loop.last }}{% endfor %}</span><br>
+    <span class="posten">{% for z in b.wurst %}{{ z.menge }}× {{ z.produktname }}{{ ', ' if not loop.last or b.fleisch or b.wunsch }}{% endfor %}{% for f in b.fleisch %}{{ f.art }} {{ f.teil }}{{ ', ' if not loop.last or b.wunsch }}{% endfor %}{% for w in b.wunsch %}{{ w.menge }}× {{ w.art }} {{ w.teil }}{{ ', ' if not loop.last }}{% endfor %}</span><br>
     <span class="leise">#{{ b.id }} · {{ de(b.datum) }}</span></td>
   <td class="zahl">{{ euro(b.summe_cent) }}{% if b.preis_offen %} +{% endif %}</td>
   <td><div class="status">{% if b.status == 'storniert' %}<span class="leise">storniert</span>
@@ -1310,6 +1310,20 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
   <a class="knopf" href="{{ url_for('notizen') }}">Notizen{% if anzahl_notizen %} ({{ anzahl_notizen }}){% endif %}</a></div>
 <div class="reiter">{% for w, n in [('offen','Offen'),('unbezahlt','Unbezahlt'),('nicht_ausgeliefert','Nicht ausgeliefert'),('vorbestellt','Vorbestellt' ~ (' (%d)' % u.vorbestellt if u.vorbestellt else '')),('abgeschlossen','Abgeschlossen'),('alle','Alle')] %}
 <a class="{{ 'an' if filter == w }}" href="{{ url_for('bestellungen', filter=w) }}">{{ n }}</a>{% endfor %}</div>
+{% if zus %}<details class="karte" style="margin-bottom:12px" open><summary><b>Alle {{ zus.anzahl }} Vorbestellungen zusammen</b></summary>
+<div class="rollbar" style="margin-top:10px"><table class="knapp">
+<tr><th>Ware</th><th class="zahl">Menge</th><th class="zahl">frei</th><th class="zahl">Summe</th></tr>
+{% for w in zus.wurst + zus.fleisch %}<tr><td class="umbruch">{{ w.ware }}{% if w.geschaetzt %}<br><span class="leise">{% if w.summe_cent is not none %}Ø {{ w.schnitt_g }} g je Tüte · {{ euro(w.kilopreis_cent) }}/kg{% elif not w.kilopreis_cent %}kein Kilopreis hinterlegt{% else %}noch keine gewogene Tüte{% endif %}</span>{% endif %}</td>
+<td class="zahl">{{ w.menge }}{{ ' Tüte' ~ ('n' if w.menge > 1 else '') if w.geschaetzt }}</td>
+<td class="zahl" style="color:{{ 'var(--gut)' if w.frei >= w.menge else 'inherit' }}">{{ w.frei }}</td>
+<td class="zahl">{% if w.summe_cent is none %}–{% else %}{{ 'ca. ' if w.geschaetzt }}{{ euro(w.summe_cent) }}{% endif %}</td></tr>{% endfor %}
+<tr><td colspan="3">Wurst und Honig</td><td class="zahl">{{ euro(zus.wurst_cent) }}</td></tr>
+{% if zus.fleisch %}<tr><td colspan="3">Fleisch (geschätzt)</td><td class="zahl">ca. {{ euro(zus.fleisch_cent) }}</td></tr>{% endif %}
+<tr><th colspan="3">Gesamt</th><th class="zahl">{{ 'ca. ' if zus.fleisch }}{{ euro(zus.gesamt_cent) }}</th></tr>
+{% if zus.angezahlt_cent %}<tr><td colspan="3">schon angezahlt</td><td class="zahl">{{ euro(zus.angezahlt_cent) }}</td></tr>{% endif %}
+</table></div>
+{% if zus.fleisch %}<p class="leise">Fleisch wird nach Gewicht abgerechnet. Geschätzt mit Kilopreis × Durchschnittsgewicht aller bisher gewogenen Tüten{% if zus.fleisch_ohne_schaetzung %}; ohne Schätzung: {{ zus.fleisch_ohne_schaetzung|join(', ') }}{% endif %}.</p>{% endif %}
+</details>{% endif %}
 {% set liste = bestellungen %}""" + TABELLE
         def rang(b):
             # Oben: nur noch eins offen (geliefert, aber unbezahlt – oder bezahlt, aber nicht geliefert).
@@ -1325,7 +1339,7 @@ Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleicher
         liste = sorted(vk.bestellungen(f), key=rang)  # sorted ist stabil
         lieferbar = [b["id"] for b in vk.lieferbare_vorbestellungen()] if any(b["status"] == "zurueckgestellt" for b in liste) else []
         return seite(vorlage, "Bestellungen", anzahl_notizen=len(vk.vormerkungen()), u=vk.umsatz(), bestellungen=liste, filter=f,
-                     lieferbar_ids=lieferbar,
+                     lieferbar_ids=lieferbar, zus=vk.vorbestellungen_zusammen() if f == "vorbestellt" else None,
                      zurueck_zu=url_for("bestellungen", filter=f))
 
     @app.route("/bestellungen/neu", methods=["GET", "POST"])
@@ -1956,7 +1970,18 @@ document.querySelectorAll("select[data-ziel]").forEach(function (s) {
         if not kid and x.get("kunde"):
             kid = vk._kunde_klaeren(kunde=x.get("kunde"))["id"]
         liste = vk.bestellungen(x.get("filter") or "offen", int(kid) if kid else None)
-        return {"anzahl": len(liste), "bestellungen": [kurz(b) for b in liste[:50]]}
+        aus = {"anzahl": len(liste), "bestellungen": [kurz(b) for b in liste[:50]]}
+        if x.get("filter") == "vorbestellt" and not kid and (z := vk.vorbestellungen_zusammen()):
+            aus["zusammen"] = {
+                "waren": [f"{w['menge']} × {w['ware']} (frei {w['frei']})"
+                          + (f" – {'ca. ' if w['geschaetzt'] else ''}{euro(w['summe_cent'])}" if w["summe_cent"] is not None
+                             else " – Preis nach Gewicht, keine Schätzung möglich") for w in z["wurst"] + z["fleisch"]],
+                "wurst_und_honig": euro(z["wurst_cent"]),
+                "fleisch_geschaetzt": euro(z["fleisch_cent"]),
+                "gesamt_ca": euro(z["gesamt_cent"]),
+                "schon_angezahlt": euro(z["angezahlt_cent"]),
+                "hinweis": "Fleisch wird nach Gewicht abgerechnet; geschätzt mit Kilopreis × Durchschnittsgewicht bisheriger Tüten."}
+        return aus
 
     def _notiz_kurz(n):
         return {"notiz_id": n["id"], "kunde": n["kunde"] or "", "text": n["text"], "vom": kontext["de"](n["erstellt"][:10]),

@@ -885,6 +885,58 @@ class Verkauf:
             ids = [oid for oid in ids if self._lieferbar(v, oid)]
         return [self.bestellung(oid) for oid in ids]
 
+    def vorbestellungen_zusammen(self):
+        """Alle Vorbestellungen zusammengezählt: Ware, Menge, was frei ist, und was es kostet.
+        Wurst/Honig zum gespeicherten Einzelpreis. Fleisch wird nach Gewicht abgerechnet, daher nur geschätzt:
+        Kilopreis mal Durchschnittsgewicht bisher gewogener Tüten dieser Wildart und dieses Teilstücks."""
+        frei_wurst = {p["id"]: max(p["frei"], 0) for p in self.produkte(nur_aktiv=False)}
+        with self.d._verbindung() as v:
+            ids = [z[0] for z in v.execute("SELECT id FROM bestellungen WHERE status = 'zurueckgestellt'")]
+            if not ids:
+                return None
+            platz = ",".join("?" * len(ids))
+            wurst = []
+            for z in v.execute(f"""SELECT p.id, p.name, p.kategorie, SUM(bp.menge) AS menge,
+                                          SUM(bp.menge * bp.einzelpreis_cent) AS summe_cent
+                                   FROM bestellpositionen bp JOIN wurstprodukte p ON p.id = bp.produkt_id
+                                   WHERE bp.bestellung_id IN ({platz})
+                                   GROUP BY p.id ORDER BY p.kategorie, p.name""", ids):
+                wurst.append({"ware": z["name"], "menge": z["menge"], "frei": frei_wurst.get(z["id"], 0),
+                              "summe_cent": z["summe_cent"], "geschaetzt": False})
+            gruppen = {}
+            for w in v.execute(f"SELECT art, teil, menge FROM bestell_wunsch WHERE bestellung_id IN ({platz})", ids):
+                art = w["art"].split(" ")[0]
+                schluessel = (_flach(art), _flach(w["teil"]))
+                g = gruppen.setdefault(schluessel, {"art": art, "teil": w["teil"], "menge": 0})
+                g["menge"] += w["menge"]
+            tueten = []
+            for z in v.execute(f"""SELECT art, teil FROM pakete WHERE status = 'lager'
+                                   AND id NOT IN ({FLEISCH_VERGEBEN})"""):
+                tueten.append((_flach(z["art"].split(" ")[0]), _flach(z["teil"])))
+            fleisch = []
+            for (a, t), g in sorted(gruppen.items()):
+                schnitt = v.execute("""SELECT AVG(gewicht_g), COUNT(*) FROM pakete
+                                       WHERE gewicht_g > 0 AND (LOWER(art) = ? OR LOWER(art) LIKE ?) AND LOWER(teil) = ?""",
+                                    (g["art"].lower(), g["art"].lower() + " %", g["teil"].lower())).fetchone()
+                kilo = v.execute("SELECT preis_kg_cent FROM fleischpreise WHERE art = ? AND teil = ?",
+                                 (g["art"], g["teil"])).fetchone()
+                summe = None
+                if kilo and schnitt[0]:
+                    summe = round(g["menge"] * schnitt[0] * kilo[0] / 1000)
+                fleisch.append({"ware": f"{g['art']} {g['teil']}", "menge": g["menge"],
+                                "frei": sum(1 for x in tueten if x == (a, t)),
+                                "summe_cent": summe, "geschaetzt": True,
+                                "kilopreis_cent": kilo[0] if kilo else None,
+                                "schnitt_g": round(schnitt[0]) if schnitt[0] else None})
+            angezahlt = v.execute(f"SELECT COALESCE(SUM(betrag_cent), 0) FROM zahlungen WHERE bestellung_id IN ({platz})",
+                                  ids).fetchone()[0]
+        wurst_cent = sum(z["summe_cent"] for z in wurst)
+        fleisch_cent = sum(z["summe_cent"] for z in fleisch if z["summe_cent"] is not None)
+        return {"anzahl": len(ids), "wurst": wurst, "fleisch": fleisch,
+                "wurst_cent": wurst_cent, "fleisch_cent": fleisch_cent,
+                "fleisch_ohne_schaetzung": [z["ware"] for z in fleisch if z["summe_cent"] is None],
+                "gesamt_cent": wurst_cent + fleisch_cent, "angezahlt_cent": angezahlt}
+
     def _lagerstand(self, v):
         """Fingerabdruck für neue Ware: ändert sich nur bei Wurstzugang (auch Plus-Korrektur) und neu eingebuchten Tüten.
         Vorbestellungen warten auf neue Ware – Stornos, Lieferungen oder schon vorhandener Bestand wecken sie nicht."""
