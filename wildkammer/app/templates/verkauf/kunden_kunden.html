@@ -1,0 +1,12 @@
+
+<div class="karte rollbar"><table class="knapp"><tr><th>Name</th><th class="zahl">Offen</th></tr>
+{% for k in kunden %}<tr><td class="umbruch"><a href="{{ url_for('kunde', kid=k.id) }}">{{ k.name }}</a>
+  {% if k.telefon %}<br><a class="leise" style="font-weight:400" href="tel:{{ k.telefon|replace(' ', '') }}">{{ k.telefon }}</a>{% endif %}</td>
+<td class="zahl">{{ euro(k.offen_cent) if k.offen_cent else '–' }}</td></tr>
+{% else %}<tr><td colspan="2" class="leise">Noch keine Kunden.</td></tr>{% endfor %}</table></div>
+<h2>Neuer Kunde</h2>
+<form class="karte form-zeile" method="post" action="{{ url_for('kunde_neu') }}">
+  <label>Name<input name="name" required maxlength="80"></label>
+  <label>Telefon<input name="telefon" type="tel"></label>
+  <button>Kunde anlegen</button>
+</form>

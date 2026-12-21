@@ -1,0 +1,56 @@
+
+<a class="zurueck" href="{{ url_for('bestellungen') }}">{{ pfeil|safe }} Zurück zu den Bestellungen</a>
+<form method="post">
+<div class="karte form-zeile">
+  <label>Kunde<select name="kunde" required onchange="document.getElementById('neuer-kunde').hidden = this.value !== 'neu'">
+    <option value="neu" {{ 'selected' if not vorauswahl }}>Neuer Kunde …</option>
+    {% for k in kunden %}<option value="{{ k.id }}" {{ 'selected' if vorauswahl == k.id }}>{{ k.name }}</option>{% endfor %}
+    </select></label>
+  <label id="neuer-kunde" {{ 'hidden' if vorauswahl }}>Name des neuen Kunden<input name="neuer_kunde" maxlength="80"
+    autocomplete="off" {{ 'autofocus' if not vorauswahl }}></label>
+</div>
+<label class="karte" style="display:flex;gap:12px;align-items:flex-start;margin-top:12px;cursor:pointer">
+  <input type="checkbox" name="vorbestellung" value="1" id="vorbestellung" style="width:24px;height:24px;margin:2px 0 0;flex:none">
+  <span><b>Vorbestellung</b><br><span class="leise">Reserviert nichts, auch wenn Ware da ist. Du wandelst sie später
+  von Hand in eine Bestellung um.</span></span>
+</label>
+<h2>Wurst und Honig</h2>
+<div class="karte rollbar"><table class="knapp">
+{% for p in produkte %}{% if loop.first or p.kategorie != loop.previtem.kategorie %}
+<tr class="gruppe"><th>{{ kategorien[p.kategorie] }}</th><th>Menge</th></tr>{% endif %}<tr><td class="umbruch">{{ p.name }}<br><span class="leise">{{ p.frei }} frei · {{ euro(p.preis_cent) }}</span></td>
+<td><input name="w{{ p.id }}" type="number" min="0" max="{{ [p.frei, 0]|max }}" inputmode="numeric"
+  data-stepper data-leer placeholder="0" {{ 'disabled' if p.frei <= 0 }} aria-label="{{ p.name }}"></td></tr>{% endfor %}</table></div>
+<h2>Fleisch (Tüten, älteste zuerst)</h2>
+<div class="karte rollbar"><table class="knapp"><tr><th>Ware</th><th>Tüten</th></tr>
+{% for g in fleisch %}<tr><td class="umbruch">{{ g.art }} {{ g.teil }}<br><span class="leise">{{ g.anzahl }} frei · älteste vom {{ de(g.aelteste) }}</span></td>
+<td><input name="f:{{ g.art }}:{{ g.teil }}" type="number" min="0" max="{{ g.anzahl }}" inputmode="numeric"
+  data-stepper data-leer placeholder="0" aria-label="{{ g.art }} {{ g.teil }}"></td></tr>
+{% else %}<tr><td colspan="2" class="leise">Kein freies Fleisch im Lager.</td></tr>{% endfor %}</table></div>
+<div id="vor-fleisch" hidden>
+<h2>Fleisch, das noch fehlt</h2>
+<div class="karte">{% for i in range(3) %}<div class="form-zeile" style="{{ 'margin-top:10px' if not loop.first }}">
+  <label>Wildart<select name="x_art{{ i }}"><option value="">–</option>{% for a in arten %}<option>{{ a }}</option>{% endfor %}</select></label>
+  <label>Teilstück<select name="x_teil{{ i }}"><option value="">–</option>{% for x in teilliste %}<option>{{ x }}</option>{% endfor %}</select></label>
+  <div class="feld">Tüten<input name="x_menge{{ i }}" type="number" min="0" max="50" inputmode="numeric" data-stepper data-leer placeholder="0"
+    aria-label="Anzahl Tüten"></div></div>{% endfor %}
+</div></div>
+<p><button class="gross" id="speichern">Bestellung speichern</button></p>
+</form>
+<script>
+(function () {
+  var h = document.getElementById("vorbestellung"), extra = document.getElementById("vor-fleisch");
+  var felder = Array.prototype.slice.call(document.querySelectorAll('input[name^="w"], input[name^="f:"]'));
+  felder.forEach(function (i) { i.dataset.max = i.max; i.dataset.aus = i.disabled ? "1" : ""; });
+  function setzen() {
+    var vor = h.checked;
+    extra.hidden = !vor;
+    document.getElementById("speichern").textContent = vor ? "Vorbestellung speichern" : "Bestellung speichern";
+    felder.forEach(function (i) {
+      i.max = vor ? 100 : i.dataset.max;
+      i.disabled = vor ? false : i.dataset.aus === "1";
+      i.dispatchEvent(new Event("grenze"));
+    });
+  }
+  h.addEventListener("change", setzen);
+})();
+</script>

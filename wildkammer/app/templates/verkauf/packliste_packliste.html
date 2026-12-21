@@ -1,0 +1,65 @@
+
+<a class="zurueck" href="{{ url_for('packliste', neu=1) }}">{{ pfeil|safe }} Auswahl ändern</a>
+{% if gespeichert_ist %}<p class="leise" style="margin:0 4px 6px">Gespeichert. Gelieferte Bestellungen fallen von selbst heraus.</p>{% endif %}
+<h2>Gesamt für {{ liste|length }} Bestellung{{ 'en' if liste|length != 1 }}</h2>
+<div class="karte rollbar"><table class="knapp">
+{% for name, n in wurst %}<tr><td class="umbruch">{{ name }}</td><td class="zahl"><b>{{ n }}</b></td></tr>{% endfor %}
+{% for name, n in fleisch %}<tr><td class="umbruch">{{ name }}</td><td class="zahl"><b>{{ n }}</b> {{ 'Tüte' if n == 1 else 'Tüten' }}</td></tr>{% endfor %}
+{% if not wurst and not fleisch %}<tr><td class="leise">Nichts mehr zu liefern.</td></tr>{% endif %}
+</table></div>
+<h2>Einzeln</h2>
+{% for b in liste %}<div class="karte">
+  <p><a href="{{ url_for('bestellung', oid=b.id) }}"><b>{{ b.kunde }}</b></a> <span class="leise">#{{ b.id }}</span>
+  {% if b.offen_cent %}<span style="float:right">kassieren <b>{{ euro(b.offen_cent) }}</b>{% if b.preis_offen %} +{% endif %}</span>
+  {% else %}<span class="ok" style="float:right">✓ bezahlt</span>{% endif %}</p>
+  <ul class="posten">{% for name, n in b.rest_wurst %}<li>{{ n }} × {{ name }}</li>{% endfor %}
+  {% for f in b.rest_fleisch %}<li>{{ f.art }} {{ f.teil }} <span class="leise">{{ f.code }}{{ (' · ' ~ f.gewicht_g ~ ' g') if f.gewicht_g }}</span></li>{% endfor %}</ul>
+</div>{% endfor %}
+<h2>Kalendereintrag</h2>
+<form class="karte form-zeile" method="get" action="{{ url_for('packliste_ics') }}">
+  {% for b in liste %}<input type="hidden" name="b" value="{{ b.id }}">{% endfor %}
+  <label>Datum<input type="date" name="datum" value="{{ heute }}" required></label>
+  <label>Uhrzeit<input type="time" name="zeit" value="17:00" required></label>
+  <label>Dauer (Min.)<input type="number" name="dauer" value="60" min="15" max="600" step="15" inputmode="numeric"></label>
+  <button class="neben">Termin herunterladen</button>
+</form>
+<p class="leise">Die Kalenderdatei funktioniert im Handy-Browser, aber nicht in der Home-Assistant-App.
+  Dort die Liste kopieren oder teilen und im Kalender in die Notiz einfügen.</p>
+<div class="karte">
+  <textarea id="packtext" rows="8" style="width:100%;font-size:.9rem">{{ packtext }}</textarea>
+  <p class="zeile" style="gap:8px;margin-top:8px">
+    <button type="button" class="neben" id="kopieren">Kopieren</button>
+    <button type="button" class="neben" id="teilen" hidden>Teilen …</button>
+  </p>
+  <p class="leise" id="kopiert" hidden></p>
+</div>
+<script>
+(function () {
+  var t = document.getElementById("packtext"), hinweis = document.getElementById("kopiert");
+  function melden(text) { hinweis.textContent = text; hinweis.hidden = false; }
+  document.getElementById("kopieren").addEventListener("click", function () {
+    var fertig = function () { melden("✓ Kopiert. Jetzt im Kalender in die Notiz einfügen."); };
+    var vonHand = function () {
+      t.focus(); t.select(); t.setSelectionRange(0, t.value.length);
+      var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+      ok ? fertig() : melden("Kopieren wurde blockiert: Text im Feld lange drücken, „Alles auswählen“, „Kopieren“.");
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t.value).then(fertig, vonHand);
+    else vonHand();
+  });
+  var teilen = document.getElementById("teilen");
+  if (navigator.share) {
+    teilen.hidden = false;
+    teilen.addEventListener("click", function () {
+      navigator.share({ title: "Packliste", text: t.value }).catch(function () {});
+    });
+  }
+})();
+</script>
+{% if liste %}<h2>Ausliefern</h2>
+<form class="karte" method="post" action="{{ url_for('packliste_ausliefern') }}"
+  onsubmit="return confirm('Alle {{ liste|length }} Bestellungen als geliefert buchen? Die Ware verlässt das Lager.')">
+  {% for b in liste %}<input type="hidden" name="b" value="{{ b.id }}">{% endfor %}
+  <button class="gross">Alle als geliefert buchen</button></form>{% endif %}
+{% if gespeichert_ist %}<form method="post" action="{{ url_for('packliste_leeren') }}" onsubmit="return confirm('Packliste löschen? Die Bestellungen bleiben erhalten.')">
+  <p><button class="neben" style="width:100%">Packliste löschen</button></p></form>{% endif %}

@@ -1,0 +1,79 @@
+
+<h2>Wurstlager</h2>
+<form method="post" action="{{ url_for('wurst_aendern_mehrere') }}" id="lager"
+  onsubmit="return confirm(document.getElementById('lager-knopf').textContent + '?')">
+<div class="karte rollbar"><table class="knapp">
+{% for p in produkte %}{% if loop.first or p.kategorie != loop.previtem.kategorie %}
+<tr class="gruppe"><th>{{ kategorien[p.kategorie] }}</th><th class="zahl">Lager</th><th>Ändern</th></tr>{% endif %}<tr>
+  <td class="umbruch"><a href="{{ url_for('wurst_produkt', pid=p.id) }}">{{ p.name }}</a><br>
+    <span class="leise">{{ euro(p.preis_cent) }} · {{ [p.frei, 0]|max }} frei{% if p.reserviert %}, {{ p.reserviert }} bestellt{% endif %}</span><br>
+    <span class="leise">Wert <b>{{ euro(p.bestand * p.preis_cent) }}</b></span></td>
+  <td class="zahl"><b>{{ p.bestand }}</b></td>
+  <td><input name="n{{ p.id }}" type="number" min="{{ -([p.frei, 0]|max) }}" max="10000" step="1"
+    data-stepper data-leer placeholder="0" aria-label="{{ p.name }}"></td>
+</tr>{% endfor %}
+</table></div>
+<div class="karte form-zeile" style="margin-top:10px">
+  <label id="lager-grund" hidden>Grund für die Entnahme<select name="grund">{% for g in ['Eigenverbrauch', 'Geschenk', 'Probe', 'Verdorben', 'Sonstiges'] %}
+    <option>{{ g }}</option>{% endfor %}</select></label>
+  <button class="gross" id="lager-knopf" disabled>Mit + und − ändern</button>
+</div>
+</form>
+<script>
+(function () {
+  var f = document.getElementById("lager"), knopf = document.getElementById("lager-knopf");
+  var felder = f.querySelectorAll("input[data-stepper]");
+  function stueck(n) { return n + " Stück"; }
+  function aktualisieren() {
+    var plus = 0, minus = 0;
+    felder.forEach(function (i) {
+      var n = parseInt(i.value || "0", 10) || 0;
+      if (n > 0) plus += n; else minus -= n;
+      i.style.color = n > 0 ? "var(--akzent)" : n < 0 ? "var(--warn)" : "";
+      var tr = i.closest("tr");
+      tr.classList.toggle("gewaehlt", n > 0); tr.classList.toggle("weniger", n < 0);
+    });
+    document.getElementById("lager-grund").hidden = minus === 0;
+    var teile = [];
+    if (plus) teile.push(stueck(plus) + " einbuchen");
+    if (minus) teile.push(stueck(minus) + " entnehmen");
+    knopf.disabled = !teile.length;
+    knopf.className = "gross" + (minus && !plus ? " rot" : "");
+    knopf.textContent = teile.length ? teile.join(" und ") : "Mit + und − ändern";
+  }
+  f.addEventListener("input", aktualisieren); f.addEventListener("change", aktualisieren); aktualisieren();
+})();
+</script>
+<p class="leise">+ bucht neue Ware ein, − nimmt sie heraus (z. B. Eigenverbrauch). Bestellte Ware kann nicht entnommen werden.
+Alles wird zusammen gebucht oder gar nichts.</p>
+<h2>Lagerwert</h2>
+<div class="karte rollbar"><table class="knapp">
+{% for k, w in lagerwert.gruppen.items() %}
+<tr class="gruppe"><th>{{ kategorien[k] }}</th><th class="zahl">Lager</th><th class="zahl">Wert</th></tr>
+{% for p in produkte if p.kategorie == k and p.bestand %}<tr><td class="umbruch">{{ p.name }}</td><td class="zahl">{{ p.bestand }}</td>
+  <td class="zahl">{{ euro(p.bestand * p.preis_cent) }}</td></tr>{% endfor %}
+<tr class="summe"><td>Summe {{ kategorien[k] }}</td><td style="text-align:right">{{ w.stueck }}</td>
+  <td style="text-align:right"><strong>{{ euro(w.gesamt) }}</strong></td></tr>
+{% endfor %}
+<tr class="summe"><td><strong>Gesamt</strong></td><td style="text-align:right"><strong>{{ lagerwert.stueck }}</strong></td>
+  <td style="text-align:right"><strong>{{ euro(lagerwert.gesamt) }}</strong></td></tr>
+<tr><td class="leise" colspan="2">davon bestellt</td><td class="zahl leise">{{ euro(lagerwert.bestellt) }}</td></tr>
+<tr><td class="leise" colspan="2">davon frei</td><td class="zahl leise">{{ euro(lagerwert.frei) }}</td></tr>
+</table></div>
+<p class="leise">Wert = Lagerbestand × aktueller Preis. Rabatte sind nicht abgezogen.</p>
+<h2>Neues Produkt</h2>
+<form class="karte form-zeile" method="post" action="{{ url_for('wurst_neu') }}">
+  <label>Art<select name="kategorie" onchange="this.form.einheit.value = this.value === 'honig' ? 'Glas 500 g' : 'Packung'">
+    {% for k, n in kategorien.items() %}<option value="{{ k }}">{{ n }}</option>{% endfor %}</select></label>
+  <label>Name<input name="name" required maxlength="60"></label>
+  <label>Einheit<input name="einheit" value="Packung" required></label>
+  <label>Preis (€)<input name="preis" inputmode="decimal" placeholder="7,00"></label>
+  <button>Anlegen</button>
+</form>
+<p><a href="{{ url_for('preise') }}">Kilopreise für Fleisch</a></p>
+<h2>Letzte Bewegungen</h2>
+<div class="karte rollbar"><table class="knapp"><tr><th>Bewegung</th><th class="zahl">Menge</th></tr>
+{% for b in bewegungen %}<tr><td class="umbruch">{{ b.name }}<br><span class="leise">{{ de(b.erstellt[:10]) }}
+  {{ b.erstellt[11:16] }} · {{ b.art }}{{ ' · ' ~ b.grund if b.grund }}</span></td>
+<td class="zahl">{{ '%+d' % b.menge }}</td></tr>{% endfor %}
+</table></div>

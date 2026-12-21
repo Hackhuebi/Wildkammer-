@@ -1,0 +1,21 @@
+
+<h2>Kilopreise für Fleisch</h2>
+<p class="leise">Der Preis einer Tüte ergibt sich aus Kilopreis und Gewicht. Ohne Kilopreis oder Gewicht bleibt er offen.
+Ein Preis für „Schwarzwild“ gilt für Bache, Keiler und Frischling gleichermaßen, „Reh“ für Bock, Ricke und Kitz.</p>
+<form class="karte form-zeile" method="post">
+  <label>Wildart<select name="art" required><option value="">– wählen –</option>
+    {% for a in arten %}<option {{ 'selected' if a == wahl_art }}>{{ a }}</option>{% endfor %}</select></label>
+  <label>Teilstück<select name="teil" required><option value="">– wählen –</option>
+    {% for t in teile %}<option {{ 'selected' if t == wahl_teil }}>{{ t }}</option>{% endfor %}</select></label>
+  <label>€ pro kg (leer = löschen)<input name="preis" inputmode="decimal" value="{{ wahl_preis }}"></label>
+  <button>Speichern</button>
+</form>
+<p class="leise">Zum Ändern auf die Wildart tippen.</p>
+<div class="karte rollbar"><table><tr><th>Wildart</th><th>Teilstück</th><th class="zahl">€/kg</th><th></th></tr>
+{% for p in preise %}<tr>
+  <td><a href="{{ url_for('preise', art=p.art, teil=p.teil) }}">{{ p.art }}</a>{% if ' ' in p.art %}<br><span class="leise">alter Eintrag</span>{% endif %}</td>
+  <td>{{ p.teil }}</td><td class="zahl">{{ euro(p.preis_kg_cent) }}</td>
+  <td><form method="post" data-frage="Preis {{ p.art }} – {{ p.teil }} löschen?"><input type="hidden" name="art" value="{{ p.art }}">
+    <input type="hidden" name="teil" value="{{ p.teil }}"><input type="hidden" name="preis" value="">
+    <button class="neben klein" aria-label="Löschen">{{ eimer|safe }}</button></form></td></tr>
+{% else %}<tr><td colspan="4" class="leise">Noch keine Kilopreise.</td></tr>{% endfor %}</table></div>

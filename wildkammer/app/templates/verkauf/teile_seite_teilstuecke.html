@@ -1,0 +1,38 @@
+
+<details class="karte"{{ ' open' if not eigene }}><summary><b>Neues Teilstück anlegen</b></summary>
+<form method="post" style="margin-top:10px">
+  <div class="form-zeile">
+    <label>Name<input name="name" required maxlength="30" placeholder="z. B. Haxe"></label>
+    <label>So sage ich es auch (freiwillig)<input name="varianten" maxlength="120" placeholder="z. B. Hachse, Haxen"></label>
+  </div>
+  <label style="display:flex;flex-direction:row;gap:10px;align-items:center"><input type="checkbox" name="zaehlbar" value="1"
+    style="width:22px;height:22px;margin:0;flex:none"> Stückzahl aufs Etikett („4 mal Schnitzel“ = ein Etikett „4x Schnitzel“)</label>
+  <p><button class="gross">Anlegen</button></p>
+</form></details>
+<h2>Alle Teilstücke ({{ alle|length }})</h2>
+<div class="karte" style="padding:4px 14px">
+{% for t in alle %}<details style="padding:10px 0;{{ 'border-top:1px solid var(--linie)' if not loop.first }}">
+  <summary style="display:flex;gap:8px;align-items:center;cursor:pointer;list-style:none">
+    <span style="flex:1;min-width:0"><b>{{ t.name }}</b>
+      {% if t.art == 'eigen' %}<span class="marke">eigen</span>{% endif %}
+      {% if t.zaehlbar %}<span class="marke">Stückzahl</span>{% endif %}
+      {% if t.varianten %}<br><span class="leise">auch: {{ t.varianten }}</span>{% endif %}</span>
+    <span class="leise">bearbeiten ›</span></summary>
+  <form method="post" style="margin-top:10px">
+    {% if t.art == 'eigen' %}<input type="hidden" name="aendern_id" value="{{ t.id }}">
+    {% else %}<input type="hidden" name="fest" value="{{ t.name }}">{% endif %}
+    <label>Weitere Aussprachen (mit Komma)<input name="varianten" maxlength="120" value="{{ t.extra }}" placeholder="z. B. Hachse, Haxen"></label>
+    <label style="display:flex;flex-direction:row;gap:10px;align-items:center;margin-top:8px">
+      <input type="checkbox" name="zaehlbar" value="1" {{ 'checked' if t.zaehlbar }} style="width:22px;height:22px;margin:0;flex:none">
+      Stückzahl aufs Etikett („4 mal {{ t.name }}“ = ein Etikett „4x {{ t.name }}“, sonst vier Etiketten)</label>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button class="neben" style="flex:1">Speichern</button>
+      <a class="knopf neben" href="{{ url_for('preise') }}" style="flex:1;text-align:center">Kilopreise</a>
+    </div>
+  </form>
+  {% if t.art == 'eigen' %}<form method="post" data-frage="{{ t.name }} löschen? Vorhandene Tüten bleiben." style="margin-top:8px">
+    <button class="neben klein" name="loeschen" value="{{ t.id }}" style="display:inline-flex;gap:6px;align-items:center">{{ eimer|safe }} Löschen</button></form>{% endif %}
+</details>{% endfor %}
+</div>
+<p class="leise">Gesagt wird z. B. „Etikett Haxe“, „Haxe 800 Gramm“, „drucke 3 Etiketten Haxe“.
+Mit Stückzahl: „drucke Etikett 4 mal Schnitzel“ oder „drucke 2 Etiketten 4 mal Schnitzel“.</p>

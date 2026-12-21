@@ -1,0 +1,13 @@
+
+<p class="leise">Wähle die Bestellungen, die du ausliefern willst.</p>
+<form method="post" action="{{ url_for('packliste_speichern') }}">
+<div class="karte">
+  {% for b in offen %}<label class="haken"><input type="checkbox" name="b" value="{{ b.id }}" {{ 'checked' if b.id in gespeichert }}>
+    <span><b>{{ b.kunde }}</b> <span class="leise">#{{ b.id }} · {{ de(b.datum) }}</span><br>
+    <span class="leise">{{ b.posten }}</span></span></label>
+  {% else %}<p class="leise">Keine offenen Bestellungen.</p>{% endfor %}
+</div>
+{% if offen %}<p class="zeile"><button type="button" class="neben" onclick="var c=this.form.querySelectorAll('input[name=b]');
+  var alle=[].every.call(c,function(x){return x.checked});c.forEach(function(x){x.checked=!alle})">Alle / keine</button>
+  <button class="gross">Packliste speichern</button></p>{% endif %}
+</form>

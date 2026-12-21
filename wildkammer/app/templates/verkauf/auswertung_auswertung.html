@@ -1,0 +1,47 @@
+
+<div class="reiter">{% for name, v, b in zeitraeume %}
+<a class="{{ 'an' if von == v.isoformat() and bis == b.isoformat() }}"
+   href="{{ url_for('auswertung', von=v.isoformat(), bis=b.isoformat(), produkt=produkt) }}">{{ name }}</a>{% endfor %}</div>
+<form class="karte" method="get">
+  <div class="form-zeile">
+    <label>Von<input type="date" name="von" value="{{ von }}" required></label>
+    <label>Bis<input type="date" name="bis" value="{{ bis }}" required></label>
+  </div>
+  <div class="form-zeile" style="margin-top:10px">
+    <label style="flex:1">Produkt<select name="produkt" onchange="this.form.submit()">
+      <option value="">Alles</option>
+      {% for k, n in [('wurst', 'Nur Wurst'), ('honig', 'Nur Honig'), ('fleisch', 'Nur Fleisch')] %}
+      <option value="{{ k }}" {{ 'selected' if produkt == k }}>{{ n }}</option>{% endfor %}
+      <optgroup label="Einzelnes Produkt">{% for p in produkte %}
+      <option value="p:{{ p.id }}" {{ 'selected' if produkt == 'p:' ~ p.id }}>{{ p.name }}</option>{% endfor %}</optgroup>
+    </select></label>
+    <button class="neben">Anzeigen</button>
+  </div>
+</form>
+<div class="karte zahlen" style="margin-top:14px">
+  <div class="zahl"><b>{{ euro(a.umsatz_cent) }}</b><span class="leise">Umsatz{{ ' (vor Rabatt)' if produkt }}</span></div>
+  {% if not produkt %}<div class="zahl"><b>{{ euro(a.einnahmen_cent) }}</b><span class="leise">Einnahmen (Zahlungen)</span></div>{% endif %}
+  <div class="zahl"><b>{{ a.bestellungen }}</b><span class="leise">Bestellungen</span></div>
+  {% if not produkt and a.rabatt_cent %}<div class="zahl"><b>{{ euro(a.rabatt_cent) }}</b><span class="leise">Rabatte</span></div>{% endif %}
+</div>
+<p class="leise" style="margin:8px 4px">Umsatz zählt nach Bestelldatum, Einnahmen nach Tag der Zahlung.
+{% if produkt %}Rabatte gelten für ganze Bestellungen und sind beim Produktfilter nicht abgezogen.{% endif %}
+{% if a.preis_offen %}{{ a.preis_offen }} Fleischtüten ohne Preis sind mit 0 € gezählt.{% endif %}</p>
+<h2>Nach Produkt</h2>
+<div class="karte rollbar"><table class="knapp">
+{% for r in a.zeilen %}{% if loop.first or r.kategorie != loop.previtem.kategorie %}
+<tr class="gruppe"><th>{{ {'wurst': 'Wurst', 'honig': 'Honig', 'fleisch': 'Fleisch'}[r.kategorie] }}</th><th class="zahl">Menge</th><th class="zahl">Umsatz</th></tr>{% endif %}
+<tr><td class="umbruch">{{ r.name }}</td><td class="zahl">{{ r.menge }}</td><td class="zahl">{{ euro(r.cent) }}</td></tr>
+{% else %}<tr><td class="leise">Keine Verkäufe in diesem Zeitraum.</td></tr>{% endfor %}
+{% if a.zeilen %}<tr class="summe"><td><strong>Summe</strong></td><td></td><td style="text-align:right"><strong>{{ euro(a.brutto_cent) }}</strong></td></tr>
+{% if not produkt and a.rabatt_cent %}<tr><td class="leise" colspan="2">abzüglich Rabatte</td><td class="zahl leise">− {{ euro(a.rabatt_cent) }}</td></tr>{% endif %}{% endif %}
+</table></div>
+<h2>Nach Charge</h2>
+{% if chargen %}{% include "verkauf/_chargen.html" %}{% else %}<div class="karte"><p class="leise" style="margin:0">Keine Chargen für diese Auswahl.</p></div>{% endif %}
+<p class="leise" style="margin:0 4px">Chargen gelten über ihre ganze Laufzeit, unabhängig vom Zeitraum oben.</p>
+{% if a.monate|length > 1 %}<h2>Nach Monat</h2>
+<div class="karte rollbar"><table class="knapp">
+<tr><th>Monat</th><th class="zahl">Umsatz</th>{% if not produkt %}<th class="zahl">Einnahmen</th>{% endif %}</tr>
+{% for m, w in a.monate %}<tr><td>{{ m[5:] }}.{{ m[:4] }}</td><td class="zahl">{{ euro(w.umsatz_cent) }}</td>
+  {% if not produkt %}<td class="zahl">{{ euro(w.einnahmen_cent) }}</td>{% endif %}</tr>{% endfor %}
+</table></div>{% endif %}

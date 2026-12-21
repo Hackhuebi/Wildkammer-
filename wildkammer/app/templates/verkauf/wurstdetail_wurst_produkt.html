@@ -1,0 +1,47 @@
+
+<a class="zurueck" href="{{ url_for('wurst') }}">{{ pfeil|safe }} Zurück zum Wurstlager</a>
+<div class="karte zahlen">
+  <div class="zahl"><b>{{ p.frei }}</b><span class="leise">frei</span></div>
+  <div class="zahl"><b>{{ p.reserviert }}</b><span class="leise">reserviert</span></div>
+  <div class="zahl"><b>{{ p.bestand }}</b><span class="leise">im Lager</span></div>
+</div>
+<h2>Produkt</h2>
+<form class="karte form-zeile" method="post" action="{{ url_for('wurst_aendern', pid=p.id) }}">
+  <label>Art<select name="kategorie">{% for k, n in kategorien.items() %}
+    <option value="{{ k }}" {{ 'selected' if p.kategorie == k }}>{{ n }}</option>{% endfor %}</select></label>
+  <label>Name<input name="name" value="{{ p.name }}" required maxlength="60"></label>
+  <label>Einheit<input name="einheit" value="{{ p.einheit }}" required></label>
+  <label>Preis (€)<input name="preis" inputmode="decimal" value="{{ '%.2f' % (p.preis_cent / 100) }}"></label>
+  <label>Aktiv<select name="aktiv"><option value="1" {{ 'selected' if p.aktiv }}>Ja</option>
+    <option value="0" {{ 'selected' if not p.aktiv }}>Nein</option></select></label>
+  <button>Speichern</button>
+</form>
+<p class="leise">Ein neuer Preis gilt nur für neue Bestellungen.</p>
+<h2>Chargen</h2>{% include "verkauf/_chargen.html" %}
+<details class="karte"><summary><b>Neue Charge beginnen</b></summary>
+<form method="post" action="{{ url_for('charge_neu', pid=p.id) }}">
+  <p class="leise">Alles, was ab jetzt eingebucht wird, gehört zur neuen Charge. Der Lagerbestand bleibt eine Zahl.</p>
+  <div class="form-zeile">
+    <label>Name<input name="name" placeholder="{{ p.name }} {{ monat }}" maxlength="80"></label>
+    <label>Kosten (€)<input name="kosten" inputmode="decimal" placeholder="z. B. 320,00"></label>
+  </div>
+  <p><button>Charge beginnen</button></p>
+</form></details>
+<details class="karte"><summary><b>Kosten oder Namen ändern</b></summary>
+{% for c in chargen %}<form class="form-zeile" method="post" action="{{ url_for('charge_aendern', pid=p.id, cid=c.id) }}"
+  style="padding:10px 0;{{ 'border-top:1px solid var(--linie)' if not loop.first }}">
+  <label>Name<input name="name" value="{{ c.name }}" required maxlength="80"></label>
+  <label>Kosten (€)<input name="kosten" inputmode="decimal"
+    value="{{ ('%.2f' % (c.kosten_cent / 100)).replace('.', ',') if c.kosten_cent is not none else '' }}"></label>
+  <button class="neben">Speichern</button>
+</form>{% endfor %}</details>
+<h2>Inventurkorrektur</h2>
+<form class="karte form-zeile" method="post" action="{{ url_for('wurst_korrektur', pid=p.id) }}">
+  <label>Abweichung (z. B. -2)<input name="menge" type="number" required></label>
+  <label>Grund<input name="grund" required placeholder="Gezählt, verdorben …"></label>
+  <button class="neben">Korrektur buchen</button>
+</form>
+<h2>Bewegungen</h2>
+<div class="karte rollbar"><table><tr><th>Zeit</th><th class="zahl">Menge</th><th>Art</th><th>Grund</th></tr>
+{% for b in bewegungen %}<tr><td>{{ b.erstellt[:16].replace('T', ' ') }}</td><td class="zahl">{{ '%+d' % b.menge }}</td>
+<td>{{ b.art }}</td><td>{{ b.grund }}</td></tr>{% endfor %}</table></div>

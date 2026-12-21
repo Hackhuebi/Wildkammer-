@@ -1,0 +1,13 @@
+
+<div class="karte rollbar"><table class="knapp">
+{% for c in chargen %}{% if zeige_produkt and (loop.first or c.produkt != loop.previtem.produkt) %}
+<tr class="gruppe"><th colspan="2">{{ c.produkt }}</th></tr>{% endif %}
+<tr><td class="umbruch"><b>{{ c.name }}</b><br>
+  <span class="leise">{{ c.eingebucht }} eingebucht · {{ c.verkauft }} verkauft{% if c.entnommen %} · {{ c.entnommen }} entnommen{% endif %} · {{ c.rest }} übrig</span>
+  {% if c.rabatt_cent %}<br><span class="leise">Rabatte anteilig {{ euro(c.rabatt_cent) }}</span>{% endif %}</td>
+  <td class="zahl" style="vertical-align:top">{{ euro(c.umsatz_cent) }}<br>
+  {% if c.gewinn_cent is not none %}<span class="marke {{ 'warn' if c.gewinn_cent < 0 }}">{{ '+' if c.gewinn_cent >= 0 }}{{ euro(c.gewinn_cent) }}</span>
+  {% else %}<span class="leise">Kosten fehlen</span>{% endif %}</td></tr>
+{% endfor %}</table></div>
+<p class="leise" style="margin:8px 4px">Umsatz nach Rabatt. Grün = Umsatz minus Kosten. Verkauft wird rechnerisch aus der
+ältesten Charge. Was noch übrig ist, bringt später weiteren Umsatz.</p>

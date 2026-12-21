@@ -1,0 +1,30 @@
+
+<form class="karte" method="post">
+  <label>PayPal.me-Name<input name="paypal" value="{{ paypal }}" placeholder="z. B. hackhuebi oder ganzer Link"
+    autocapitalize="off" autocorrect="off"></label>
+  <p class="leise">Damit bekommt jede offene Bestellung einen PayPal-Link mit dem richtigen Betrag.</p>
+  <p class="leise" style="margin-top:18px">Einmal am Tag eine Nachricht aufs Handy, wenn gelieferte Bestellungen
+  länger als eingestellt nicht bezahlt sind. 0 Tage schaltet die Erinnerung aus.</p>
+  <div class="form-zeile">
+    <div class="feld">Nach Tagen<input name="tage" type="number" min="0" max="60" value="{{ tage }}" data-stepper aria-label="Tage"></div>
+    <label>Uhrzeit<input name="uhrzeit" type="time" value="{{ uhrzeit }}" required></label>
+  </div>
+  <div class="form-zeile" style="margin-top:10px">
+  {% if handys %}<label style="flex:1">Handy<select name="ziel">
+    <option value="">– bitte wählen –</option>
+    {% for h in handys %}<option value="{{ h }}" {{ 'selected' if h == ziel }}>{{ h[11:]|replace('_', ' ') }}</option>{% endfor %}
+  </select></label>
+  {% else %}<label style="flex:1">Handy (Dienstname)<input name="ziel" value="{{ ziel }}" placeholder="mobile_app_iphone_von_julius"></label>{% endif %}
+  </div>
+  {% if handy_fehler %}<p class="leise">Handys konnten nicht gelesen werden: {{ handy_fehler }}</p>{% endif %}
+  <div class="zeile"><button>Speichern</button>
+    <button class="neben" name="aktion" value="test" {{ 'disabled' if not (ziel or handys) }}>Test-Nachricht</button></div>
+</form>
+<h2>Jetzt fällig{% if tage %} (über {{ tage }} {{ 'Tag' if tage == 1 else 'Tage' }}){% endif %}</h2>
+{% if not tage %}<div class="karte"><p class="leise" style="margin:0">Erinnerung ist aus.</p></div>
+{% elif faellig %}<div class="karte" style="padding:4px 14px"><ul class="menue">
+  {% for b in faellig %}<li><a href="{{ url_for('bestellung', oid=b.id) }}"><span>{{ b.kunde }}<br>
+    <span class="leise" style="font-weight:400">geliefert vor {{ b.tage }} {{ 'Tag' if b.tage == 1 else 'Tagen' }}</span></span>
+    <span class="rechts"><span class="marke warn">{{ euro(b.offen_cent) }}</span></span></a></li>{% endfor %}
+</ul></div>
+{% else %}<div class="karte"><p class="leise" style="margin:0">Nichts überfällig.</p></div>{% endif %}

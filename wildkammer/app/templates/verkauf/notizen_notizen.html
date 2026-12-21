@@ -1,0 +1,21 @@
+
+<form class="karte" method="post" action="{{ url_for('notiz_neu') }}">
+  <label>Notiz<textarea name="text" rows="3" maxlength="500" required
+    placeholder="z. B. Wenn Schwein da ist: ein ganzes, zerlegt"></textarea></label>
+  <div class="form-zeile" style="margin-top:10px">
+    <label>Kunde (freiwillig)<select name="kunde"><option value="">– kein Kunde –</option>
+      {% for k in kunden %}<option value="{{ k.id }}">{{ k.name }}</option>{% endfor %}
+      <option value="neu">Neuer Kunde …</option></select></label>
+    <label>Name bei neuem Kunden<input name="neuer_kunde" maxlength="80"></label>
+  </div>
+  <p><button class="gross">Notiz speichern</button></p>
+</form>
+<h2>Offen</h2>
+{% if notizen %}{% include "verkauf/_notizen.html" %}{% else %}<div class="karte"><p class="leise" style="margin:0">Keine offenen Notizen.</p></div>{% endif %}
+{% if erledigt %}<h2>Erledigt</h2>
+<div class="karte" style="padding:4px 14px">{% for n in erledigt %}
+  <div style="display:flex;gap:10px;align-items:center;padding:10px 0;{{ 'border-top:1px solid var(--linie)' if not loop.first }}">
+    <span style="flex:1;min-width:0"><s class="leise">{{ n.text }}</s>{% if n.kunde %}<br><span class="leise">{{ n.kunde }}</span>{% endif %}</span>
+    <form method="post" action="{{ url_for('notiz_loeschen', vid=n.id) }}" onsubmit="return confirm('Notiz löschen?')">
+      <button class="neben klein" aria-label="Löschen">{{ eimer|safe }}</button></form>
+  </div>{% endfor %}</div>{% endif %}

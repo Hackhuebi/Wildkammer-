@@ -1,0 +1,13 @@
+
+{% for n in notizen %}<div class="karte notiz">
+  <div style="display:flex;gap:10px;align-items:flex-start">
+    <div style="flex:1;min-width:0">
+      {% if n.kunde %}<a href="{{ url_for('kunde', kid=n.kunde_id) }}"><b>{{ n.kunde }}</b></a>{% endif %}
+      <p style="margin:2px 0 4px;white-space:pre-wrap">{{ n.text }}</p>
+      <span class="leise">{{ de(n.erstellt[:10]) }}</span>
+    </div>
+    <form method="post" action="{{ url_for('notiz_erledigt', vid=n.id) }}"><input type="hidden" name="zurueck" value="{{ notiz_zurueck or 'notizen' }}">
+      <button class="neben klein" title="Erledigt">✓ Erledigt</button></form>
+  </div>
+  {% if n.kunde_id %}<p style="margin:10px 0 0"><a href="{{ url_for('bestellung_neu', kunde=n.kunde_id) }}">Bestellung für {{ n.kunde }} anlegen ›</a></p>{% endif %}
+</div>{% endfor %}

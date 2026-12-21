@@ -1,0 +1,18 @@
+
+<a class="zurueck" href="{{ url_for('wurst') }}">{{ pfeil|safe }} Zurück zum Wurstlager</a>
+<div class="karte">
+  <p class="leise">{{ pcode }} · hergestellt {{ de(w.erstellt[:10]) }}</p>
+  <p class="etikett"><a href="{{ url_for('wurst_produkt', pid=w.produkt_id) }}">{{ w.name }}</a></p>
+  {% if w.status == 'lager' %}<p><span class="ok">Im Lager</span></p>
+  <form method="post" action="{{ url_for('wurstpaket_aus', nummer=w.id) }}">
+    <label>Grund<select name="grund">{% for g in ['Eigenverbrauch', 'Verkauf ohne Bestellung', 'Geschenk', 'Probe', 'Verdorben', 'Sonstiges'] %}
+      <option>{{ g }}</option>{% endfor %}</select></label>
+    <p><button class="gross rot">Packung ausbuchen</button></p>
+  </form>
+  <form method="post" action="{{ url_for('wurstpaket_drucken', nummer=w.id) }}"><button class="neben gross">Etikett nochmal drucken</button></form>
+  <p class="leise">Für Packungen an Kunden mit Bestellung stattdessen die Bestellung ausliefern, sonst zählt sie doppelt.</p>
+  {% else %}<p><b>Ausgebucht</b> am {{ de(w.raus[:10]) }} · {{ w.grund }}</p>
+  <form method="post" action="{{ url_for('wurstpaket_zurueck', nummer=w.id) }}"
+    onsubmit="return confirm('Packung wieder ins Lager buchen?')">
+    <button class="neben">Versehen – zurück ins Lager</button></form>{% endif %}
+</div>

@@ -1,0 +1,25 @@
+
+<div class="karte rollbar"><table class="knapp">
+<tr><th>Bestellung</th><th class="zahl">Summe</th><th>Status</th></tr>
+{% for b in liste %}<tr>
+  <td class="umbruch"><a href="{{ url_for('bestellung', oid=b.id) }}"><b>{{ b.kunde }}</b></a><br>
+    <span class="posten">{% for z in b.wurst %}{{ z.menge }}× {{ z.produktname }}{{ ', ' if not loop.last or b.fleisch or b.wunsch }}{% endfor %}{% for f in b.fleisch %}{{ f.art }} {{ f.teil }}{{ ', ' if not loop.last or b.wunsch }}{% endfor %}{% for w in b.wunsch %}{{ w.menge }}× {{ w.art }} {{ w.teil }}{{ ', ' if not loop.last }}{% endfor %}</span><br>
+    <span class="leise">#{{ b.id }} · {{ de(b.datum) }}</span></td>
+  <td class="zahl">{{ euro(b.summe_cent) }}{% if b.preis_offen %} +{% endif %}</td>
+  <td><div class="status">{% if b.status == 'storniert' %}<span class="leise">storniert</span>
+      {% elif b.status == 'zurueckgestellt' %}{% if b.bezahlt_cent %}<span class="ok">{{ '✓ bezahlt' if b.bezahlt else euro(b.bezahlt_cent) ~ ' bezahlt' }}</span><br>{% endif %}
+      {% if b.id in (lieferbar_ids|default([])) %}<span class="ok">✓ lieferbar</span>
+      <form method="post" action="{{ url_for('bestellung_aktivieren', oid=b.id) }}"
+        data-frage="{{ b.kunde }}: Vorbestellung in Bestellung umwandeln? Die Ware wird reserviert.">
+      <input type="hidden" name="zurueck" value="{{ zurueck_zu }}"><button class="klein">umwandeln</button></form>{% else %}<span style="color:var(--hinweis)">⏳ vorbestellt</span>{% endif %}{% else %}
+      {% if b.bezahlt %}<span class="ok">✓ bezahlt</span>
+      {% elif b.preis_offen %}<span class="leise">Preis offen</span>
+      {% else %}<form method="post" action="{{ url_for('bestellung_bezahlt', oid=b.id) }}">
+      <input type="hidden" name="zurueck" value="{{ zurueck_zu }}"><button class="klein neben">bezahlt</button></form>{% endif %}
+      {% if b.status == 'ausgeliefert' %}<span class="ok">✓ geliefert</span>
+      {% else %}<form method="post" action="{{ url_for('bestellung_ausgeliefert', oid=b.id) }}"
+        data-frage="{{ b.kunde }}: alles als geliefert buchen?">
+      <input type="hidden" name="zurueck" value="{{ zurueck_zu }}"><button class="klein neben">geliefert</button></form>{% endif %}
+      {% endif %}</div></td>
+</tr>{% else %}<tr><td colspan="4" class="leise">Keine Bestellungen.</td></tr>{% endfor %}
+</table></div>

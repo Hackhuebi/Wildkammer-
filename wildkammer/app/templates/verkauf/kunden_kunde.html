@@ -1,0 +1,45 @@
+
+<a class="zurueck" href="{{ url_for('kunden') }}">{{ pfeil|safe }} Zurück zu den Kunden</a>
+{% if h.anzahl %}<h2 style="margin-top:8px">Überblick</h2>
+<div class="karte zahlen">
+  <div class="zahl"><b>{{ h.anzahl }}</b><span class="leise">Bestellungen{% if h.erste %} seit {{ de(h.erste) }}{% endif %}</span></div>
+  <div class="zahl"><b>{{ euro(h.umsatz_cent) }}</b><span class="leise">Umsatz gesamt</span></div>
+  <div class="zahl"><b>{{ euro(h.offen_cent) }}</b><span class="leise">noch offen</span></div>
+  <div class="zahl"><b>{{ de(h.letzte) }}</b><span class="leise">letzte Bestellung</span></div>
+</div>
+{% if h.rabatt_cent %}<p class="leise" style="margin:8px 4px">Rabatte insgesamt {{ euro(h.rabatt_cent) }}.</p>{% endif %}
+<h2>Gekauft insgesamt</h2>
+<div class="karte rollbar"><table class="knapp">
+<tr><th>Produkt</th><th class="zahl">Menge</th><th class="zahl">Wert</th></tr>
+{% for name, r in h.produkte %}<tr><td class="umbruch">{{ name }}</td><td class="zahl">{{ r.menge }}</td>
+  <td class="zahl">{{ euro(r.cent) }}</td></tr>{% endfor %}
+</table></div>
+{% if h.jahre|length > 1 %}<h2>Nach Jahr</h2>
+<div class="karte rollbar"><table class="knapp">
+<tr><th>Jahr</th><th class="zahl">Bestellungen</th><th class="zahl">Umsatz</th></tr>
+{% for jahr, w in h.jahre %}<tr><td>{{ jahr }}</td><td class="zahl">{{ w.anzahl }}</td><td class="zahl">{{ euro(w.umsatz_cent) }}</td></tr>{% endfor %}
+</table></div>{% endif %}{% endif %}
+<h2>Kontakt</h2>
+<form class="karte form-zeile" method="post">
+  <label>Name<input name="name" value="{{ k.name }}" required></label>
+  <label>Telefon<input name="telefon" type="tel" value="{{ k.telefon }}"></label>
+  <label>E-Mail<input name="email" type="email" value="{{ k.email }}"></label>
+  <label>Adresse<input name="adresse" value="{{ k.adresse }}"></label>
+  <label>Notiz<input name="notiz" value="{{ k.notiz }}"></label>
+  <button>Speichern</button>
+</form>
+<p><a class="knopf" href="{{ url_for('bestellung_neu', kunde=k.id) }}">Neue Bestellung für {{ k.name }}</a></p>
+{% if notizen %}<h2>Notizen</h2>{% include "verkauf/_notizen.html" %}{% endif %}
+<h2>Alle Bestellungen</h2>
+{% set liste = bestellungen %}{% include "verkauf/_bestelltabelle.html" %}
+{% if andere or not bestellungen %}<details class="karte"><summary><b>Doppelt angelegt oder Tippfehler?</b></summary>
+{% if andere %}<form class="form-zeile" method="post" action="{{ url_for('kunde_zusammenfuehren', kid=k.id) }}"
+  data-frage="Alle Bestellungen von {{ k.name }} auf den gewählten Kunden übertragen?">
+  <label>Bestellungen übertragen auf<select name="nach" required>
+    <option value="" disabled selected>Bitte wählen</option>
+    {% for a in andere %}<option value="{{ a.id }}">{{ a.name }}</option>{% endfor %}</select></label>
+  <button class="neben">Zusammenführen</button></form>
+<p class="leise">{{ k.name }} verschwindet danach aus der Kundenliste.</p>{% endif %}
+{% if not bestellungen %}<form method="post" action="{{ url_for('kunde_loeschen', kid=k.id) }}"
+  data-frage="{{ k.name }} löschen?"><button class="gefahr">Kunden löschen</button></form>{% endif %}
+</details>{% endif %}

@@ -1,0 +1,14 @@
+
+<a class="zurueck" href="{{ url_for('heute') }}">{{ pfeil|safe }} Zurück zu Heute</a>
+<p class="leise" style="margin:0 4px 10px">Reihenfolge mit den Pfeilen ändern, mit dem Schalter ein- oder ausblenden.</p>
+<div class="karte" style="padding:4px 14px">
+{% for k in reihe %}<div style="display:flex;align-items:center;gap:8px;padding:8px 0;{{ 'border-top:1px solid var(--linie)' if not loop.first }}">
+  <span style="flex:1;font-weight:650;{{ 'opacity:.4;text-decoration:line-through' if k in aus }}">{{ bausteinnamen[k] }}</span>
+  <form method="post"><input type="hidden" name="baustein" value="{{ k }}">
+    <button class="neben klein" name="tun" value="hoch" aria-label="{{ bausteinnamen[k] }} nach oben" {{ 'disabled' if loop.first }}>↑</button>
+    <button class="neben klein" name="tun" value="runter" aria-label="{{ bausteinnamen[k] }} nach unten" {{ 'disabled' if loop.last }}>↓</button>
+    <button class="klein {{ 'neben' if k in aus }}" name="tun" value="umschalten" style="min-width:86px">{{ 'Aus' if k in aus else 'An' }}</button>
+  </form>
+</div>{% endfor %}
+</div>
+<form method="post" style="margin-top:14px"><button class="neben" name="tun" value="zuruecksetzen" style="width:100%">Standard wiederherstellen</button></form>

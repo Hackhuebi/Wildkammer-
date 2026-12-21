@@ -1,0 +1,277 @@
+
+<a class="zurueck" href="{{ url_for('bestellungen') }}">{{ pfeil|safe }} Zurück zu den Bestellungen</a>
+<div class="karte">
+  <p class="leise">Bestellung #{{ b.id }} · {{ de(b.datum) }} · {{ status_text[b.status] }}</p>
+  <p class="etikett"><a href="{{ url_for('kunde', kid=b.kunde_id) }}">{{ b.kunde }}</a></p>
+  <div class="rollbar"><table class="knapp">
+  <tr><th>Position</th><th class="zahl">Summe</th></tr>
+  {% for z in b.wurst %}<tr><td class="umbruch">{{ z.menge }} × {{ z.produktname }}<br>
+    <span class="leise">je {{ euro(z.einzelpreis_cent) }} · geliefert {{ z.ausgeliefert }} von {{ z.menge }}</span></td>
+    <td class="zahl">{{ euro(z.menge * z.einzelpreis_cent) }}</td></tr>{% endfor %}
+  {% for f in b.fleisch %}<tr><td class="umbruch">{{ f.art }} {{ f.teil }}<br>
+    <span class="leise"><a href="{{ url_for('tuete', nummer=f.paket_id) }}">{{ f.code }}</a>
+    · {{ (f.gewicht_g ~ ' g') if f.gewicht_g else 'ohne Gewicht' }} · {{ 'geliefert' if f.ausgeliefert else 'nicht geliefert' }}</span></td>
+    <td class="zahl">{{ euro(f.preis_cent) }}</td></tr>{% endfor %}
+  {% for w in b.wunsch %}<tr><td class="umbruch">{{ w.menge }} × {{ w.art }} {{ w.teil }}<br>
+    <span class="leise">Tüte{{ 'n' if w.menge > 1 }} noch nicht zugeteilt · Preis nach Gewicht</span></td><td class="zahl">–</td></tr>{% endfor %}
+  {% if b.rabatt_cent %}<tr><td>Rabatt</td><td class="zahl">− {{ euro(b.rabatt_cent) }}</td></tr>{% endif %}
+  <tr><th>Gesamt</th><th class="zahl">{{ euro(b.summe_cent) }}</th></tr>
+  </table></div>
+  {% if b.status != 'zurueckgestellt' %}<p>Bezahlt {{ euro(b.bezahlt_cent) }} · Offen <b>{{ euro(b.offen_cent) }}</b>
+     {% if b.bezahlt_cent > b.summe_cent and not b.preis_offen and b.status != 'storniert' %} · <b style="color:var(--hinweis)">zu viel bezahlt: {{ euro(b.bezahlt_cent - b.summe_cent) }}</b>{% endif %}
+     {% if b.preis_offen %}<br><span class="leise">Für einige Tüten fehlt Kilopreis oder Gewicht.</span>{% endif %}</p>{% endif %}
+  {% if b.status not in ('storniert', 'zurueckgestellt') %}
+  <div class="zeile">
+    {% if not b.bezahlt and not b.preis_offen %}<form method="post" action="{{ url_for('bestellung_bezahlt', oid=b.id) }}">
+      <button class="gross">Als bezahlt markieren</button></form>{% endif %}
+    {% if b.status == 'offen' %}<form method="post" action="{{ url_for('bestellung_ausgeliefert', oid=b.id) }}"
+      onsubmit="return confirm('Alles als geliefert buchen? Die Ware verlässt dann das Lager.')">
+      <button class="gross neben">Alles ausliefern</button></form>{% endif %}
+  </div>{% endif %}
+</div>
+{% if b.status == 'zurueckgestellt' %}<div class="karte" style="border-color:var(--hinweis)">
+  <p style="margin-top:0"><b>⏳ Vorbestellt.</b> Die Ware ist noch nicht reserviert. Wenn sie da ist, tippst du auf
+  „In Bestellung umwandeln“{% if push %}; kommt neue Ware und alles reicht, bekommst du eine Nachricht aufs Handy{% endif %}.</p>
+  <table class="knapp">{% for z in bedarf %}<tr><td>{{ z.ware }}</td>
+    <td class="zahl">{% if z.frei >= z.braucht %}<span class="ok">✓ {{ z.frei }} frei</span>{% else %}<span class="leise">{{ z.frei }} von {{ z.braucht }} frei</span>{% endif %}</td></tr>{% endfor %}</table>
+  <form method="post" action="{{ url_for('bestellung_aktivieren', oid=b.id) }}" style="margin-top:10px"><button class="gross" {{ 'disabled' if not bedarf_ok }}>In Bestellung umwandeln</button></form>
+</div>
+<h2>Vorauszahlung</h2>
+<div class="karte">
+  {% if b.bezahlt %}<p class="ok" style="margin:0"><b>✓ Bezahlt ({{ euro(b.bezahlt_cent) }})</b></p>
+  {% else %}
+  {% if b.bezahlt_cent %}<p style="margin-top:0"><b>{{ euro(b.bezahlt_cent) }} bezahlt</b>{% if not b.preis_offen %} · offen {{ euro(b.summe_cent - b.bezahlt_cent) }}{% endif %}</p>{% endif %}
+  {% if not b.preis_offen %}<form method="post" action="{{ url_for('bestellung_bezahlt', oid=b.id) }}" style="margin-bottom:12px">
+    <button class="gross">Bezahlt ({{ euro(b.summe_cent - b.bezahlt_cent) }})</button></form>{% endif %}
+  <form method="post" action="{{ url_for('bestellung_erhalten', oid=b.id) }}">
+    <div class="form-zeile">
+      <label>Erhalten (€)<input name="betrag" inputmode="decimal" required placeholder="0,00"></label>
+      <label>Art<input name="methode" placeholder="Bar, PayPal …"></label>
+    </div>
+    <button class="neben" name="art" value="teil">Zahlung speichern</button>
+  </form>
+  {% if b.preis_offen %}<p class="leise">Das Fleisch wird erst nach Gewicht abgerechnet. Trag ein, was du bekommen hast;
+  nach dem Umwandeln siehst du, ob noch etwas offen ist oder zu viel bezahlt wurde.</p>{% endif %}
+  {% endif %}
+</div>{% endif %}
+{% if b.status != 'storniert' and not b.bezahlt and (b.offen_cent > 0 or b.preis_offen or b.status == 'zurueckgestellt') %}
+<h2>PayPal</h2>
+{% if paypal_name %}<div class="karte">
+  <label>Betrag (€)<input id="pp-betrag" inputmode="decimal" value="{{ paypal_betrag }}" placeholder="z. B. 25,00" autocomplete="off"></label>
+  <p style="margin:10px 0 0;word-break:break-all"><a id="pp-link" href="{{ paypal_link }}">{{ paypal_link }}</a></p>
+  <textarea id="pp-text" rows="4" style="width:100%;font-size:.9rem;margin-top:8px">{{ paypal_text }}</textarea>
+  <a class="knopf" id="pp-oeffnen" href="{{ paypal_link }}" target="_blank" rel="noopener" style="margin-top:8px">PayPal öffnen</a>
+  <div class="zeile" style="margin-top:8px;flex-wrap:wrap">
+    <button type="button" id="pp-teilen">Nachricht senden …</button>
+    <a class="knopf neben" id="pp-whatsapp" href="#" target="_blank" rel="noopener">WhatsApp</a>
+    <a class="knopf neben" id="pp-sms" href="#">SMS</a>
+    <button type="button" class="neben" id="pp-kopieren">Kopieren</button>
+  </div>
+  <p class="leise" id="pp-hinweis" hidden></p>
+</div>
+<script>
+(function () {
+  var t = document.getElementById("pp-text"), h = document.getElementById("pp-hinweis");
+  var feld = document.getElementById("pp-betrag"), a = document.getElementById("pp-link");
+  var name = {{ paypal_name|tojson }}, alt = a.href;
+  function cent(x) {
+    x = (x || "").replace(/\s|€/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+    var n = Math.round(parseFloat(x) * 100);
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+  function euro(c) { return (c / 100).toFixed(2).replace(".", ",") + " €"; }
+  feld.addEventListener("input", function () {
+    var c = cent(feld.value);
+    var neu = "https://paypal.me/" + name + (c ? "/" + Math.floor(c / 100) + "." + String(c % 100).padStart(2, "0") + "EUR" : "");
+    a.href = neu; a.textContent = neu; document.getElementById("pp-oeffnen").href = neu;
+    // Text mitziehen: alten Link und alten Betrag ersetzen, eigene Änderungen am Text bleiben
+    var text = t.value.split(alt).join(neu);
+    if (c) text = text.replace(/(\d{1,3}(\.\d{3})*,\d{2}|…)\s?€/, euro(c));
+    t.value = text; alt = neu;
+  });
+  function melden(x) { h.textContent = x; h.hidden = false; }
+  function kopieren() {
+    var ok = function () { melden("✓ Kopiert. In WhatsApp oder SMS einfügen."); };
+    var hand = function () {
+      t.focus(); t.select(); t.setSelectionRange(0, t.value.length);
+      var g = false; try { g = document.execCommand("copy"); } catch (e) {}
+      g ? ok() : melden("Bitte Text lange drücken, „Alles auswählen“, „Kopieren“.");
+    };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t.value).then(ok, hand); else hand();
+  }
+  // WhatsApp-Link: geht auch dort, wo das Teilen-Menü fehlt (Home-Assistant-App auf Android)
+  var wa = document.getElementById("pp-whatsapp");
+  var sms = document.getElementById("pp-sms");
+  function waLink() { return "https://wa.me/?text=" + encodeURIComponent(t.value); }
+  function links() { wa.href = waLink(); sms.href = "sms:&body=" + encodeURIComponent(t.value); }
+  links();
+  t.addEventListener("input", links); feld.addEventListener("input", links);
+  wa.addEventListener("click", links); sms.addEventListener("click", links);
+  document.getElementById("pp-kopieren").addEventListener("click", kopieren);
+  document.getElementById("pp-teilen").addEventListener("click", function () {
+    if (navigator.share) {
+      navigator.share({ text: t.value }).catch(function (e) {
+        if (e && e.name !== "AbortError") window.open(waLink(), "_blank");
+      });
+    } else {
+      window.open(waLink(), "_blank");  // kein Teilen-Menü: direkt WhatsApp
+    }
+  });
+})();
+</script>
+{% else %}<div class="karte"><p class="leise" style="margin:0">Trag einmal deinen PayPal.me-Namen unter
+  <a href="{{ url_for('erinnerung_seite') }}">Mehr → Zahlungen</a> ein, dann steht hier ein Link mit dem Betrag.</p></div>{% endif %}
+{% endif %}
+{% if b.status not in ('storniert', 'zurueckgestellt') and not b.bezahlt %}
+<h2>Zahlung</h2>
+<form class="karte" method="post" action="{{ url_for('bestellung_erhalten', oid=b.id) }}">
+  <div class="form-zeile">
+    <label>Erhalten (€)<input name="betrag" inputmode="decimal" required
+      value="{{ ('%.2f' % (b.offen_cent / 100)).replace('.', ',') if not b.preis_offen else '' }}"></label>
+    <label>Art<input name="methode" placeholder="Bar, PayPal …"></label>
+  </div>
+  {% if not b.preis_offen %}<p class="leise">Weniger als {{ euro(b.offen_cent) }} eingetragen? Dann wird der Rest bei
+  „Erledigt“ als Rabatt erlassen.</p>{% endif %}
+  <div class="zeile">
+    <button name="art" value="fertig">Erledigt</button>
+    <button class="neben" name="art" value="teil">Nur Teilzahlung</button>
+  </div>
+</form>{% endif %}
+{% if b.status not in ('storniert', 'zurueckgestellt') %}<details class="karte" style="margin-top:22px"><summary><b>Rabatt von Hand ändern</b>
+  {% if b.rabatt_cent %}<span class="leise" style="margin-left:8px">jetzt {{ euro(b.rabatt_cent) }}</span>{% endif %}</summary>
+<form class="form-zeile" method="post" action="{{ url_for('bestellung_rabatt', oid=b.id) }}">
+  <label>Rabatt auf die ganze Bestellung (€)<input name="rabatt" inputmode="decimal"
+    value="{{ ('%.2f' % (b.rabatt_cent / 100)).replace('.', ',') if b.rabatt_cent else '' }}" placeholder="0,00"></label>
+  <button class="neben">Speichern</button>
+</form></details>{% endif %}
+{% if b.zahlungen %}<h2>Zahlungen</h2><div class="karte rollbar"><table class="knapp">
+<tr><th>Zahlung</th><th class="zahl">Betrag</th><th></th></tr>
+{% for z in b.zahlungen %}<tr><td class="umbruch">{{ de(z.datum[:10]) }}{% if z.methode %}<br><span class="leise">{{ z.methode }}</span>{% endif %}</td>
+<td class="zahl">{{ euro(z.betrag_cent) }}</td><td><form class="inline" method="post" action="{{ url_for('zahlung_loeschen', oid=b.id, zid=z.id) }}"
+  onsubmit="return confirm('Zahlung über {{ euro(z.betrag_cent) }} löschen?')">
+  <button class="klein neben" aria-label="Zahlung löschen">{{ eimer|safe }}</button></form></td></tr>{% endfor %}
+</table></div>{% endif %}
+{% if b.status == 'zurueckgestellt' %}<h2>Vorbestellung ändern</h2>
+<form class="karte" method="post" action="{{ url_for('bestellung_aendern', oid=b.id) }}">
+  <div class="form-zeile"><label>Datum<input name="datum" type="date" value="{{ b.datum }}"></label></div>
+  {% if b.wurst or b.wunsch %}<p class="leise">Menge auf 0 setzen entfernt die Position. Reserviert wird erst beim Umwandeln.</p>
+  <div class="rollbar"><table class="knapp">
+  {% for z in b.wurst %}<tr><td class="umbruch">{{ z.produktname }}</td>
+    <td><input name="m{{ z.id }}" type="number" min="0" max="100" inputmode="numeric" value="{{ z.menge }}"
+      data-stepper aria-label="{{ z.produktname }}"></td></tr>{% endfor %}
+  {% for w in b.wunsch %}<tr><td class="umbruch">{{ w.art }} {{ w.teil }}<br><span class="leise">Tüten</span></td>
+    <td><input name="u{{ w.id }}" type="number" min="0" max="100" inputmode="numeric" value="{{ w.menge }}"
+      data-stepper aria-label="{{ w.art }} {{ w.teil }}"></td></tr>{% endfor %}
+  </table></div>{% endif %}
+  <p><b>Wurst oder Honig dazu</b></p>
+  <div class="form-zeile">
+    <label>Produkt<select name="neu_produkt" data-ziel="neu_menge"><option value="" data-frei="0">–</option>
+      {% for p in produkte %}<option value="{{ p.id }}" data-frei="100">{{ p.name }} ({{ p.frei }} frei)</option>{% endfor %}</select></label>
+    <div class="feld">Menge<input name="neu_menge" type="number" min="0" max="0" inputmode="numeric" data-stepper data-leer
+      placeholder="0" aria-label="Menge neues Produkt"></div>
+  </div>
+  <p><b>Fleisch dazu</b></p>
+  <div class="form-zeile">
+    <label>Wildart<select name="x_art"><option value="">–</option>{% for a in arten %}<option>{{ a }}</option>{% endfor %}</select></label>
+    <label>Teilstück<select name="x_teil"><option value="">–</option>{% for x in teilliste %}<option>{{ x }}</option>{% endfor %}</select></label>
+    <div class="feld">Tüten<input name="x_menge" type="number" min="0" max="100" inputmode="numeric" data-stepper data-leer
+      placeholder="0" aria-label="Anzahl Tüten"></div>
+  </div>
+  <p><button class="gross">Änderungen speichern</button></p>
+</form>
+<script>
+document.querySelectorAll("select[data-ziel]").forEach(function (s) {
+  var i = s.form.elements[s.dataset.ziel];
+  s.addEventListener("change", function () {
+    var frei = Number(s.selectedOptions[0].dataset.frei || 0);
+    i.max = frei;
+    var v = parseInt(i.value || "0", 10) || 0;
+    if (frei && v === 0) i.value = 1;
+    if (v > frei) i.value = frei || "";
+    i.dispatchEvent(new Event("grenze"));
+  });
+});
+</script>{% endif %}
+{% if b.status == 'offen' %}<h2>Bestellung ändern</h2>
+<form class="karte" method="post" action="{{ url_for('bestellung_aendern', oid=b.id) }}">
+  <div class="form-zeile"><label>Datum<input name="datum" type="date" value="{{ b.datum }}"></label></div>
+  {% if b.wurst %}<p class="leise">Menge auf 0 setzen entfernt die Position.</p>
+  <div class="rollbar"><table class="knapp">
+  {% for z in b.wurst %}{% set pf = produkte|selectattr('id', 'equalto', z.produkt_id)|first %}
+  <tr><td class="umbruch">{{ z.produktname }}{% if z.ausgeliefert %}<br>
+    <span class="leise">mind. {{ z.ausgeliefert }} (schon geliefert)</span>{% endif %}</td>
+    <td><input name="m{{ z.id }}" type="number" min="{{ z.ausgeliefert }}" inputmode="numeric" value="{{ z.menge }}"
+      max="{{ z.menge + ([pf.frei, 0]|max if pf else 0) }}" data-stepper aria-label="{{ z.produktname }}"></td></tr>{% endfor %}
+  </table></div>{% endif %}
+  {% set offen_fleisch = b.fleisch|rejectattr('ausgeliefert')|list %}
+  {% if offen_fleisch %}<p><b>Tüten entfernen</b></p>
+  {% for f in offen_fleisch %}<label class="haken"><input type="checkbox" name="weg" value="{{ f.id }}">
+    {{ f.art }} {{ f.teil }} · {{ f.code }}</label>{% endfor %}{% endif %}
+  <p><b>Wurst dazu</b></p>
+  <div class="form-zeile">
+    <label>Produkt<select name="neu_produkt" data-ziel="neu_menge"><option value="" data-frei="0">–</option>
+      {% for p in produkte if p.frei > 0 %}<option value="{{ p.id }}" data-frei="{{ p.frei }}">{{ p.name }} (frei {{ p.frei }})</option>{% endfor %}</select></label>
+    <div class="feld">Menge<input name="neu_menge" type="number" min="0" max="0" inputmode="numeric" data-stepper data-leer
+      placeholder="0" aria-label="Menge neues Produkt"></div>
+  </div>
+  {% if fleisch %}<p><b>Fleisch dazu</b></p>
+  <div class="form-zeile">
+    <label>Ware<select name="neu_fleisch" data-ziel="neu_tueten"><option value="" data-frei="0">–</option>
+      {% for g in fleisch %}<option value="{{ g.art }}:{{ g.teil }}" data-frei="{{ g.anzahl }}">{{ g.art }} {{ g.teil }} (frei {{ g.anzahl }})</option>{% endfor %}</select></label>
+    <div class="feld">Tüten<input name="neu_tueten" type="number" min="0" max="0" inputmode="numeric" data-stepper data-leer
+      placeholder="0" aria-label="Anzahl Tüten"></div>
+  </div>{% endif %}
+  <p><button class="gross">Änderungen speichern</button></p>
+</form>
+<script>
+document.querySelectorAll("select[data-ziel]").forEach(function (s) {
+  var i = s.form.elements[s.dataset.ziel];
+  function setzen() {
+    var frei = Number(s.selectedOptions[0].dataset.frei || 0);
+    i.max = frei;
+    var v = parseInt(i.value || "0", 10) || 0;
+    if (frei && v === 0) i.value = 1;
+    if (v > frei) i.value = frei || "";
+    i.dispatchEvent(new Event("grenze"));
+  }
+  s.addEventListener("change", setzen);
+});
+</script>
+{% if not geliefert_teil %}<h2>Schon früher geliefert?</h2>
+<form class="karte" method="post" action="{{ url_for('bestellung_frueher', oid=b.id) }}"
+  onsubmit="return confirm('Als geliefert markieren, ohne den Wurstbestand zu verringern?')">
+  <p class="leise">Für Lieferungen, die vor dem Eintragen des Lagerbestands passiert sind. Der Wurstbestand bleibt gleich.</p>
+  <button class="neben">Als früher geliefert markieren</button></form>{% endif %}
+{% endif %}
+{% if b.status == 'ausgeliefert' or geliefert_teil %}<h2>Lieferung zurücknehmen</h2>
+<form class="karte" method="post" action="{{ url_for('bestellung_zuruecknehmen', oid=b.id) }}"
+  onsubmit="return confirm('Lieferung zurücknehmen? Gebuchte Ware kommt zurück ins Lager.')">
+  <p class="leise">Die Bestellung ist danach wieder offen. Was beim Ausliefern vom Lager abgebucht wurde, kommt zurück.</p>
+  <button class="neben">Lieferung zurücknehmen</button></form>{% endif %}
+{% if b.status == 'storniert' %}<h2>Endgültig löschen</h2>
+<form class="karte" method="post" action="{{ url_for('bestellung_loeschen', oid=b.id) }}"
+  onsubmit="return confirm('Bestellung #{{ b.id }} endgültig löschen? Auch ihre Zahlungen werden gelöscht.')">
+  <button class="gefahr">Bestellung löschen</button></form>{% endif %}
+{% if b.status == 'offen' %}<h2>Zurückstellen</h2>
+<form class="karte" method="post" action="{{ url_for('bestellung_zurueckstellen', oid=b.id) }}">
+  <p class="leise" style="margin-top:0">Ware reicht nicht? Wähle, was warten soll. Das wird eine eigene Vorbestellung
+  für {{ b.kunde }} und gibt die Ware für andere frei. Später wandelst du sie von Hand wieder in eine Bestellung um.</p>
+  <div class="rollbar"><table class="knapp">
+  {% for z in b.wurst if z.menge > z.ausgeliefert %}<tr><td class="umbruch">{{ z.produktname }}<br>
+    <span class="leise">{{ z.menge - z.ausgeliefert }} noch nicht geliefert</span></td>
+    <td><input name="z{{ z.id }}" type="number" min="0" max="{{ z.menge - z.ausgeliefert }}" inputmode="numeric"
+      data-stepper data-leer placeholder="0" aria-label="{{ z.produktname }} zurückstellen"></td></tr>{% endfor %}
+  </table></div>
+  {% for f in b.fleisch if not f.ausgeliefert %}<label class="haken"><input type="checkbox" name="zf" value="{{ f.id }}">
+    {{ f.art }} {{ f.teil }} · {{ f.code }}{% if f.gewicht_g %} · {{ f.gewicht_g }} g{% endif %}</label>{% endfor %}
+  <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+    <button class="gross">Auswahl zurückstellen</button>
+    {% if not geliefert_teil %}<button class="neben gross" name="alles" value="1"
+      onclick="return confirm('Ganze Bestellung #{{ b.id }} zurückstellen?')">Ganze Bestellung zurückstellen</button>{% endif %}
+  </div>
+</form>{% endif %}
+{% if b.status in ('offen', 'zurueckgestellt') %}<h2>Stornieren</h2>
+<form class="karte" method="post" action="{{ url_for('bestellung_storno', oid=b.id) }}"
+  onsubmit="return confirm('Bestellung #{{ b.id }} wirklich stornieren?')">
+  <p class="leise">{% if b.status == 'zurueckgestellt' %}Die Vorbestellung wird gestrichen.{% else %}Die reservierte Ware wird wieder frei.{% endif %} Zahlungen bleiben gespeichert.</p>
+  <button class="gefahr">{{ 'Vorbestellung stornieren' if b.status == 'zurueckgestellt' else 'Bestellung stornieren' }}</button></form>{% endif %}
