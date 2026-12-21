@@ -1,0 +1,21 @@
+{% set ok = alter is not none and alter <= grenze and not sfehler %}
+<div class="karte" style="border-left:4px solid {{ 'var(--akzent)' if ok else 'var(--warn)' }}">
+  <p style="margin:0 0 6px"><b>{% if alter is none %}Noch keine Sicherung{% elif alter < 1 %}Letzte Sicherung vor wenigen Minuten{% elif alter < 48 %}Letzte Sicherung vor {{ alter|int }} Stunde{{ 'n' if alter|int != 1 }}{% else %}Letzte Sicherung vor {{ (alter / 24)|int }} Tagen{% endif %}</b></p>
+  {% if zuletzt %}<p class="leise" style="margin:0">{{ zuletzt[8:10] }}.{{ zuletzt[5:7] }}.{{ zuletzt[:4] }} um {{ zuletzt[11:16] }} Uhr</p>{% endif %}
+  {% if sfehler %}<p style="margin:8px 0 0;color:var(--warn)">Fehler: {{ sfehler }}</p>{% endif %}
+  <form method="post" action="{{ url_for('sicherung_jetzt') }}" style="margin-top:12px"><button>Jetzt sichern</button></form>
+</div>
+<p class="leise" style="margin:8px 4px">Jede Nacht und vor jedem Home-Assistant-Backup legt die Wildkammer eine geprüfte Kopie in
+<code>/share/wildkammer/sicherungen</code> ab. Behalten werden die letzten {{ tage }} Tage, je eine Woche für {{ wochen }} Wochen und je ein Monat für {{ monate }} Monate.
+Damit sie mit in die Cloud gehen, müssen im automatischen Home-Assistant-Backup der Ordner „Share“ und die App Wildkammer ausgewählt sein.</p>
+
+<h2>Gespeicherte Stände ({{ liste|length }})</h2>
+<div class="karte rollbar"><table class="knapp">
+{% for s in liste %}<tr><td>{{ s.tag[8:] }}.{{ s.tag[5:7] }}.{{ s.tag[:4] }}</td><td class="zahl leise">{{ (s.bytes / 1024)|round|int }} KB</td>
+<td class="zahl"><a href="{{ url_for('sicherung_datei', name=s.name) }}">Laden</a></td></tr>
+{% else %}<tr><td class="leise">Noch keine. Die erste entsteht heute Nacht oder mit „Jetzt sichern“.</td></tr>{% endfor %}
+</table></div>
+
+<h2>Aktueller Stand</h2>
+<div class="karte"><p style="margin:0 0 10px">Die Datenbank so, wie sie gerade ist, als Datei aufs Handy oder den Rechner.</p>
+<a class="knopf" href="{{ url_for('sicherung_download') }}">Datenbank herunterladen</a></div>

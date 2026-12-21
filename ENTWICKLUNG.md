@@ -21,3 +21,8 @@ Ein Test prüft, dass die Datei aktuell ist und jede Aktion in der API existiert
 
 ## Tests
     python -m pytest -q
+
+## Sicherungen
+`wildkammer/app/sicherung.py`: nachts (Schleife in `erinnerung.py`) und vor jedem Home-Assistant-Backup
+(`backup_pre` in `config.yaml`) eine geprüfte Kopie nach `/share/wildkammer/sicherungen`
+(7 Tage, 4 Wochen, 12 Monate). Status unter Mehr → Sicherung, Push-Nachricht, wenn älter als 48 Stunden.

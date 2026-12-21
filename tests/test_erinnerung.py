@@ -98,11 +98,11 @@ def test_kopie_einmal_pro_nacht(tmp_path):
     vk = Verkauf(Datenbank(tmp_path / "w.db"))
     abgelegt = []
     nacht = datetime(2026, 12, 4, 2, 30, tzinfo=ZONE)
-    assert not erinnerung.kopie_ablegen(vk, nacht, abgelegt.append)
+    assert not erinnerung.kopie_ablegen(vk, nacht, abgelegt.append, abgelegt.append)
     frueh = datetime(2026, 12, 4, 3, 5, tzinfo=ZONE)
-    assert erinnerung.kopie_ablegen(vk, frueh, abgelegt.append)
-    assert not erinnerung.kopie_ablegen(vk, frueh, abgelegt.append)
-    assert len(abgelegt) == 1
+    assert erinnerung.kopie_ablegen(vk, frueh, abgelegt.append, abgelegt.append)
+    assert not erinnerung.kopie_ablegen(vk, frueh, abgelegt.append, abgelegt.append)
+    assert len(abgelegt) == 2  # Umzugskopie und Sicherung
 
 
 def test_rueckfrage_mit_apostroph(tmp_path):

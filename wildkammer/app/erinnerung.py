@@ -101,9 +101,9 @@ def vorbestellungen(vk, anfrage=None):
     return neu
 
 
-def kopie_ablegen(vk, jetzt=None, ablegen=None):
-    """Einmal pro Nacht (ab 3 Uhr) eine Kopie der Datenbank nach /share – nicht nur beim Start.
-    Sonst wäre die Kopie nach Wochen ohne Neustart veraltet."""
+def kopie_ablegen(vk, jetzt=None, ablegen=None, sichern=None):
+    """Einmal pro Nacht (ab 3 Uhr): Kopie für einen Umzug nach /share (wildkammer-letzter-start.db) und eine
+    geprüfte Sicherung in /share/wildkammer/sicherungen (mehrere Stände, siehe sicherung.py)."""
     jetzt = jetzt or vk.d.uhr()
     heute = jetzt.date().isoformat()
     if jetzt.hour < 3 or vk.einstellung("kopie_zuletzt") == heute:
@@ -111,8 +111,40 @@ def kopie_ablegen(vk, jetzt=None, ablegen=None):
     if ablegen is None:
         import einspielen
         ablegen = einspielen.daten_ablegen
-    ablegen(vk.d)
-    vk.einstellung_setzen("kopie_zuletzt", heute)
+    if sichern is None:
+        import sicherung
+        sichern = lambda d: sicherung.anlegen(d.pfad, jetzt=jetzt)  # noqa: E731
+    try:
+        ablegen(vk.d)
+    finally:
+        # Die Sicherung läuft auch, wenn die Umzugskopie scheitert; Fehler stehen in den Einstellungen.
+        vk.einstellung_setzen("kopie_zuletzt", heute)
+        sichern(vk.d)
+    return True
+
+
+def sicherung_warnen(vk, jetzt=None, anfrage=_anfrage):
+    """Einmal am Tag eine Nachricht, wenn die letzte Sicherung älter als 48 Stunden ist oder fehlschlug.
+    Gibt True zurück, wenn gewarnt wurde."""
+    import sicherung
+    jetzt = jetzt or vk.d.uhr()
+    ziel, heute = vk.einstellung("erinnerung_ziel"), jetzt.date().isoformat()
+    if not ziel or vk.einstellung("sicherung_gewarnt") == heute or jetzt.hour < 8:
+        return False
+    alter = sicherung.alter_stunden(vk.einstellung("sicherung_zuletzt"), jetzt)
+    fehler = vk.einstellung("sicherung_fehler")
+    if alter is not None and alter <= sicherung.ALT_STUNDEN and not fehler:
+        return False
+    if alter is None and not fehler:
+        return False  # noch keine Nacht gelaufen
+    zeilen = []
+    if alter is not None:
+        zeilen.append(f"Letzte Sicherung vor {int(alter // 24)} Tagen." if alter >= 48
+                      else f"Letzte Sicherung vor {int(alter)} Stunden.")
+    if fehler:
+        zeilen.append(f"Fehler: {fehler}")
+    senden(ziel, "Wildkammer: Sicherung prüfen", "\n".join(zeilen) + "\nIn der App unter Mehr → Sicherung.", anfrage)
+    vk.einstellung_setzen("sicherung_gewarnt", heute)
     return True
 
 
@@ -132,5 +164,9 @@ def starten(vk):
                 kopie_ablegen(vk)
             except Exception as fehler:
                 print("Wildkammer: Kopie nach /share fehlgeschlagen:", fehler)
+            try:
+                sicherung_warnen(vk)
+            except Exception as fehler:
+                print("Wildkammer: Sicherung prüfen fehlgeschlagen:", fehler)
             time.sleep(60)
     threading.Thread(target=schleife, daemon=True, name="erinnerung").start()

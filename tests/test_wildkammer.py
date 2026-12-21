@@ -288,5 +288,5 @@ def test_sicherung_ist_lesbar(c, tmp_path):
     c.post("/api/wildart", json={"art": "Reh"})
     drucken(c)
     f = tmp_path / "s.db"
-    f.write_bytes(c.get("/sicherung").data)
+    f.write_bytes(c.get("/sicherung/download").data)
     assert sqlite3.connect(f).execute("SELECT count(*) FROM pakete").fetchone()[0] == 1

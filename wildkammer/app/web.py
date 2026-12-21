@@ -1049,6 +1049,39 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
 
     @app.get("/sicherung")
     def sicherung():
+        import sicherung as sich
+        vk = app.config["VERKAUF"]
+        zuletzt, sfehler = vk.einstellung("sicherung_zuletzt"), vk.einstellung("sicherung_fehler")
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates", "sicherung.html"),
+                  encoding="utf-8") as f:
+            vorlage = RAHMEN + f.read() + ENDE
+        return render_template_string(vorlage, titel="Sicherung", liste=sich.liste(), zuletzt=zuletzt, sfehler=sfehler,
+                                      alter=sich.alter_stunden(zuletzt, d.uhr()), grenze=sich.ALT_STUNDEN,
+                                      tage=sich.TAGE, wochen=sich.WOCHEN, monate=sich.MONATE,
+                                      meldung=request.args.get("m"), fehler=request.args.get("f") == "1",
+                                      **kontext)
+
+    @app.post("/sicherung/jetzt")
+    def sicherung_jetzt():
+        import sicherung as sich
+        try:
+            sich.anlegen(d.pfad, jetzt=d.uhr())
+            return redirect(url_for("sicherung", m="Gesichert."), 303)
+        except Exception as fehler:
+            return redirect(url_for("sicherung", m=f"Sicherung fehlgeschlagen: {fehler}", f=1), 303)
+
+    @app.get("/sicherung/datei/<name>")
+    def sicherung_datei(name):
+        import sicherung as sich
+        if name not in {s["name"] for s in sich.liste()}:
+            abort(404)
+        with open(os.path.join(sich.ORDNER, name), "rb") as q:
+            inhalt = q.read()
+        return Response(inhalt, mimetype="application/octet-stream",
+                        headers={"Content-Disposition": f"attachment; filename={name}"})
+
+    @app.get("/sicherung/download")
+    def sicherung_download():
         fd, name = tempfile.mkstemp(suffix=".db")
         os.close(fd)
         try:
