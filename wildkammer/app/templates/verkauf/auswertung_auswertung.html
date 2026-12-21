@@ -2,6 +2,7 @@
 <div class="reiter">{% for name, v, b in zeitraeume %}
 <a class="{{ 'an' if von == v.isoformat() and bis == b.isoformat() }}"
    href="{{ url_for('auswertung', von=v.isoformat(), bis=b.isoformat(), produkt=produkt) }}">{{ name }}</a>{% endfor %}</div>
+<p style="margin:4px 4px 10px"><a class="knopf" href="{{ url_for('jahresauswertung') }}">Jahresauswertung ›</a></p>
 <form class="karte" method="get">
   <div class="form-zeile">
     <label>Von<input type="date" name="von" value="{{ von }}" required></label>

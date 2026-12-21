@@ -44,3 +44,18 @@ def registrieren(g):
 
     # ======================= Teilstücke =======================
 
+    @app.get("/auswertung/jahr")
+    def jahresauswertung():
+        from db import gewicht_text
+        jagd = request.args.get("jagd") == "1"
+        jahr = request.args.get("jahr") or str(d.uhr().year - (1 if jagd and d.uhr().month < 4 else 0))
+        try:
+            a = vk.jahresauswertung(jahr, jagd)
+        except (Fehler, ValueError):
+            return redirect(url_for("jahresauswertung", m="Jahr ungültig.", f=1), 303)
+        jahre = vk.jahre()
+        if str(a["jahr"]) not in jahre:
+            jahre = sorted(jahre + [str(a["jahr"])], reverse=True)
+        return seite(vorlage_datei("verkauf/auswertung_jahr.html"), f"Jahr {a['name']}", a=a, jahre=jahre,
+                     kg=gewicht_text)
+

@@ -11,6 +11,7 @@ import zahlen
 from verkauf import GEMISCHT, KATEGORIEN, Verkauf, euro, wurst_code
 
 FEHLERTEXT = {
+    "jahr_ungueltig": "Jahr ungültig",
     "bestand_nicht_ausreichend": "Nicht genug frei im Lager",
     "kunde_unklar": "Kunde nicht eindeutig",
     "produkt_unklar": "Produkt nicht eindeutig",

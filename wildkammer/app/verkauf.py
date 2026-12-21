@@ -1566,6 +1566,134 @@ class Verkauf:
             "preis_offen": preis_offen,
         }
 
+    @staticmethod
+    def zeitraum_jahr(jahr, jagdjahr=False):
+        """Kalenderjahr 1.1.–31.12. oder Jagdjahr 1.4.–31.3. (Jagdjahr 2026 = 2026/27)."""
+        jahr = int(jahr)
+        if not 2000 <= jahr <= 2100:
+            raise Fehler("jahr_ungueltig")
+        if jagdjahr:
+            return f"{jahr}-04-01", f"{jahr + 1}-03-31", f"{jahr}/{str(jahr + 1)[2:]}"
+        return f"{jahr}-01-01", f"{jahr}-12-31", str(jahr)
+
+    def jahre(self):
+        """Jahre, in denen es Bestellungen oder erfasste Tüten gibt (neueste zuerst)."""
+        with self.d._verbindung() as v:
+            j = {z[0] for z in v.execute("SELECT DISTINCT substr(datum, 1, 4) FROM bestellungen")}
+            j |= {z[0] for z in v.execute("SELECT DISTINCT substr(datum, 1, 4) FROM pakete WHERE status IN ('lager', 'raus')")}
+        j.add(str(self.d.uhr().year))
+        return sorted((x for x in j if x and x.isdigit()), reverse=True)
+
+    def jahresauswertung(self, jahr, jagdjahr=False):
+        """Ein Jahr auf einen Blick, mit Vorjahr zum Vergleich: Verkauf (nach Bestelldatum), Einnahmen
+        (nach Zahlungstag), Fleisch je Wildart und Teilstück (erfasst nach Einpackdatum, verkauft mit kg und
+        Ø €/kg), Wurst und Honig (hergestellt = Zugänge, verkauft), Monate und beste Kunden."""
+        von, bis, name = self.zeitraum_jahr(jahr, jagdjahr)
+        art_von = {p["id"]: p for p in self.produkte(nur_aktiv=False)}
+        with self.d._verbindung() as v:
+            alle = [b for b in self._bestellungen(v, filter="alle") if b["status"] not in ("storniert", "zurueckgestellt")]
+            zahlungen = v.execute(
+                "SELECT substr(z.datum, 1, 10) AS tag, z.betrag_cent FROM zahlungen z "
+                "JOIN bestellungen b ON b.id = z.bestellung_id WHERE b.status != 'storniert'").fetchall()
+            erfasst = v.execute("SELECT art, teil, stueck_id, gewicht_g, datum FROM pakete "
+                                "WHERE status IN ('lager', 'raus')").fetchall()
+            zugaenge = v.execute("SELECT produkt_id, menge, substr(erstellt, 1, 10) AS tag FROM wurstbewegungen "
+                                 "WHERE art = 'zugang'").fetchall()
+
+        def kennzahlen(a, b):
+            im = [x for x in alle if a <= x["datum"] <= b]
+            kg = sum(f["gewicht_g"] or 0 for x in im for f in x["fleisch"])
+            return {"umsatz_cent": sum(x["summe_cent"] for x in im), "bestellungen": len(im),
+                    "kunden": len({x["kunde_id"] for x in im}),
+                    "einnahmen_cent": sum(c for t, c in zahlungen if a <= t <= b),
+                    "rabatt_cent": sum(x["rabatt_cent"] for x in im), "fleisch_g": kg,
+                    "offen_cent": sum(x["offen_cent"] for x in im)}
+
+        vj = int(jahr) - 1
+        vvon, vbis, vname = self.zeitraum_jahr(vj, jagdjahr)
+        jetzt, vorjahr = kennzahlen(von, bis), kennzahlen(vvon, vbis)
+        for k in ("umsatz_cent", "bestellungen", "kunden", "einnahmen_cent", "fleisch_g"):
+            alt = vorjahr[k]
+            jetzt[k + "_aenderung"] = None if not alt else round((jetzt[k] - alt) * 100 / alt)
+
+        im = [x for x in alle if von <= x["datum"] <= bis]
+        wildarten = {}
+
+        def wa(art):
+            w = art.split(" ")[0] or art
+            return wildarten.setdefault(w, {"wildart": w, "stuecke": set(), "erfasst_tueten": 0, "erfasst_g": 0,
+                                            "tueten": 0, "g": 0, "cent": 0, "g_mit_preis": 0, "cent_mit_gewicht": 0,
+                                            "teile": {}})
+        for z in erfasst:
+            if von <= z["datum"] <= bis:
+                w = wa(z["art"])
+                w["stuecke"].add(z["stueck_id"])
+                w["erfasst_tueten"] += 1
+                w["erfasst_g"] += z["gewicht_g"] or 0
+        for b in im:
+            for f in b["fleisch"]:
+                w = wa(f["art"])
+                t = w["teile"].setdefault(_flach(f["teil"]), {"teil": f["teil"], "tueten": 0, "g": 0, "cent": 0,
+                                                             "g_mit_preis": 0, "cent_mit_gewicht": 0})
+                for r in (w, t):
+                    r["tueten"] += 1
+                    r["g"] += f["gewicht_g"] or 0
+                    r["cent"] += f["preis_cent"] or 0
+                    if f["gewicht_g"] and f["preis_cent"] is not None:
+                        r["g_mit_preis"] += f["gewicht_g"]
+                        r["cent_mit_gewicht"] += f["preis_cent"]
+
+        def kilo(r):
+            return round(r["cent_mit_gewicht"] * 1000 / r["g_mit_preis"]) if r["g_mit_preis"] else None
+        fleisch = []
+        for w in sorted(wildarten.values(), key=lambda w: (-w["cent"], -w["erfasst_g"], w["wildart"])):
+            teile_liste = sorted(w["teile"].values(), key=lambda t: (-t["cent"], -t["tueten"], t["teil"]))
+            fleisch.append({"wildart": w["wildart"], "stuecke": len(w["stuecke"]), "erfasst_tueten": w["erfasst_tueten"],
+                            "erfasst_g": w["erfasst_g"], "tueten": w["tueten"], "g": w["g"], "cent": w["cent"],
+                            "kilopreis_cent": kilo(w),
+                            "teile": [{"teil": t["teil"], "tueten": t["tueten"], "g": t["g"], "cent": t["cent"],
+                                       "kilopreis_cent": kilo(t)} for t in teile_liste]})
+
+        ware = {}
+        for b in im:
+            for z in b["wurst"]:
+                p = art_von.get(z["produkt_id"], {})
+                r = ware.setdefault(z["produkt_id"], {"name": z["produktname"], "kategorie": p.get("kategorie", "wurst"),
+                                                      "einheit": z["einheit"], "hergestellt": 0, "menge": 0, "cent": 0})
+                r["menge"] += z["menge"]
+                r["cent"] += z["menge"] * z["einzelpreis_cent"]
+        for z in zugaenge:
+            if von <= z["tag"] <= bis and z["produkt_id"] in art_von:
+                p = art_von[z["produkt_id"]]
+                r = ware.setdefault(z["produkt_id"], {"name": p["name"], "kategorie": p["kategorie"],
+                                                      "einheit": p["einheit"], "hergestellt": 0, "menge": 0, "cent": 0})
+                r["hergestellt"] += z["menge"]
+        reihenfolge = {"wurst": 0, "honig": 1}
+        ware_liste = sorted(ware.values(), key=lambda r: (reihenfolge.get(r["kategorie"], 9), -r["cent"], r["name"]))
+
+        monate = []
+        m = von[:7]
+        while m <= bis[:7]:
+            monate.append({"monat": m, "umsatz_cent": sum(x["summe_cent"] for x in im if x["datum"][:7] == m)})
+            j, mo = int(m[:4]), int(m[5:]) + 1
+            m = f"{j + (mo > 12)}-{(mo - 1) % 12 + 1:02d}"
+        kunden = {}
+        for b in im:
+            k = kunden.setdefault(b["kunde_id"], {"kunde_id": b["kunde_id"], "name": b["kunde"], "bestellungen": 0,
+                                                  "umsatz_cent": 0})
+            k["bestellungen"] += 1
+            k["umsatz_cent"] += b["summe_cent"]
+        return {
+            "jahr": int(jahr), "jagdjahr": bool(jagdjahr), "name": name, "von": von, "bis": bis,
+            "vorjahr_name": vname, "kennzahlen": jetzt, "vorjahr": vorjahr, "fleisch": fleisch,
+            "ware": ware_liste, "wurst_cent": sum(r["cent"] for r in ware_liste if r["kategorie"] == "wurst"),
+            "honig_cent": sum(r["cent"] for r in ware_liste if r["kategorie"] == "honig"),
+            "fleisch_cent": sum(w["cent"] for w in fleisch),
+            "preis_offen": sum(1 for b in im for f in b["fleisch"] if f["preis_cent"] is None),
+            "monate": monate, "monat_max_cent": max((x["umsatz_cent"] for x in monate), default=0),
+            "kunden": sorted(kunden.values(), key=lambda k: (-k["umsatz_cent"], k["name"]))[:5],
+        }
+
     def kunden_historie(self, kid):
         """Was hat der Kunde wann gekauft: Kennzahlen, Produkte gesamt und Summen je Jahr (ohne Stornos)."""
         with self.d._verbindung() as v:

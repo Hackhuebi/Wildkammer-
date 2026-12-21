@@ -1,0 +1,23 @@
+# Entwicklung
+
+## Datenbank ändern
+Jede Änderung am Aufbau (neue Tabelle, neue Spalte, Daten umziehen) ist eine **Migration** in
+`wildkammer/app/migration.py`: neue Funktion `_mNNN(v, uhr)` schreiben und hinten an `MIGRATIONEN` hängen.
+Nie eine bestehende Migration ändern oder umnummerieren. Beim Start laufen nur fehlende Migrationen, jede
+in einer Transaktion; vorher wird die Datenbank nach `/data/sicherungen/` kopiert (die letzten 5 bleiben).
+Ist die Datenbank neuer als die App (Rückkehr zu einer alten Version), startet die App nicht und sagt das.
+
+## Werkzeuge für Claude/Assist (Home Assistant)
+`wildkammer/pakete/wildkammer_verkauf.yaml` wird erzeugt, nie von Hand ändern:
+
+    python werkzeuge/verkauf_paket.py
+
+Ein Test prüft, dass die Datei aktuell ist und jede Aktion in der API existiert.
+
+## Verkaufsseiten
+- `wildkammer/app/verkauf_web.py`: gemeinsamer Teil (Rahmen, Fehlertexte, `seite()`).
+- `wildkammer/app/verkauf_seiten/<bereich>.py`: Routen je Bereich.
+- `wildkammer/app/templates/verkauf/*.html`: HTML dazu (`vorlage_datei()`; Teile mit `{% include %}`).
+
+## Tests
+    python -m pytest -q

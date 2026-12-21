@@ -195,6 +195,38 @@ def registrieren(g):
         u = vk.umsatz()
         return {k: (euro(w) if k.endswith("_cent") else w) for k, w in u.items()}
 
+    def jahresauswertung_api(x):
+        from db import gewicht_text
+        jagd = str(x.get("jagdjahr", "")).lower() in ("ja", "true", "1", "on")
+        heute = d.uhr()
+        jahr = x.get("jahr") or heute.year - (1 if jagd and heute.month < 4 else 0)
+        try:
+            jahr = int(float(str(jahr).replace(",", ".")))
+        except ValueError:
+            raise Fehler("jahr_ungueltig")
+        a = vk.jahresauswertung(jahr, jagd)
+        k = a["kennzahlen"]
+
+        def pro(w):
+            return "" if w is None else f" ({'+' if w >= 0 else ''}{w} % zu {a['vorjahr_name']})"
+        return {
+            "zeitraum": f"{'Jagdjahr' if jagd else 'Jahr'} {a['name']} ({a['von']} bis {a['bis']})",
+            "umsatz": euro(k["umsatz_cent"]) + pro(k["umsatz_cent_aenderung"]),
+            "einnahmen": euro(k["einnahmen_cent"]) + pro(k["einnahmen_cent_aenderung"]),
+            "noch_offen": euro(k["offen_cent"]),
+            "bestellungen": f"{k['bestellungen']}{pro(k['bestellungen_aenderung'])}",
+            "kunden": f"{k['kunden']}{pro(k['kunden_aenderung'])}",
+            "fleisch": [f"{w['wildart']}: {w['stuecke']} Stück erfasst ({gewicht_text(w['erfasst_g']) or '0 g'}), "
+                        f"verkauft {w['tueten']} Tüten / {gewicht_text(w['g']) or '0 g'} für {euro(w['cent'])}"
+                        + (f", Ø {euro(w['kilopreis_cent'])}/kg" if w["kilopreis_cent"] else "") for w in a["fleisch"]],
+            "wurst_und_honig": [f"{r['name']}: hergestellt {r['hergestellt']}, verkauft {r['menge']} für {euro(r['cent'])}"
+                                for r in a["ware"]],
+            "summen": {"fleisch": euro(a["fleisch_cent"]), "wurst": euro(a["wurst_cent"]), "honig": euro(a["honig_cent"])},
+            "monate": {m["monat"]: euro(m["umsatz_cent"]) for m in a["monate"] if m["umsatz_cent"]},
+            "beste_kunden": [f"{c['name']}: {euro(c['umsatz_cent'])}" for c in a["kunden"]],
+            "hinweis": "Umsatz nach Bestelldatum, Einnahmen nach Zahlungstag; ohne Stornos und Vorbestellungen.",
+        }
+
     AKTIONEN = {
         "bestand": bestand_api,
         "gewicht": gewicht_api,
@@ -235,6 +267,7 @@ def registrieren(g):
         "fleischpreis": lambda x: (vk.fleischpreis_setzen(x.get("wildart"), x.get("teil"), x.get("preis_kg")),
                                    {"gespeichert": True})[1],
         "umsatz": umsatz_api,
+        "jahresauswertung": jahresauswertung_api,
     }
 
     @app.post("/api/verkauf/<aktion>")

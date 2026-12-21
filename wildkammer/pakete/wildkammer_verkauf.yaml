@@ -815,6 +815,40 @@ wildkammer_verkauf:
           ergebnis: '{{ antwort.content }}'
       - stop: Fertig
         response_variable: ergebnis
+    wildkammer_jahresauswertung:
+      alias: Wildkammer Jahresauswertung
+      description: 'Jahresauswertung mit Vergleich zum Vorjahr: Umsatz, Einnahmen, Bestellungen, Kunden, Fleisch je Wildart (erfasste Stücke und kg, verkaufte Tüten, kg, Umsatz, Ø €/kg), Wurst und Honig (hergestellt, verkauft), Umsatz je Monat und beste Kunden. Alle Zahlen liefert die Wildkammer, nicht selbst rechnen.'
+      mode: queued
+      max: 20
+      fields:
+        jahr:
+          name: jahr
+          description: Jahr, z. B. 2026; leer = aktuelles Jahr. Beim Jagdjahr das Startjahr (2026 = 1.4.2026–31.3.2027).
+          required: false
+          selector:
+            number:
+              min: 2000
+              max: 2100
+              mode: box
+        jagdjahr:
+          name: jagdjahr
+          description: ja = Jagdjahr 1.4.–31.3. statt Kalenderjahr
+          required: false
+          selector:
+            select:
+              options:
+              - nein
+              - ja
+      sequence:
+      - action: rest_command.wildkammer_verkauf
+        data:
+          aktion: jahresauswertung
+          daten: '{{ {''jahr'': jahr | default(''''), ''jagdjahr'': jagdjahr | default('''')} }}'
+        response_variable: antwort
+      - variables:
+          ergebnis: '{{ antwort.content }}'
+      - stop: Fertig
+        response_variable: ergebnis
     wildkammer_wurst_etikett_rendern:
       alias: Wildkammer Wurstetikett rendern
       mode: queued

@@ -212,6 +212,12 @@ WERKZEUGE = [
              'Gesamtumsatz aller nicht stornierten Bestellungen, davon bezahlt und offen.',
              [
              ]),
+    Werkzeug('jahresauswertung', 'jahresauswertung', 'Wildkammer Jahresauswertung',
+             'Jahresauswertung mit Vergleich zum Vorjahr: Umsatz, Einnahmen, Bestellungen, Kunden, Fleisch je Wildart (erfasste Stücke und kg, verkaufte Tüten, kg, Umsatz, Ø €/kg), Wurst und Honig (hergestellt, verkauft), Umsatz je Monat und beste Kunden. Alle Zahlen liefert die Wildkammer, nicht selbst rechnen.',
+             [
+        Feld('jahr', 'Jahr, z. B. 2026; leer = aktuelles Jahr. Beim Jagdjahr das Startjahr (2026 = 1.4.2026–31.3.2027).', False, zahl(2000, 2100)),
+        Feld('jagdjahr', 'ja = Jagdjahr 1.4.–31.3. statt Kalenderjahr', False, auswahl(['nein', 'ja'])),
+             ]),
 ]
 
 # Teile, die nicht dem Schema „Feld rein, Wildkammer-API, Antwort raus“ folgen: Wurstetiketten per Sprache,

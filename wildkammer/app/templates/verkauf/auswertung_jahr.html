@@ -1,0 +1,68 @@
+<div class="reiter">{% for j in jahre %}
+<a class="{{ 'an' if j|int == a.jahr }}" href="{{ url_for('jahresauswertung', jahr=j, jagd=1 if a.jagdjahr else None) }}">{{ j ~ '/' ~ ((j|int + 1)|string)[2:] if a.jagdjahr else j }}</a>{% endfor %}</div>
+<div class="reiter" style="margin-top:8px">
+<a class="{{ 'an' if not a.jagdjahr }}" href="{{ url_for('jahresauswertung', jahr=a.jahr) }}">Kalenderjahr</a>
+<a class="{{ 'an' if a.jagdjahr }}" href="{{ url_for('jahresauswertung', jahr=a.jahr, jagd=1) }}">Jagdjahr (1.4.–31.3.)</a>
+</div>
+{% macro vergleich(wert) %}{% if wert is not none %}<span class="leise" style="display:block;color:{{ 'var(--akzent)' if wert >= 0 else 'var(--warn)' }}">{{ '▲ +' if wert >= 0 else '▼ ' }}{{ wert }} % zu {{ a.vorjahr_name }}</span>{% else %}<span class="leise" style="display:block">{{ a.vorjahr_name }}: –</span>{% endif %}{% endmacro %}
+{% set k = a.kennzahlen %}
+<div class="karte zahlen" style="margin-top:14px">
+  <div class="zahl"><b>{{ euro(k.umsatz_cent) }}</b><span class="leise">Umsatz</span>{{ vergleich(k.umsatz_cent_aenderung) }}</div>
+  <div class="zahl"><b>{{ euro(k.einnahmen_cent) }}</b><span class="leise">Einnahmen</span>{{ vergleich(k.einnahmen_cent_aenderung) }}</div>
+  <div class="zahl"><b>{{ k.bestellungen }}</b><span class="leise">Bestellungen</span>{{ vergleich(k.bestellungen_aenderung) }}</div>
+  <div class="zahl"><b>{{ k.kunden }}</b><span class="leise">Kunden</span>{{ vergleich(k.kunden_aenderung) }}</div>
+  <div class="zahl"><b>{{ kg(k.fleisch_g) or '0 g' }}</b><span class="leise">Fleisch verkauft</span>{{ vergleich(k.fleisch_g_aenderung) }}</div>
+  {% if k.offen_cent %}<div class="zahl"><b>{{ euro(k.offen_cent) }}</b><span class="leise">noch offen</span></div>{% endif %}
+</div>
+<p class="leise" style="margin:8px 4px">{{ a.von[8:] }}.{{ a.von[5:7] }}.{{ a.von[:4] }} bis {{ a.bis[8:] }}.{{ a.bis[5:7] }}.{{ a.bis[:4] }}.
+Umsatz nach Bestelldatum, Einnahmen nach Tag der Zahlung, ohne Stornos und Vorbestellungen.
+{% if k.rabatt_cent %}Rabatte ({{ euro(k.rabatt_cent) }}) sind abgezogen.{% endif %}
+{% if a.preis_offen %}{{ a.preis_offen }} Fleischtüten ohne Preis zählen mit 0 €.{% endif %}</p>
+
+<h2>Umsatz nach Monat</h2>
+<div class="karte">
+{% for m in a.monate %}<div style="display:flex;align-items:center;gap:10px;margin:5px 0">
+  <span class="leise" style="width:3.2em;flex:none">{{ ['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'][m.monat[5:]|int - 1] }}</span>
+  <span style="flex:1;height:14px;border-radius:7px;background:var(--flaeche2);overflow:hidden">
+    <span style="display:block;height:100%;width:{{ (m.umsatz_cent * 100 / a.monat_max_cent)|round(1) if a.monat_max_cent else 0 }}%;background:var(--akzent);border-radius:7px"></span></span>
+  <span class="zahl" style="width:6.5em;text-align:right;font-variant-numeric:tabular-nums">{{ euro(m.umsatz_cent) if m.umsatz_cent else '–' }}</span>
+</div>{% endfor %}
+</div>
+
+<h2>Fleisch nach Wildart</h2>
+{% if a.fleisch %}
+<div class="karte rollbar"><table class="knapp">
+<tr><th>Wildart</th><th class="zahl">erfasst</th><th class="zahl">verkauft</th><th class="zahl">Umsatz</th></tr>
+{% for w in a.fleisch %}<tr><td>{{ w.wildart }}</td>
+<td class="zahl">{{ kg(w.erfasst_g) or (w.erfasst_tueten ~ ' Tüten' if w.erfasst_tueten else '–') }}{% if w.stuecke %}<br><span class="leise">{{ w.stuecke }} {{ 'Stück' }}</span>{% endif %}</td>
+<td class="zahl">{{ kg(w.g) or (w.tueten ~ ' Tüten' if w.tueten else '–') }}{% if w.tueten %}<br><span class="leise">{{ w.tueten }} {{ 'Tüte' if w.tueten == 1 else 'Tüten' }}</span>{% endif %}</td>
+<td class="zahl">{{ euro(w.cent) if w.tueten else '–' }}{% if w.kilopreis_cent %}<br><span class="leise">Ø {{ euro(w.kilopreis_cent) }}/kg</span>{% endif %}</td></tr>{% endfor %}
+<tr class="summe"><td><strong>Summe</strong></td><td></td><td></td><td class="zahl"><strong>{{ euro(a.fleisch_cent) }}</strong></td></tr>
+</table></div>
+<p class="leise" style="margin:8px 4px">Erfasst: Tüten mit Einpackdatum im Zeitraum (Stücke = erlegte Tiere). Verkauft: Tüten in Bestellungen des Zeitraums.</p>
+{% for w in a.fleisch if w.teile %}
+<details class="karte" style="margin-top:10px"><summary><span><b>{{ w.wildart }}</b> nach Teilstück</span></summary>
+<div class="rollbar" style="margin-top:8px"><table class="knapp">
+<tr><th>Teilstück</th><th class="zahl">Tüten</th><th class="zahl">Gewicht</th><th class="zahl">Umsatz</th></tr>
+{% for t in w.teile %}<tr><td class="umbruch">{{ t.teil }}</td><td class="zahl">{{ t.tueten }}</td><td class="zahl">{{ kg(t.g) or '–' }}</td>
+<td class="zahl">{{ euro(t.cent) }}{% if t.kilopreis_cent %}<br><span class="leise">Ø {{ euro(t.kilopreis_cent) }}/kg</span>{% endif %}</td></tr>{% endfor %}
+</table></div></details>{% endfor %}
+{% else %}<div class="karte"><p class="leise" style="margin:0">Kein Fleisch in diesem Zeitraum.</p></div>{% endif %}
+
+<h2>Wurst und Honig</h2>
+{% if a.ware %}
+<div class="karte rollbar"><table class="knapp">
+{% for r in a.ware %}{% if loop.first or r.kategorie != loop.previtem.kategorie %}
+<tr class="gruppe"><th>{{ kategorien.get(r.kategorie, r.kategorie) }}</th><th class="zahl">Zugang</th><th class="zahl">Verkauf</th><th class="zahl">Umsatz</th></tr>{% endif %}
+<tr><td class="umbruch">{{ r.name }}</td><td class="zahl">{{ r.hergestellt or '–' }}</td><td class="zahl">{{ r.menge or '–' }}</td><td class="zahl">{{ euro(r.cent) if r.menge else '–' }}</td></tr>{% endfor %}
+<tr class="summe"><td><strong>Summe</strong></td><td></td><td></td><td class="zahl"><strong>{{ euro(a.wurst_cent + a.honig_cent) }}</strong></td></tr>
+</table></div>
+<p class="leise" style="margin:8px 4px">Zugang: hergestellt bzw. eingebucht im Zeitraum (gedruckte Etiketten und Buchungen).</p>
+{% else %}<div class="karte"><p class="leise" style="margin:0">Keine Wurst und kein Honig in diesem Zeitraum.</p></div>{% endif %}
+
+{% if a.kunden %}<h2>Beste Kunden</h2>
+<div class="karte rollbar"><table class="knapp">
+{% for c in a.kunden %}<tr><td class="umbruch"><a href="{{ url_for('kunde', kid=c.kunde_id) }}">{{ c.name }}</a></td>
+<td class="zahl">{{ c.bestellungen }} {{ 'Bestellung' if c.bestellungen == 1 else 'Bestellungen' }}</td><td class="zahl">{{ euro(c.umsatz_cent) }}</td></tr>{% endfor %}
+</table></div>{% endif %}
+<p style="margin-top:18px"><a href="{{ url_for('auswertung') }}">‹ Auswertung nach Zeitraum</a></p>
