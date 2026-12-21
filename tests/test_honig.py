@@ -43,6 +43,7 @@ def test_alte_datenbank_bekommt_honig_einmal(tmp_path, uhr):
     # Zustand vor dem Update nachbauen: keine Spalte, kein Honig
     v.execute("DELETE FROM wurstprodukte WHERE kategorie = 'honig'")
     v.execute("ALTER TABLE wurstprodukte DROP COLUMN kategorie")
+    v.execute("PRAGMA user_version = 0")  # alte Datenbanken kennen noch keine Migrationsnummer
     v.commit(); v.close()
     c = erstelle_app(pfad, uhr).test_client()
     assert len([w for w in api(c, "bestand")["wurst"] if w["art"] == "Honig"]) == 2

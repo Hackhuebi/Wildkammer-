@@ -3,31 +3,12 @@ import sqlite3
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import migration
+
 ZONE = ZoneInfo("Europe/Berlin")
 SITZUNG_STUNDEN = 12
 STORNO_MINUTEN = 60
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS stuecke (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    art TEXT NOT NULL,
-    begonnen TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS pakete (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    stueck_id INTEGER NOT NULL REFERENCES stuecke(id),
-    art TEXT NOT NULL,
-    teil TEXT NOT NULL,
-    datum TEXT NOT NULL,
-    gewicht_g INTEGER CHECK (gewicht_g IS NULL OR gewicht_g > 0),
-    status TEXT NOT NULL DEFAULT 'entwurf'
-        CHECK (status IN ('entwurf', 'lager', 'raus', 'storniert')),
-    erstellt TEXT NOT NULL,
-    ausgelagert TEXT
-);
-CREATE INDEX IF NOT EXISTS pakete_status ON pakete(status, datum);
-CREATE TABLE IF NOT EXISTS werte (schluessel TEXT PRIMARY KEY, wert TEXT);
-"""
 
 
 def code(nummer):
@@ -56,19 +37,7 @@ class Datenbank:
     def __init__(self, pfad, uhr=None):
         self.pfad = str(pfad)
         self.uhr = uhr or (lambda: datetime.now(ZONE))
-        # Beides läuft bewusst außerhalb einer Transaktion.
-        v = sqlite3.connect(self.pfad, timeout=15)
-        try:
-            v.execute("PRAGMA journal_mode=WAL")
-            v.executescript(SCHEMA)
-            if "stueckzahl" not in [z[1] for z in v.execute("PRAGMA table_info(pakete)")]:
-                v.execute("ALTER TABLE pakete ADD COLUMN stueckzahl INTEGER")
-            if "datum_art" not in [z[1] for z in v.execute("PRAGMA table_info(pakete)")]:
-                # tag = TT.MM.JJJJ, monat = MM/JJJJ (Rückdatiertes), keins = ohne Datum aufs Etikett
-                v.execute("ALTER TABLE pakete ADD COLUMN datum_art TEXT")
-                v.execute("ALTER TABLE pakete ADD COLUMN preis_cent INTEGER")
-        finally:
-            v.close()
+        migration.aktualisieren(self.pfad, self.uhr)
 
     def _verbindung(self):
         v = sqlite3.connect(self.pfad, timeout=15, isolation_level=None)

@@ -10,146 +10,11 @@ from datetime import datetime, timedelta
 import unicodedata
 
 from db import Fehler, code
+from migration import HONIG, STARTSORTIMENT  # noqa: F401 (von außen genutzt)
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS wurstprodukte (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL COLLATE NOCASE UNIQUE,
-    einheit TEXT NOT NULL DEFAULT 'Stück',
-    preis_cent INTEGER NOT NULL DEFAULT 0 CHECK (preis_cent >= 0),
-    aktiv INTEGER NOT NULL DEFAULT 1 CHECK (aktiv IN (0, 1)),
-    erstellt TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS wurstbewegungen (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    produkt_id INTEGER NOT NULL REFERENCES wurstprodukte(id),
-    menge INTEGER NOT NULL CHECK (menge != 0),
-    art TEXT NOT NULL,
-    grund TEXT NOT NULL DEFAULT '',
-    erstellt TEXT NOT NULL,
-    referenz TEXT UNIQUE
-);
-CREATE TABLE IF NOT EXISTS kunden (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    telefon TEXT NOT NULL DEFAULT '',
-    email TEXT NOT NULL DEFAULT '',
-    adresse TEXT NOT NULL DEFAULT '',
-    notiz TEXT NOT NULL DEFAULT '',
-    aktiv INTEGER NOT NULL DEFAULT 1,
-    erstellt TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS bestellungen (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    kunde_id INTEGER NOT NULL REFERENCES kunden(id),
-    datum TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'offen',
-    notiz TEXT NOT NULL DEFAULT '',
-    erstellt TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS bestellpositionen (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    bestellung_id INTEGER NOT NULL REFERENCES bestellungen(id),
-    produkt_id INTEGER NOT NULL REFERENCES wurstprodukte(id),
-    produktname TEXT NOT NULL,
-    einheit TEXT NOT NULL,
-    menge INTEGER NOT NULL CHECK (menge > 0),
-    einzelpreis_cent INTEGER NOT NULL CHECK (einzelpreis_cent >= 0),
-    ausgeliefert INTEGER NOT NULL DEFAULT 0 CHECK (ausgeliefert >= 0)
-);
-CREATE TABLE IF NOT EXISTS bestell_fleisch (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    bestellung_id INTEGER NOT NULL REFERENCES bestellungen(id),
-    paket_id INTEGER NOT NULL REFERENCES pakete(id),
-    preis_cent INTEGER CHECK (preis_cent IS NULL OR preis_cent >= 0),
-    ausgeliefert INTEGER NOT NULL DEFAULT 0 CHECK (ausgeliefert IN (0, 1))
-);
-CREATE TABLE IF NOT EXISTS zahlungen (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    bestellung_id INTEGER NOT NULL REFERENCES bestellungen(id),
-    betrag_cent INTEGER NOT NULL CHECK (betrag_cent > 0),
-    datum TEXT NOT NULL,
-    methode TEXT NOT NULL DEFAULT '',
-    notiz TEXT NOT NULL DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS auslieferungen (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    bestellung_id INTEGER NOT NULL REFERENCES bestellungen(id),
-    position_id INTEGER NOT NULL,
-    menge INTEGER NOT NULL CHECK (menge > 0),
-    datum TEXT NOT NULL,
-    notiz TEXT NOT NULL DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS fleischpreise (
-    art TEXT NOT NULL COLLATE NOCASE,
-    teil TEXT NOT NULL COLLATE NOCASE,
-    preis_kg_cent INTEGER NOT NULL CHECK (preis_kg_cent >= 0),
-    PRIMARY KEY (art, teil)
-);
-CREATE TABLE IF NOT EXISTS wurst_druckauftraege (
-    id TEXT PRIMARY KEY,
-    produkt_id INTEGER NOT NULL REFERENCES wurstprodukte(id),
-    erstellt TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'offen'
-);
-CREATE TABLE IF NOT EXISTS wurstpakete (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    auftrag TEXT NOT NULL UNIQUE,
-    produkt_id INTEGER NOT NULL REFERENCES wurstprodukte(id),
-    erstellt TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'entwurf',
-    raus TEXT,
-    grund TEXT NOT NULL DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS bestell_wunsch (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    bestellung_id INTEGER NOT NULL REFERENCES bestellungen(id),
-    art TEXT NOT NULL,
-    teil TEXT NOT NULL,
-    menge INTEGER NOT NULL CHECK (menge > 0)
-);
-CREATE TABLE IF NOT EXISTS vormerkungen (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    kunde_id INTEGER REFERENCES kunden(id),
-    text TEXT NOT NULL,
-    erstellt TEXT NOT NULL,
-    erledigt TEXT,
-    bestellung_id INTEGER REFERENCES bestellungen(id)
-);
-CREATE TABLE IF NOT EXISTS chargen (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    produkt_id INTEGER NOT NULL REFERENCES wurstprodukte(id),
-    name TEXT NOT NULL,
-    beginn TEXT NOT NULL,
-    kosten_cent INTEGER CHECK (kosten_cent IS NULL OR kosten_cent >= 0),
-    notiz TEXT NOT NULL DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS teilstuecke (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE COLLATE NOCASE,
-    varianten TEXT NOT NULL DEFAULT '',
-    erstellt TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS einstellungen (
-    schluessel TEXT PRIMARY KEY,
-    wert TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS packliste (
-    bestellung_id INTEGER PRIMARY KEY REFERENCES bestellungen(id)
-);
-CREATE INDEX IF NOT EXISTS wurstbewegungen_produkt ON wurstbewegungen(produkt_id);
-CREATE INDEX IF NOT EXISTS bestellungen_kunde ON bestellungen(kunde_id, datum);
-CREATE INDEX IF NOT EXISTS bestell_fleisch_paket ON bestell_fleisch(paket_id);
-"""
 
-HONIG = ["Rapshonig", "Lindenhonig"]
 KATEGORIEN = {"wurst": "Wurst", "honig": "Honig"}
 
-STARTSORTIMENT = [
-    ("Salami", "Stück", 1600), ("Jagdwurst", "Stück", 700),
-    ("Pfefferbeißer 5er-Pack", "Packung", 500), ("Pfefferbeißer 10er-Pack", "Packung", 1000),
-    ("Knacker", "Packung", 1000), ("Bratwurst", "Packung", 700),
-]
 
 # Zählt nur Bestellungen, die nicht storniert und nicht zurückgestellt (Vorbestellung) sind.
 RESERVIERT_WURST = """
@@ -234,40 +99,8 @@ def wurst_code(nummer):
 
 class Verkauf:
     def __init__(self, datenbank):
+        # Tabellen legt die Datenbank selbst an (migration.py).
         self.d = datenbank
-        with self.d._verbindung() as v:
-            for befehl in SCHEMA.split(";"):
-                if befehl.strip():
-                    v.execute(befehl)
-            spalten = [z[1] for z in v.execute("PRAGMA table_info(bestellungen)")]
-            if "rabatt_cent" not in spalten:
-                v.execute("ALTER TABLE bestellungen ADD COLUMN rabatt_cent INTEGER NOT NULL DEFAULT 0")
-            # Startsortiment nur beim allerersten Start, damit Umbenennungen bleiben.
-            if v.execute("SELECT COUNT(*) FROM wurstprodukte").fetchone()[0] == 0:
-                jetzt = self._jetzt()
-                v.executemany(
-                    "INSERT INTO wurstprodukte(name, einheit, preis_cent, erstellt) VALUES(?, ?, ?, ?)",
-                    [(n, e, p, jetzt) for n, e, p in STARTSORTIMENT],
-                )
-            # Seit 2.13: Lieferdatum für die Zahlungserinnerung. Alte Lieferungen bekommen das Datum der
-            # letzten Auslieferung bzw. das Bestelldatum.
-            if "ausgeliefert_am" not in [z[1] for z in v.execute("PRAGMA table_info(bestellungen)")]:
-                v.execute("ALTER TABLE bestellungen ADD COLUMN ausgeliefert_am TEXT")
-                v.execute("UPDATE bestellungen SET ausgeliefert_am = COALESCE("
-                          "(SELECT MAX(a.datum) FROM auslieferungen a WHERE a.bestellung_id = bestellungen.id), "
-                          "datum || 'T12:00:00') WHERE status = 'ausgeliefert'")
-            if "quittiert" not in [z[1] for z in v.execute("PRAGMA table_info(bestellungen)")]:
-                v.execute("ALTER TABLE bestellungen ADD COLUMN quittiert INTEGER NOT NULL DEFAULT 0")
-            if "zaehlbar" not in [z[1] for z in v.execute("PRAGMA table_info(teilstuecke)")]:
-                v.execute("ALTER TABLE teilstuecke ADD COLUMN zaehlbar INTEGER NOT NULL DEFAULT 0")
-            # Honig kam später dazu: gleiche Tabelle, Produkte haben eine Kategorie.
-            if "kategorie" not in [z[1] for z in v.execute("PRAGMA table_info(wurstprodukte)")]:
-                v.execute("ALTER TABLE wurstprodukte ADD COLUMN kategorie TEXT NOT NULL DEFAULT 'wurst'")
-                jetzt = self._jetzt()
-                for name in HONIG:
-                    if not v.execute("SELECT 1 FROM wurstprodukte WHERE name = ?", (name,)).fetchone():
-                        v.execute("INSERT INTO wurstprodukte(name, einheit, preis_cent, erstellt, kategorie) "
-                                  "VALUES(?, 'Glas 500 g', 0, ?, 'honig')", (name, jetzt))
 
     def _jetzt(self):
         return self.d.uhr().isoformat()
