@@ -19,6 +19,11 @@ Ein Test prüft, dass die Datei aktuell ist und jede Aktion in der API existiert
 - `wildkammer/app/verkauf_seiten/<bereich>.py`: Routen je Bereich.
 - `wildkammer/app/templates/verkauf/*.html`: HTML dazu (`vorlage_datei()`; Teile mit `{% include %}`).
 
+## Neue Version
+1. `version` in `wildkammer/config.yaml` erhöhen.
+2. Oben in `wildkammer/CHANGELOG.md` einen Eintrag „## <Version> – <Datum>“ mit den Änderungen in Alltagssprache (Home Assistant zeigt ihn beim Update; ein Test prüft das).
+3. Tests laufen lassen, auf `main` pushen.
+
 ## Tests
     python -m pytest -q
 

@@ -1,0 +1,91 @@
+# Änderungen
+
+## 2.42.3 – 25.12.2026
+- Änderungsprotokoll: Home Assistant zeigt beim Update jetzt, was neu ist.
+
+## 2.42.2 – 25.12.2026
+- Scanner: Auf dem iPhone wird die Dreifach- bzw. Dual-Weitwinkel-Kamera bevorzugt, die wie die Kamera-App auf Makro umschaltet.
+- Scanner: Knopf „Kamera wechseln“, die Wahl wird gemerkt. Unter dem Bild stehen Kamera und Auflösung.
+
+## 2.42.1 – 25.12.2026
+- Scanner: Erkennt nach dem ersten Etikett weiter (die Suche blieb bei manchen Codes hängen).
+- Scanner: Kleine Etiketten werden auch aus 20–30 cm erkannt. Ein schon erfasstes Etikett wird gemeldet.
+- Scanner: Knopf „Lieber Foto“.
+
+## 2.42.0 – 25.12.2026
+- Nach „Auslagern“ gleich das nächste Etikett scannen: Die Kamera öffnet sich, jede erkannte Tüte wird sofort ausgelagert, mit „Rückgängig“.
+- Unter Scannen gibt es denselben Kamera-Scanner.
+
+## 2.41.0 – 25.12.2026
+- Sprachassistent mit KI: Der Preis kommt bei Tüten mit Gewicht automatisch aufs Etikett. Fehlt der Kilopreis, fragt er nach. Bei Rohware nie.
+- Anleitung ergänzt: „Wildkammer KI“ als bevorzugten Assistenten festlegen.
+
+## 2.40.1 – 25.12.2026
+- Sprache: „rewild“ und „Reh Wild“ werden als Reh erkannt.
+
+## 2.40.0 – 25.12.2026
+- Neues Werkzeug „Fleischetikett drucken“ für den KI-Sprachassistenten, mit Rückfragen bei fehlendem Gewicht oder Kilopreis.
+- Neues Werkzeug „Kilopreise anzeigen“. „Kilopreis Fleisch“ löscht einen Preis nur noch ausdrücklich.
+- Neue Seite Mehr → Sprachassistent mit KI: Einrichtung und Anweisungstext zum Kopieren.
+
+## 2.39.0 – 25.12.2026
+- Etikett von Hand: Wildart und Teilstück zum Antippen (häufige zuerst), freie Eingabe bleibt.
+- Etikett von Hand: Der Preis wird vor dem Druck angezeigt und danach bestätigt.
+- Die Tütenseite zeigt, ob ein Preis auf dem Etikett steht.
+
+## 2.38.0 – 21.12.2026
+- Sicherungen in mehreren Ständen (7 Tage, 4 Wochen, 12 Monate), jede geprüft, in /share/wildkammer/sicherungen.
+- Vor jedem Home-Assistant-Backup eine frische, saubere Kopie.
+- Mehr → Sicherung zeigt den Stand. Push-Nachricht, wenn die letzte Sicherung älter als 48 Stunden ist.
+
+## 2.37.0 – 21.12.2026
+- Jahresauswertung unter Auswertung: Kalender- oder Jagdjahr, Vergleich zum Vorjahr, Fleisch je Wildart und Teilstück, Wurst und Honig, Monate, beste Kunden.
+- Datenbank-Änderungen laufen jetzt nummeriert und mit automatischer Sicherung vorher.
+- Verkaufsseiten intern aufgeräumt (ohne sichtbare Änderung).
+
+## 2.36.0 – 09.12.2026
+- Reiter „Vorbestellt“: alle Vorbestellungen zusammen mit Mengen, freiem Bestand und Summe (Fleisch geschätzt).
+
+## 2.35.0 – 08.12.2026
+- Vorbestellungen ändern: Wurst, Honig und Fleischwünsche hinzufügen, ändern, entfernen.
+
+## 2.34.0 – 2.34.2 – 06./07.12.2026
+- Neue Logos „Hübis Wildprodukte“ (modern und klassisch, 50×30 und 50×50) unter Bilder & Aufkleber.
+- Neues App-Symbol: Keiler als Umriss.
+
+## 2.33.0 – 2.33.2 – 06.12.2026
+- Logo-Entwürfe für Etiketten. Das Etikettformat ergibt sich aus der Bildgröße.
+- Mitgelieferte Bilder werden aktualisiert, solange du sie nicht verändert hast.
+
+## 2.32.0 – 2.32.8 – 05./06.12.2026
+- Stückzahl auch für feste Teilstücke.
+- PayPal: Betrag änderbar, Knopf „PayPal öffnen“, Nachricht per WhatsApp oder SMS.
+- Neues App-Symbol mit Wildschwein, Aufkleber „Hübis Jagd“.
+
+## 2.31.0 – 2.31.1 – 05.12.2026
+- Wiegen-Liste mit Rücksprung, Hack mager und durchwachsen.
+- Teilstücke-Übersicht mit Bearbeiten. Sprache: „drucke Etikett 5 mal Schnitzel“.
+
+## 2.30.0 – 2.30.1 – 05.12.2026
+- Eigene Bilder auf dem B1 drucken, hochladen und löschen (Bilder & Aufkleber).
+
+## 2.29.0 – 03.12.2026
+- Port 8099 abgesichert: PIN für Handys, Schlüssel für Home Assistant, Ingress frei.
+
+## 2.28.0 – 2.28.1 – 03.12.2026
+- Etiketten nachdrucken, auch Wurstpackungen. Suche per Nummer.
+- Erinnerungen in Berliner Zeit, nächtliche Datenkopie.
+
+## 2.27.0 – 03.12.2026
+- Vorbestellungen bezahlen. Zu viel bezahlt wird angezeigt.
+
+## 2.26.0 – 2.26.2 – 02.12.2026
+- Wildart „Gemischt“ für verkaufsfertiges Hack. Rohware-Hack ist nicht verkäuflich, Gewicht nachtragen.
+
+## 2.24.0 – 2.25.2 – 29.11.2026
+- Vorbestellungen: zurückstellen, teilweise zurückstellen, von Hand umwandeln. Hinweis und Push bei neuer Ware.
+
+## 2.23.0 – 28.11.2026
+- Etikett von Hand: erneut drucken ohne Neueingabe, letzte Eingaben, zweiter Druckversuch.
+
+Ältere Versionen stehen im Git-Verlauf des Repositorys.
