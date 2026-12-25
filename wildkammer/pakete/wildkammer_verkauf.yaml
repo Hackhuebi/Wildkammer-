@@ -770,7 +770,7 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_fleischpreis:
       alias: Wildkammer Kilopreis Fleisch
-      description: Setzt den Kilopreis für eine Wildart und ein Teilstück. Ein leerer Preis löscht ihn.
+      description: Setzt den Kilopreis für eine Wildart und ein Teilstück (gilt für die ganze Wildart, z. B. Reh, nicht nur Reh Bock). Nur nach ausdrücklicher Bestätigung. Löschen nur mit loeschen=ja.
       mode: queued
       max: 20
       fields:
@@ -786,14 +786,44 @@ wildkammer_verkauf:
           selector: *id001
         preis_kg:
           name: preis_kg
-          description: Euro pro kg
+          description: Euro pro kg, z. B. 18 oder 18,50
+          required: false
+          selector: *id001
+        loeschen:
+          name: loeschen
+          description: ja = Kilopreis löschen statt setzen
+          required: false
+          selector:
+            select:
+              options:
+              - nein
+              - ja
+      sequence:
+      - action: rest_command.wildkammer_verkauf
+        data:
+          aktion: fleischpreis
+          daten: '{{ {''wildart'': wildart | default(''''), ''teil'': teil | default(''''), ''preis_kg'': preis_kg | default(''''), ''loeschen'': loeschen | default('''')} }}'
+        response_variable: antwort
+      - variables:
+          ergebnis: '{{ antwort.content }}'
+      - stop: Fertig
+        response_variable: ergebnis
+    wildkammer_kilopreise:
+      alias: Wildkammer Kilopreise anzeigen
+      description: Zeigt die hinterlegten Kilopreise für Fleisch, optional gefiltert nach Wildart oder Teilstück.
+      mode: queued
+      max: 20
+      fields:
+        suche:
+          name: suche
+          description: z. B. Reh oder Gulasch
           required: false
           selector: *id001
       sequence:
       - action: rest_command.wildkammer_verkauf
         data:
-          aktion: fleischpreis
-          daten: '{{ {''wildart'': wildart | default(''''), ''teil'': teil | default(''''), ''preis_kg'': preis_kg | default('''')} }}'
+          aktion: kilopreise
+          daten: '{{ {''suche'': suche | default('''')} }}'
         response_variable: antwort
       - variables:
           ergebnis: '{{ antwort.content }}'
@@ -844,6 +874,73 @@ wildkammer_verkauf:
         data:
           aktion: jahresauswertung
           daten: '{{ {''jahr'': jahr | default(''''), ''jagdjahr'': jagdjahr | default('''')} }}'
+        response_variable: antwort
+      - variables:
+          ergebnis: '{{ antwort.content }}'
+      - stop: Fertig
+        response_variable: ergebnis
+    wildkammer_fleischetikett:
+      alias: Wildkammer Fleischetikett drucken
+      description: 'Druckt Fleischetiketten auf dem Niimbot und bucht die Tüten ins Lager (wie „Etikett von Hand“). Wildart so übergeben, wie gesagt (Rehwild, Wildschwein … werden erkannt); „Gemischt“ ist eine eigene Wildart für mehrere Wildarten zusammen – bei „gemischtes Reh“ o. ä. nachfragen. Mit preis=ja braucht es gramm und einen hinterlegten Kilopreis: Fehler gewicht_fehlt → nach dem Gewicht fragen; Fehler kein_kilopreis → nach dem Kilopreis fragen, nach Bestätigung mit Wildkammer Kilopreis Fleisch speichern und erneut drucken, oder ohne Preis drucken. Nach dem Druck den Text aus „sagen“ vorlesen. Fehler drucker_fehler: Drucker prüfen lassen, dann Wildkammer Etikett nachdrucken mit der Nummer aus nicht_eingebucht.'
+      mode: queued
+      max: 20
+      fields:
+        wildart:
+          name: wildart
+          description: z. B. Reh, Schwarzwild, Rotwild, Damwild, Gemischt, Ente; auch Reh Bock
+          required: true
+          selector: *id001
+        teil:
+          name: teil
+          description: Teilstück, z. B. Gulasch, Rücken, Keule
+          required: true
+          selector: *id001
+        gramm:
+          name: gramm
+          description: Gewicht in Gramm (1,4 kg = 1400); nötig für den Preis
+          required: false
+          selector:
+            number:
+              min: 1
+              max: 50000
+              mode: box
+        preis:
+          name: preis
+          description: ja = Preis (Kilopreis × Gewicht) aufs Etikett
+          required: false
+          selector:
+            select:
+              options:
+              - nein
+              - ja
+        anzahl:
+          name: anzahl
+          description: Anzahl Etiketten, Standard 1
+          required: false
+          selector:
+            number:
+              min: 1
+              max: 20
+              mode: box
+        stueckzahl:
+          name: stueckzahl
+          description: Stück in der Tüte, z. B. 4 Schnitzel
+          required: false
+          selector:
+            number:
+              min: 1
+              max: 50
+              mode: box
+        datum:
+          name: datum
+          description: leer/heute, JJJJ-MM (nur Monat), JJJJ-MM-TT oder keins
+          required: false
+          selector: *id001
+      sequence:
+      - action: rest_command.wildkammer_verkauf
+        data:
+          aktion: fleischetikett
+          daten: '{{ {''wildart'': wildart | default(''''), ''teil'': teil | default(''''), ''gramm'': gramm | default(''''), ''preis'': preis | default(''''), ''anzahl'': anzahl | default(''''), ''stueckzahl'': stueckzahl | default(''''), ''datum'': datum | default('''')} }}'
         response_variable: antwort
       - variables:
           ergebnis: '{{ antwort.content }}'

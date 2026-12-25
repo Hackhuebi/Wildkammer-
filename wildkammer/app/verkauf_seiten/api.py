@@ -5,6 +5,7 @@ from flask import abort, jsonify, redirect, render_template_string, request, url
 from db import Fehler, code
 import druck
 import erinnerung
+import etikett_hand
 import teile
 import zahlen
 from verkauf import GEMISCHT, KATEGORIEN, Verkauf, euro, wurst_code
@@ -195,6 +196,67 @@ def registrieren(g):
         u = vk.umsatz()
         return {k: (euro(w) if k.endswith("_cent") else w) for k, w in u.items()}
 
+    def _teile_bekannt():
+        return list(dict.fromkeys(teile.STANDARD + [t["name"] for t in vk.teilstuecke()]
+                                  + list(d.haeufigkeit()["teile"])))
+
+    def fleischpreis_api(x):
+        """Kilopreis setzen. Löschen nur ausdrücklich (loeschen=ja), damit ein leerer Aufruf nichts zerstört."""
+        art = etikett_hand.wildart_normal(x.get("wildart")).split(" ")[0]  # Preise gelten je Wildart
+        teil = etikett_hand.teil_normal(x.get("teil"), _teile_bekannt())
+        loeschen = str(x.get("loeschen") or "").strip().lower() in ("ja", "true", "1")
+        if not str(x.get("preis_kg") or "").strip() and not loeschen:
+            raise Fehler("preis_fehlt", hinweis="Euro pro kg angeben; zum Löschen loeschen=ja")
+        vk.fleischpreis_setzen(art, teil, None if loeschen else x.get("preis_kg"))
+        neu = next((p["preis_kg_cent"] for p in vk.fleischpreise() if p["art"] == art and p["teil"] == teil), None)
+        if loeschen:
+            return {"geloescht": f"{art} {teil}"}
+        return {"gespeichert": True, "ware": f"{art} {teil}", "kilopreis": etikett_hand.euro(neu) + "/kg"}
+
+    def kilopreise_api(x):
+        """Hinterlegte Kilopreise, optional gefiltert (z. B. Reh oder Gulasch)."""
+        such = etikett_hand.wildart_normal(x.get("suche")).lower() if str(x.get("suche") or "").strip() else ""
+        liste = [f"{p['art']} {p['teil']}: {etikett_hand.euro(p['preis_kg_cent'])}/kg" for p in vk.fleischpreise()
+                 if not such or such in f"{p['art']} {p['teil']}".lower()]
+        return {"anzahl": len(liste), "kilopreise": liste}
+
+    def fleischetikett_api(x):
+        """Fleischetikett frei drucken (wie „Etikett von Hand“), für den Sprachagenten."""
+        heute = d.uhr().date().isoformat()
+        bekannte = _teile_bekannt()
+        art = etikett_hand.wildart_normal(x.get("wildart"))
+        teil = etikett_hand.teil_normal(x.get("teil"), bekannte)
+        gramm = etikett_hand.ganz(x.get("gramm"))
+        preis = str(x.get("preis") or "").strip().lower() in ("ja", "true", "1", "on", "mit")
+        anzahl = etikett_hand.ganz(x.get("anzahl")) or 1
+        stk = etikett_hand.ganz(x.get("stueckzahl")) or None
+        roh = str(x.get("datum") or "").strip().lower()
+        if roh in ("", "heute"):
+            datum_art, monat, tag = "heute", "", ""
+        elif roh in ("keins", "kein", "ohne"):
+            datum_art, monat, tag = "keins", "", ""
+        elif re.fullmatch(r"\d{4}-\d{2}", roh):
+            datum_art, monat, tag = "monat", roh, ""
+        else:
+            datum_art, monat, tag = "tag", "", roh
+        erg = etikett_hand.drucken(d, vk, app.config.get("DRUCKEN", druck.drucken), art, teil, gramm, preis, anzahl,
+                                   stk, datum_art, monat, tag, heute)
+        kilo = next((p["preis_kg_cent"] for p in vk.fleischpreise()
+                     if p["art"] in (art.split(" ")[0], art) and p["teil"] == teil), None)
+        aus = {"gedruckt": erg["gedruckt"], "etikett": f"{art} – {teil}",
+               "nummern": [code(n) for n in erg["nummern"]],
+               "gewicht": f"{gramm} g" if gramm else "ohne Gewicht",
+               "preis": etikett_hand.euro(erg["preis_cent"]) if erg["preis_cent"] is not None else "ohne Preis",
+               "sagen": etikett_hand.antwort(erg, art, teil, gramm)}
+        if kilo is not None:
+            aus["kilopreis"] = etikett_hand.euro(kilo) + "/kg"
+        if teil not in bekannte:
+            aus["hinweis"] = f"„{teil}“ war bisher kein bekanntes Teilstück."
+        if erg["entwurf"]:
+            aus["fehler"] = "drucker_fehler"
+            aus["nicht_eingebucht"] = code(erg["entwurf"])
+        return aus
+
     def jahresauswertung_api(x):
         from db import gewicht_text
         jagd = str(x.get("jagdjahr", "")).lower() in ("ja", "true", "1", "on")
@@ -264,10 +326,11 @@ def registrieren(g):
         "wurst_entnahme": lambda x: wurst_api(x, "entnahme"),
         "rabatt": lambda x: {"bestellung": kurz(vk.rabatt_setzen(bestellnummer(x), x.get("betrag")))},
         "wurst_preis": produkt_preis_api,
-        "fleischpreis": lambda x: (vk.fleischpreis_setzen(x.get("wildart"), x.get("teil"), x.get("preis_kg")),
-                                   {"gespeichert": True})[1],
+        "fleischpreis": fleischpreis_api,
+        "kilopreise": kilopreise_api,
         "umsatz": umsatz_api,
         "jahresauswertung": jahresauswertung_api,
+        "fleischetikett": fleischetikett_api,
     }
 
     @app.post("/api/verkauf/<aktion>")

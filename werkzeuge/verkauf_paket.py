@@ -202,11 +202,17 @@ WERKZEUGE = [
         Feld('preis', 'Neuer Preis in Euro', True, TEXT),
              ]),
     Werkzeug('fleischpreis', 'fleischpreis', 'Wildkammer Kilopreis Fleisch',
-             'Setzt den Kilopreis für eine Wildart und ein Teilstück. Ein leerer Preis löscht ihn.',
+             'Setzt den Kilopreis für eine Wildart und ein Teilstück (gilt für die ganze Wildart, z. B. Reh, nicht nur Reh Bock). Nur nach ausdrücklicher Bestätigung. Löschen nur mit loeschen=ja.',
              [
         Feld('wildart', 'z. B. Reh oder Schwarzwild', True, TEXT),
         Feld('teil', 'z. B. Rücken', True, TEXT),
-        Feld('preis_kg', 'Euro pro kg', False, TEXT),
+        Feld('preis_kg', 'Euro pro kg, z. B. 18 oder 18,50', False, TEXT),
+        Feld('loeschen', 'ja = Kilopreis löschen statt setzen', False, auswahl(['nein', 'ja'])),
+             ]),
+    Werkzeug('kilopreise', 'kilopreise', 'Wildkammer Kilopreise anzeigen',
+             'Zeigt die hinterlegten Kilopreise für Fleisch, optional gefiltert nach Wildart oder Teilstück.',
+             [
+        Feld('suche', 'z. B. Reh oder Gulasch', False, TEXT),
              ]),
     Werkzeug('umsatz', 'umsatz', 'Wildkammer Umsatz',
              'Gesamtumsatz aller nicht stornierten Bestellungen, davon bezahlt und offen.',
@@ -217,6 +223,17 @@ WERKZEUGE = [
              [
         Feld('jahr', 'Jahr, z. B. 2026; leer = aktuelles Jahr. Beim Jagdjahr das Startjahr (2026 = 1.4.2026–31.3.2027).', False, zahl(2000, 2100)),
         Feld('jagdjahr', 'ja = Jagdjahr 1.4.–31.3. statt Kalenderjahr', False, auswahl(['nein', 'ja'])),
+             ]),
+    Werkzeug('fleischetikett', 'fleischetikett', 'Wildkammer Fleischetikett drucken',
+             'Druckt Fleischetiketten auf dem Niimbot und bucht die Tüten ins Lager (wie „Etikett von Hand“). Wildart so übergeben, wie gesagt (Rehwild, Wildschwein … werden erkannt); „Gemischt“ ist eine eigene Wildart für mehrere Wildarten zusammen – bei „gemischtes Reh“ o. ä. nachfragen. Mit preis=ja braucht es gramm und einen hinterlegten Kilopreis: Fehler gewicht_fehlt → nach dem Gewicht fragen; Fehler kein_kilopreis → nach dem Kilopreis fragen, nach Bestätigung mit Wildkammer Kilopreis Fleisch speichern und erneut drucken, oder ohne Preis drucken. Nach dem Druck den Text aus „sagen“ vorlesen. Fehler drucker_fehler: Drucker prüfen lassen, dann Wildkammer Etikett nachdrucken mit der Nummer aus nicht_eingebucht.',
+             [
+        Feld('wildart', 'z. B. Reh, Schwarzwild, Rotwild, Damwild, Gemischt, Ente; auch Reh Bock', True, TEXT),
+        Feld('teil', 'Teilstück, z. B. Gulasch, Rücken, Keule', True, TEXT),
+        Feld('gramm', 'Gewicht in Gramm (1,4 kg = 1400); nötig für den Preis', False, zahl(1, 50000)),
+        Feld('preis', 'ja = Preis (Kilopreis × Gewicht) aufs Etikett', False, auswahl(['nein', 'ja'])),
+        Feld('anzahl', 'Anzahl Etiketten, Standard 1', False, zahl(1, 20)),
+        Feld('stueckzahl', 'Stück in der Tüte, z. B. 4 Schnitzel', False, zahl(1, 50)),
+        Feld('datum', 'leer/heute, JJJJ-MM (nur Monat), JJJJ-MM-TT oder keins', False, TEXT),
              ]),
 ]
 

@@ -274,3 +274,59 @@ def test_etikett_von_hand_auswahl_und_preis(c):
     assert 'name="art_wahl" value="Ente"' in c.get("/etikett").get_data(as_text=True)
     # Ohne Wildart: Fehler
     assert c.post("/etikett", data={"teil_wahl": "Keule", "datum_art": "heute"}).status_code == 200
+
+
+def test_fleischetikett_per_sprache(c):
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_verkauf import api
+    gedruckt = []
+    c.application.config["DRUCKEN"] = lambda e: gedruckt.append(e) or True
+    # Rehwild wird zu Reh, gulasch zu Gulasch; ohne Preis geht sofort
+    r = api(c, "fleischetikett", wildart="Rehwild", teil="gulasch", gramm="1400")
+    assert r["ok"] and r["etikett"] == "Reh – Gulasch" and r["preis"] == "ohne Preis", r
+    assert r["sagen"] == "Gedruckt: 1 × Reh – Gulasch, 1400 g, ohne Preis." and r["nummern"][0].startswith("W-")
+    # Mit Preis, aber kein Kilopreis: Fehler zum Nachfragen, nichts gedruckt
+    n = len(gedruckt)
+    r = api(c, "fleischetikett", wildart="Reh", teil="Gulasch", gramm="1400", preis="ja")
+    assert not r["ok"] and r["fehler"] == "kein_kilopreis" and r["wildart"] == "Reh" and r["teil"] == "Gulasch"
+    assert "Kilopreis" in r["hinweis"] and len(gedruckt) == n
+    # Mit Preis, ohne Gewicht
+    r = api(c, "fleischetikett", wildart="Reh", teil="Gulasch", preis="ja")
+    assert not r["ok"] and r["fehler"] == "gewicht_fehlt"
+    # Kilopreis setzen, dann klappt es
+    assert api(c, "fleischpreis", wildart="Reh", teil="Gulasch", preis_kg="18")["ok"]
+    r = api(c, "fleischetikett", wildart="Rehbock", teil="Gulasch", gramm="1400.0", preis="ja", anzahl="2")
+    assert r["ok"] and r["gedruckt"] == 2 and r["preis"] == "25,20 €" and r["kilopreis"] == "18,00 €/kg", r
+    assert gedruckt[-1]["art"] == "Reh Bock" and gedruckt[-1]["preis_text"] == "25,20 €"
+    # Gemischt, Monat als Datum, unbekanntes Teilstück wird gemeldet
+    r = api(c, "fleischetikett", wildart="gemischt", teil="Schinkenspeck", datum="2026-10")
+    assert r["ok"] and r["etikett"] == "Gemischt – Schinkenspeck" and "bisher kein bekanntes" in r["hinweis"]
+    assert gedruckt[-1]["datum"] == "10/2026"
+    # Druckerfehler: Rückmeldung mit Nummer, die nicht eingebucht ist
+    c.application.config["DRUCKEN"] = lambda e: False
+    r = api(c, "fleischetikett", wildart="Wildschwein", teil="Keule")
+    assert r["ok"] and r["gedruckt"] == 0 and r["fehler"] == "drucker_fehler" and r["nicht_eingebucht"].startswith("W-")
+    assert "nicht eingebucht" in r["sagen"] and r["etikett"] == "Schwarzwild – Keule"
+
+
+def test_seite_sprachassistent_ki(c):
+    html = c.get("/sprache/ki").get_data(as_text=True)
+    assert "Wildkammer Fleischetikett drucken" in html and "Text kopieren" in html and "kein_kilopreis" in html
+    assert "Sprachassistent mit KI" in c.get("/mehr").get_data(as_text=True)
+
+
+def test_kilopreis_per_sprache_sicher(c):
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_verkauf import api
+    r = api(c, "fleischpreis", wildart="Rehwild", teil="gulasch", preis_kg="18,50")
+    assert r["ok"] and r["ware"] == "Reh Gulasch" and r["kilopreis"] == "18,50 €/kg", r
+    # Leer heißt nicht mehr löschen
+    r = api(c, "fleischpreis", wildart="Reh", teil="Gulasch")
+    assert not r["ok"] and r["fehler"] == "preis_fehlt"
+    assert api(c, "kilopreise", suche="Reh")["kilopreise"] == ["Reh Gulasch: 18,50 €/kg"]
+    assert api(c, "fleischpreis", wildart="Reh", teil="Gulasch", loeschen="ja")["geloescht"] == "Reh Gulasch"
+    assert api(c, "kilopreise")["anzahl"] == 0

@@ -1,0 +1,50 @@
+<p style="margin:0 4px 14px">Mit einem KI-Gesprächsagenten (Claude) in Assist kannst du frei sprechen, zum Beispiel
+„Drucke ein Etikett Rehgulasch, 1400 Gramm, mit Preis“. Fehlt etwas, fragt der Assistent nach. Deine festen Sprachbefehle
+(„Rücken 850“) laufen weiter ohne KI und ohne Kosten.</p>
+
+<h2>Einrichten in Home Assistant</h2>
+<div class="karte"><ol class="schritte">
+  <li><b>API-Schlüssel holen:</b> auf <span class="mono">console.anthropic.com</span> einen Schlüssel anlegen und dort ein
+    monatliches Ausgabenlimit setzen. Die Nutzung kostet je Anfrage, Nabu Casa deckt das nicht ab.</li>
+  <li><b>Integration:</b> Einstellungen → Geräte &amp; Dienste → Integration hinzufügen → <b>Anthropic</b> → Schlüssel einfügen.</li>
+  <li><b>Gesprächsagent:</b> bei der Integration einen Gesprächsagenten hinzufügen. Modell: ein schnelles Haiku-Modell;
+    versteht er dich zu oft falsch, ein Sonnet-Modell. Unter „Anweisungen“ den Text unten einfügen und den Zugriff auf
+    Home Assistant (Assist) einschalten.</li>
+  <li><b>Assistent:</b> Einstellungen → Sprachassistenten → Assistent hinzufügen, Name „Wildkammer KI“, Sprache Deutsch,
+    Gesprächsagent: der Claude-Agent, Spracherkennung und Sprachausgabe: Home Assistant Cloud.
+    <b>„Befehle bevorzugt lokal verarbeiten“ eingeschaltet lassen.</b></li>
+  <li><b>Freigabe:</b> unter Sprachassistenten → Freigeben müssen die Skripte „Wildkammer …“ freigegeben sein,
+    vor allem „Wildkammer Fleischetikett drucken“ und „Wildkammer Kilopreis Fleisch“.</li>
+  <li><b>Handy:</b> in der Home-Assistant-App Assist öffnen und oben „Wildkammer KI“ wählen.</li>
+</ol></div>
+
+<h2>Anweisungen für den Agenten</h2>
+<div class="karte">
+  <textarea id="anweisung" readonly rows="14" style="width:100%;font-size:14px;line-height:1.45">{{ anweisung }}</textarea>
+  <button class="gross" id="kopieren" type="button" style="margin-top:10px">Text kopieren</button>
+  <p class="leise" id="kopiert" style="margin:8px 0 0" aria-live="polite"></p>
+</div>
+<script>
+document.getElementById("kopieren").addEventListener("click", function () {
+  var t = document.getElementById("anweisung"), hinweis = document.getElementById("kopiert");
+  function fertig() { hinweis.textContent = "Kopiert – in Home Assistant bei „Anweisungen“ einfügen."; }
+  function alt() {  // ohne HTTPS gibt es die Zwischenablage-Schnittstelle nicht
+    t.removeAttribute("readonly"); t.focus(); t.select(); t.setSelectionRange(0, t.value.length);
+    var ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+    t.setAttribute("readonly", ""); t.blur();
+    hinweis.textContent = ok ? "Kopiert – in Home Assistant bei „Anweisungen“ einfügen." : "Bitte den Text markieren und kopieren.";
+  }
+  if (window.isSecureContext && navigator.clipboard) navigator.clipboard.writeText(t.value).then(fertig, alt); else alt();
+});
+</script>
+
+<h2>So klingt das</h2>
+<div class="karte"><ul class="beispiele">
+  <li>„Drucke ein Etikett Rehgulasch, 1400 Gramm, mit Preis.“</li>
+  <li>„Zwei Etiketten Wildschwein Keule, je 1,2 Kilo.“</li>
+  <li>„Etikett gemischtes Gulasch vom Oktober.“</li>
+  <li>„Was kostet Rehrücken pro Kilo?“</li>
+  <li>„Was ist von Schwarzwild noch frei?“</li>
+</ul>
+<p class="leise" style="margin:10px 0 0">Fehlt der Kilopreis, fragt der Assistent „Wie viel pro Kilo?“, liest ihn zur
+Bestätigung vor und speichert ihn erst nach deinem Ja.</p></div>

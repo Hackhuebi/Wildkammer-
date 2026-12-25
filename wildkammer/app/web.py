@@ -15,6 +15,7 @@ import bilder
 import druck
 import zugang
 from verkauf import ist_rohware
+import etikett_hand
 import teile
 import zahlen
 from db import Datenbank, Fehler, code
@@ -109,6 +110,9 @@ details summary { min-height:44px; display:flex; align-items:center; }
 .wahl input { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
 .wahl label:has(input:checked) { background:var(--akzent); border-color:var(--akzent); color:var(--akzent-text); font-weight:700; }
 .wahl label:has(input:focus-visible) { outline:2px solid var(--akzent); outline-offset:2px; }
+ol.schritte { margin:0; padding-left:1.3em; } ol.schritte li { margin:10px 0; line-height:1.45; }
+ul.beispiele { margin:0; padding-left:1.1em; } ul.beispiele li { margin:6px 0; }
+.mono { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:.92em; }
 .feldname { font-size:.82rem; font-weight:600; color:var(--leise); margin:14px 0 0; }
 .preiszeile { margin:6px 0 0 32px; font-size:.9rem; }
 .marke { display:inline-block; padding:2px 8px; border-radius:20px; font-size:.75rem; font-weight:700;
@@ -149,6 +153,7 @@ SYMBOLE = {
     "kunden": _symbol('<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.4c1.7.6 2.7 2.2 3 4.6"/>'),
     "scannen": _symbol('<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M8 9v6M11 9v6M14 9v6M17 9v6"/>'),
     "auswertung": _symbol('<path d="M4 20h16"/><rect x="5.5" y="12" width="3" height="6" rx=".8"/><rect x="10.5" y="7" width="3" height="11" rx=".8"/><rect x="15.5" y="9.5" width="3" height="8.5" rx=".8"/>'),
+    "mikro": _symbol('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
     "glocke": _symbol('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
     "preise": _symbol('<path d="M3.5 12.5 11 5h7.5v7.5L11 20z"/><circle cx="15" cy="9" r="1.4"/>'),
     "bild": _symbol('<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 17"/>'),
@@ -464,6 +469,7 @@ def erstelle_app(pfad, uhr=None):
   <li><a href="{{ url_for('teilstuecke') }}">{{ symbole.fleisch|safe }}Teilstücke</a></li>
   <li><a href="{{ url_for('bilder_seite') }}">{{ symbole.bild|safe }}Bilder &amp; Aufkleber</a></li>
   <li><a href="{{ url_for('preise') }}">{{ symbole.preise|safe }}Kilopreise Fleisch</a></li>
+  <li><a href="{{ url_for('sprache_ki') }}">{{ symbole.mikro|safe }}Sprachassistent mit KI</a></li>
   <li><a href="{{ url_for('sicherung') }}">{{ symbole.sicherung|safe }}Sicherung</a></li>
   <li><a href="{{ url_for('zugang_seite') }}">{{ symbole.sicherung|safe }}Zugang &amp; PIN</a></li>
 </ul></div>
@@ -1002,49 +1008,40 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             anzahl = _ganz(w["anzahl"]) or 1
             stk = _ganz(w["stueckzahl"])
             w["datum_art"] = w["datum_art"] or ("tag" if w["datum"] else "heute")
-            if not 0 < len(art) <= 24:
-                fehler = "Bitte eine Wildart eintragen (höchstens 24 Zeichen)."
-            elif not 0 < len(teil) <= 18:
-                fehler = "Bitte ein Teilstück eintragen (höchstens 18 Zeichen)."
-            elif w["datum_art"] == "monat" and (not re.fullmatch(r"\d{4}-\d{2}", w["monat"])
-                                                 or not "2000-01" <= w["monat"] <= heute[:7]):
-                fehler = "Bitte Monat und Jahr wählen, nicht in der Zukunft."
-            elif w["datum_art"] == "tag" and (not re.fullmatch(r"\d{4}-\d{2}-\d{2}", w["datum"])
-                                               or not "2000-01-01" <= w["datum"] <= heute):
-                fehler = "Bitte einen Tag wählen, nicht in der Zukunft."
-            elif w["datum_art"] not in ("heute", "monat", "tag", "keins"):
-                fehler = "Bitte wählen, welches Datum aufs Etikett soll."
-            elif w["preis"] and not gramm:
-                fehler = "Für den Preis brauche ich das Gewicht."
-            elif w["preis"] and (vk_preis := (app.config["VERKAUF"].tuetenpreis(art, teil, gramm)
-                                               if app.config.get("VERKAUF") else None)) is None:
-                fehler = f"Für {art} – {teil} ist kein Kilopreis hinterlegt (Mehr → Kilopreise Fleisch)."
-            elif w["gramm"] and not 0 < gramm <= 50000:
-                fehler = "Das Gewicht muss zwischen 1 und 50000 Gramm liegen."
-            elif w["stueckzahl"] and not 1 <= stk <= 50:
-                fehler = "Stück in der Tüte: 1 bis 50."
-            elif not 1 <= anzahl <= 20:
-                fehler = "Bitte 1 bis 20 Etiketten."
+            texte = {
+                "wildart_fehlt": "Bitte eine Wildart eintragen (höchstens 24 Zeichen).",
+                "teil_fehlt": "Bitte ein Teilstück eintragen (höchstens 18 Zeichen).",
+                "monat_ungueltig": "Bitte Monat und Jahr wählen, nicht in der Zukunft.",
+                "tag_ungueltig": "Bitte einen Tag wählen, nicht in der Zukunft.",
+                "datum_ungueltig": "Bitte wählen, welches Datum aufs Etikett soll.",
+                "gewicht_fehlt": "Für den Preis brauche ich das Gewicht.",
+                "kein_kilopreis": f"Für {art} – {teil} ist kein Kilopreis hinterlegt (Mehr → Kilopreise Fleisch).",
+                "gewicht_ungueltig": "Das Gewicht muss zwischen 1 und 50000 Gramm liegen.",
+                "stueckzahl_ungueltig": "Stück in der Tüte: 1 bis 50.",
+                "anzahl_ungueltig": "Bitte 1 bis 20 Etiketten.",
+            }
+            try:
+                if w["gramm"] and not gramm:
+                    raise Fehler("gewicht_ungueltig")
+                if w["stueckzahl"] and not stk:
+                    raise Fehler("stueckzahl_ungueltig")
+                etikett_hand.pruefen(vk, art, teil, gramm, bool(w["preis"]), anzahl, stk, w["datum_art"], w["monat"],
+                                     w["datum"], heute)
+            except Fehler as f:
+                fehler = texte.get(f.kennwort, f.kennwort)
             else:
                 _eingabe_merken(vk, dict(w, art=art, teil=teil))
-                sid = d.stueck_von_hand(art)
-                fertig = 0
-                for _ in range(anzahl):
-                    datum = {"monat": w["monat"] + "-01", "tag": w["datum"]}.get(w["datum_art"], heute)
-                    e = d.anlegen_von_hand(sid, art, teil, datum, gramm or None, stk if stk > 1 else None,
-                                           "tag" if w["datum_art"] == "heute" else w["datum_art"],
-                                           vk_preis if w["preis"] else None)
-                    if not _drucken(e):
-                        break
-                    d.gedruckt(int(e["nummer"]))
-                    fertig += 1
-                if fertig == anzahl:
+                erg = etikett_hand.drucken(d, vk, _drucken, art, teil, gramm, bool(w["preis"]), anzahl, stk,
+                                           w["datum_art"], w["monat"], w["datum"], heute)
+                fertig = erg["gedruckt"]
+                if not erg["entwurf"]:
                     m = (f"{fertig} {'Etikett' if fertig == 1 else 'Etiketten'} {art} – {teil} gedruckt und eingebucht, "
-                         + (f"mit Preis {vk_preis / 100:.2f} €.".replace(".", ",", 1) if w["preis"] else "ohne Preis."))
+                         + (f"mit Preis {etikett_hand.euro(erg['preis_cent'])}." if erg["preis_cent"] is not None
+                            else "ohne Preis."))
                     return redirect(url_for("etikett_von_hand", v=0, m=m), 303)
                 m = ("Der Drucker hat nicht gedruckt." if not fertig else
                      f"{fertig} von {anzahl} gedruckt, beim nächsten kam ein Fehler.")
-                return redirect(url_for("etikett_von_hand", nicht=e["nummer"], rest=anzahl - fertig - 1 or None,
+                return redirect(url_for("etikett_von_hand", nicht=erg["entwurf"], rest=erg["rest"] or None,
                                         v=0, m=m), 303)
         nicht = None
         if request.method == "GET" and _ganz(request.args.get("nicht")):
@@ -1113,6 +1110,15 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             "﻿" + puffer.getvalue(), mimetype="text/csv; charset=utf-8",
             headers={"Content-Disposition": "attachment; filename=wildkammer.csv"},
         )
+
+    @app.get("/sprache/ki")
+    def sprache_ki():
+        ordner = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
+        with open(os.path.join(ordner, "sprache_ki.html"), encoding="utf-8") as f:
+            vorlage = RAHMEN + f.read() + ENDE
+        with open(os.path.join(ordner, "ki_anweisung.txt"), encoding="utf-8") as f:
+            anweisung = f.read().strip()
+        return render_template_string(vorlage, titel="Sprachassistent mit KI", anweisung=anweisung, **kontext)
 
     @app.get("/sicherung")
     def sicherung():

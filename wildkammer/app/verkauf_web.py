@@ -11,6 +11,15 @@ import zahlen
 from verkauf import GEMISCHT, KATEGORIEN, Verkauf, euro, wurst_code
 
 FEHLERTEXT = {
+    "wildart_fehlt": "Wildart fehlt",
+    "teil_fehlt": "Teilstück fehlt",
+    "gewicht_fehlt": "Für den Preis fehlt das Gewicht",
+    "kein_kilopreis": "Kein Kilopreis hinterlegt",
+    "gewicht_ungueltig": "Gewicht ungültig",
+    "anzahl_ungueltig": "Anzahl ungültig",
+    "stueckzahl_ungueltig": "Stückzahl ungültig",
+    "monat_ungueltig": "Monat ungültig",
+    "tag_ungueltig": "Tag ungültig",
     "jahr_ungueltig": "Jahr ungültig",
     "bestand_nicht_ausreichend": "Nicht genug frei im Lager",
     "kunde_unklar": "Kunde nicht eindeutig",
