@@ -330,3 +330,8 @@ def test_kilopreis_per_sprache_sicher(c):
     assert api(c, "kilopreise", suche="Reh")["kilopreise"] == ["Reh Gulasch: 18,50 €/kg"]
     assert api(c, "fleischpreis", wildart="Reh", teil="Gulasch", loeschen="ja")["geloescht"] == "Reh Gulasch"
     assert api(c, "kilopreise")["anzahl"] == 0
+
+
+def test_spracherkennung_verhoert_rehwild():
+    import etikett_hand
+    assert etikett_hand.wildart_normal("rewild") == "Reh" and etikett_hand.wildart_normal("Reh Wild") == "Reh"

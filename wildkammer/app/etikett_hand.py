@@ -10,7 +10,7 @@ from db import Fehler, code
 
 # Was man so sagt -> Wildart in der Wildkammer (Kilopreise gelten je Wildart)
 WILDART_SYNONYME = {
-    "reh": "Reh", "rehwild": "Reh", "rehbock": "Reh Bock", "ricke": "Reh Ricke", "kitz": "Reh Kitz",
+    "reh": "Reh", "rehwild": "Reh", "reh wild": "Reh", "rewild": "Reh", "re wild": "Reh", "rehbock": "Reh Bock", "ricke": "Reh Ricke", "kitz": "Reh Kitz",
     "schwarzwild": "Schwarzwild", "wildschwein": "Schwarzwild", "sau": "Schwarzwild", "keiler": "Schwarzwild Keiler",
     "bache": "Schwarzwild Bache", "frischling": "Schwarzwild Frischling", "überläufer": "Schwarzwild Überläufer",
     "rotwild": "Rotwild", "hirsch": "Rotwild", "rothirsch": "Rotwild",
