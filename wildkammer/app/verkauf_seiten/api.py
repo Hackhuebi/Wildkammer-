@@ -8,7 +8,7 @@ import erinnerung
 import etikett_hand
 import teile
 import zahlen
-from verkauf import GEMISCHT, KATEGORIEN, Verkauf, euro, wurst_code
+from verkauf import GEMISCHT, KATEGORIEN, Verkauf, euro, ist_rohware, wurst_code
 from verkauf_web import FEHLERTEXT, TEXT_STATUS, kurz  # noqa: F401
 
 
@@ -227,7 +227,15 @@ def registrieren(g):
         art = etikett_hand.wildart_normal(x.get("wildart"))
         teil = etikett_hand.teil_normal(x.get("teil"), bekannte)
         gramm = etikett_hand.ganz(x.get("gramm"))
-        preis = str(x.get("preis") or "").strip().lower() in ("ja", "true", "1", "on", "mit")
+        # Preis: ja / nein / automatisch (Standard). Automatisch heißt: mit Gewicht und keine Rohware -> mit Preis;
+        # fehlt dann der Kilopreis, kommt kein_kilopreis zurück und der Agent fragt nach.
+        wahl = str(x.get("preis") or "").strip().lower()
+        if wahl in ("ja", "true", "1", "on", "mit"):
+            preis = True
+        elif wahl in ("nein", "false", "0", "off", "ohne"):
+            preis = False
+        else:
+            preis = bool(gramm) and not ist_rohware(art, teil)
         anzahl = etikett_hand.ganz(x.get("anzahl")) or 1
         stk = etikett_hand.ganz(x.get("stueckzahl")) or None
         roh = str(x.get("datum") or "").strip().lower()

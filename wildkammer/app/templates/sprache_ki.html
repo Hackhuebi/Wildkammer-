@@ -15,7 +15,10 @@
     <b>„Befehle bevorzugt lokal verarbeiten“ eingeschaltet lassen.</b></li>
   <li><b>Freigabe:</b> unter Sprachassistenten → Freigeben müssen die Skripte „Wildkammer …“ freigegeben sein,
     vor allem „Wildkammer Fleischetikett drucken“ und „Wildkammer Kilopreis Fleisch“.</li>
-  <li><b>Handy:</b> in der Home-Assistant-App Assist öffnen und oben „Wildkammer KI“ wählen.</li>
+  <li><b>Als Standard festlegen:</b> unter Sprachassistenten bei „Wildkammer KI“ über ⋮ „Als bevorzugt festlegen“.
+    Dann nutzen Assist auf iPhone und Android ihn ohne Umschalten: Bekannte Sätze wie „Rücken 850“ laufen weiter
+    lokal und kostenlos, nur der Rest geht an Claude. Auf Android zusätzlich in der Home-Assistant-App bei
+    den Assist-Einstellungen prüfen, dass dort kein anderer Assistent fest eingestellt ist.</li>
 </ol></div>
 
 <h2>Anweisungen für den Agenten</h2>
@@ -40,7 +43,7 @@ document.getElementById("kopieren").addEventListener("click", function () {
 
 <h2>So klingt das</h2>
 <div class="karte"><ul class="beispiele">
-  <li>„Drucke ein Etikett Rehgulasch, 1400 Gramm, mit Preis.“</li>
+  <li>„Drucke ein Etikett Rehgulasch, 1400 Gramm.“ (Preis kommt automatisch)</li>
   <li>„Zwei Etiketten Wildschwein Keule, je 1,2 Kilo.“</li>
   <li>„Etikett gemischtes Gulasch vom Oktober.“</li>
   <li>„Was kostet Rehrücken pro Kilo?“</li>

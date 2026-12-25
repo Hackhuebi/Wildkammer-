@@ -68,9 +68,9 @@ def pruefen(vk, art, teil, gramm=None, preis=False, anzahl=1, stueckzahl=None, d
     cent = vk.tuetenpreis(art, teil, gramm) if vk else None
     if cent is None:
         raise Fehler("kein_kilopreis", wildart=art.split(" ")[0], teil=teil,
-                     hinweis=f"Für {art.split(' ')[0]} {teil} ist kein Kilopreis hinterlegt. Nach dem Kilopreis fragen, "
-                             "nach Bestätigung mit dem Werkzeug Kilopreis Fleisch speichern und dann erneut drucken – "
-                             "oder ohne Preis drucken.")
+                     hinweis=f"Für {art.split(' ')[0]} {teil} ist kein Kilopreis hinterlegt. Fragen: „Wie viel Euro pro "
+                             "Kilo? Oder ohne Preis drucken?“ Kilopreis nach Bestätigung mit dem Werkzeug Kilopreis Fleisch "
+                             "speichern und erneut drucken, sonst mit preis=nein drucken.")
     return cent
 
 

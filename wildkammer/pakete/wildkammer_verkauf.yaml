@@ -881,7 +881,7 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_fleischetikett:
       alias: Wildkammer Fleischetikett drucken
-      description: 'Druckt Fleischetiketten auf dem Niimbot und bucht die Tüten ins Lager (wie „Etikett von Hand“). Wildart so übergeben, wie gesagt (Rehwild, Wildschwein … werden erkannt); „Gemischt“ ist eine eigene Wildart für mehrere Wildarten zusammen – bei „gemischtes Reh“ o. ä. nachfragen. Mit preis=ja braucht es gramm und einen hinterlegten Kilopreis: Fehler gewicht_fehlt → nach dem Gewicht fragen; Fehler kein_kilopreis → nach dem Kilopreis fragen, nach Bestätigung mit Wildkammer Kilopreis Fleisch speichern und erneut drucken, oder ohne Preis drucken. Nach dem Druck den Text aus „sagen“ vorlesen. Fehler drucker_fehler: Drucker prüfen lassen, dann Wildkammer Etikett nachdrucken mit der Nummer aus nicht_eingebucht.'
+      description: 'Druckt Fleischetiketten auf dem Niimbot und bucht die Tüten ins Lager (wie „Etikett von Hand“). Wildart so übergeben, wie gesagt (Rehwild, Wildschwein … werden erkannt); „Gemischt“ ist eine eigene Wildart für mehrere Wildarten zusammen – bei „gemischtes Reh“ o. ä. nachfragen. Preis: ohne Angabe automatisch – mit Gewicht kommt der Preis (Kilopreis × Gewicht) aufs Etikett, außer bei Rohware; preis=nein nur, wenn Julius ohne Preis sagt. Fehler kein_kilopreis → fragen „Wie viel Euro pro Kilo? Oder ohne Preis drucken?“, Kilopreis nach Bestätigung mit Wildkammer Kilopreis Fleisch speichern und erneut drucken; Fehler gewicht_fehlt (nur bei preis=ja) → nach den Gramm fragen. Nach dem Druck den Text aus „sagen“ vorlesen. Fehler drucker_fehler: Drucker prüfen lassen, dann Wildkammer Etikett nachdrucken mit der Nummer aus nicht_eingebucht.'
       mode: queued
       max: 20
       fields:
@@ -906,11 +906,12 @@ wildkammer_verkauf:
               mode: box
         preis:
           name: preis
-          description: ja = Preis (Kilopreis × Gewicht) aufs Etikett
+          description: 'leer = automatisch (mit Gewicht: mit Preis); nein = ohne Preis; ja = Preis erzwingen'
           required: false
           selector:
             select:
               options:
+              - automatisch
               - nein
               - ja
         anzahl:

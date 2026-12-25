@@ -283,8 +283,8 @@ def test_fleischetikett_per_sprache(c):
     from test_verkauf import api
     gedruckt = []
     c.application.config["DRUCKEN"] = lambda e: gedruckt.append(e) or True
-    # Rehwild wird zu Reh, gulasch zu Gulasch; ohne Preis geht sofort
-    r = api(c, "fleischetikett", wildart="Rehwild", teil="gulasch", gramm="1400")
+    # Rehwild wird zu Reh, gulasch zu Gulasch; ausdrücklich ohne Preis geht sofort
+    r = api(c, "fleischetikett", wildart="Rehwild", teil="gulasch", gramm="1400", preis="nein")
     assert r["ok"] and r["etikett"] == "Reh – Gulasch" and r["preis"] == "ohne Preis", r
     assert r["sagen"] == "Gedruckt: 1 × Reh – Gulasch, 1400 g, ohne Preis." and r["nummern"][0].startswith("W-")
     # Mit Preis, aber kein Kilopreis: Fehler zum Nachfragen, nichts gedruckt
@@ -335,3 +335,26 @@ def test_kilopreis_per_sprache_sicher(c):
 def test_spracherkennung_verhoert_rehwild():
     import etikett_hand
     assert etikett_hand.wildart_normal("rewild") == "Reh" and etikett_hand.wildart_normal("Reh Wild") == "Reh"
+
+
+
+def test_fleischetikett_preis_automatisch(c):
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_verkauf import api
+    gedruckt = []
+    c.application.config["DRUCKEN"] = lambda e: gedruckt.append(e) or True
+    # Mit Gewicht, ohne Kilopreis: Rückfrage statt still ohne Preis
+    r = api(c, "fleischetikett", wildart="Reh", teil="Gulasch", gramm="550")
+    assert not r["ok"] and r["fehler"] == "kein_kilopreis" and "Wie viel Euro pro Kilo" in r["hinweis"] and not gedruckt
+    api(c, "fleischpreis", wildart="Reh", teil="Gulasch", preis_kg="20")
+    r = api(c, "fleischetikett", wildart="Reh", teil="Gulasch", gramm="550")
+    assert r["ok"] and r["preis"] == "11,00 €", r
+    # Ohne Gewicht: ohne Preis, keine Rückfrage
+    assert api(c, "fleischetikett", wildart="Reh", teil="Gulasch")["preis"] == "ohne Preis"
+    # Rohware (Hack für die Wurst): nie automatisch mit Preis
+    r = api(c, "fleischetikett", wildart="Schwarzwild", teil="Hack", gramm="3000")
+    assert r["ok"] and r["preis"] == "ohne Preis", r
+    # Ausdrücklich ohne Preis
+    assert api(c, "fleischetikett", wildart="Reh", teil="Gulasch", gramm="550", preis="nein")["preis"] == "ohne Preis"
