@@ -18,7 +18,7 @@
 <style>
 .scan_rahmen { position:relative; border-radius:14px; overflow:hidden; background:#000; aspect-ratio:1/1; margin-top:12px; }
 .scan_rahmen video { width:100%; height:100%; object-fit:cover; display:block; }
-.scan_ziel { position:absolute; inset:18%; border:3px solid var(--akzent); border-radius:16px; box-shadow:0 0 0 9999px rgba(0,0,0,.35); }
+.scan_ziel { position:absolute; inset:18%; border:3px solid var(--akzent); border-radius:16px; box-shadow:0 0 0 9999px rgba(0,0,0,.35); transition:background .15s; }
 .scan_liste { list-style:none; margin:10px 0 0; padding:0; }
 .scan_liste li { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--linie); }
 .scan_liste li:first-child { border-top:0; }
@@ -40,7 +40,15 @@
       ctx = leinwand.getContext("2d", { willReadFrequently: true }), detektor = null;
   try { if ("BarcodeDetector" in window) detektor = new BarcodeDetector({ formats: ["qr_code"] }); } catch (e) {}
 
+  var IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  function blitz(gut) {
+    var r = document.querySelector(".scan_ziel"); if (!r) return;
+    r.style.borderColor = gut ? "var(--akzent)" : "var(--warn)"; r.style.background = gut ? "rgba(80,200,120,.35)" : "rgba(220,80,60,.35)";
+    setTimeout(function () { r.style.borderColor = ""; r.style.background = ""; }, 450);
+  }
   function piep(gut) {
+    blitz(gut);
+    if (IOS && strom) return;   // Ton während laufender Kamera kann auf dem iPhone das Bild einfrieren
     try {
       ton = ton || new (window.AudioContext || window.webkitAudioContext)();
       var o = ton.createOscillator(), g = ton.createGain();
@@ -86,7 +94,7 @@
     var daten = new FormData(); daten.append("eingabe", text);
     fetch(AUS, { method: "POST", body: daten, credentials: "same-origin" })
       .then(function (x) { return x.json(); })
-      .then(function (r) { piep(r.ok && r.ausgelagert); zeile(r); })
+      .then(function (r) { piep(r.ok && r.ausgelagert); zeile(r); if (strom && video.paused) video.play().catch(function () {}); })
       .catch(function () { piep(false); zeile({ ok: false, titel: "Keine Verbindung", meldung: "Nochmal versuchen." }); });
   }
 
@@ -109,10 +117,25 @@
 
   // Live: Kamera läuft, jedes erkannte Etikett wird ausgelagert
   var runde = 0;
+  var letzteZeit = -1, stehtSeit = 0, aktuelleKamera = null;
+  function waechter() {
+    // Bleibt das Kamerabild stehen (iPhone nach Ton/Sperre, Track stumm), erst play(), dann Neustart der Kamera.
+    var t = video.currentTime, jetzt = Date.now(), spur = strom && strom.getVideoTracks()[0];
+    if (spur && (spur.readyState === "ended")) { neustart("Kamera war aus"); return true; }
+    if (t !== letzteZeit) { letzteZeit = t; stehtSeit = jetzt; return false; }
+    if (jetzt - stehtSeit > 1200 && video.paused) { video.play().catch(function () {}); }
+    if (jetzt - stehtSeit > 2500) { neustart("Bild stand"); return true; }
+    return false;
+  }
+  function neustart(grund) {
+    stehtSeit = Date.now(); letzteZeit = -1;
+    melden("Kamera neu gestartet (" + grund + ") …");
+    liveStart(aktuelleKamera || undefined);
+  }
   function schleife() {
     if (!strom) { laeuft = false; return; }
     if (!window.jsQR && !detektor) { melden("Scanner wird geladen …"); setTimeout(schleife, 300); return; }
-    try { suchen(); } catch (e) { melden("Lesefehler, suche weiter …"); }
+    try { if (!waechter()) suchen(); } catch (e) { melden("Lesefehler, suche weiter …"); }
     setTimeout(schleife, 140);
   }
   function suchen() {
@@ -149,6 +172,9 @@
       .then(function (s) {
         strom = s; video.srcObject = s; video.play(); liveBox.hidden = false; los.hidden = true;
         var spur = s.getVideoTracks()[0]; spurName = spur.label || "";
+        aktuelleKamera = deviceId || (spur.getSettings ? spur.getSettings().deviceId : null) || null;
+        stehtSeit = Date.now(); letzteZeit = -1;
+        spur.addEventListener("ended", function () { if (strom === s) neustart("Kamera beendet"); });
         hinweis.textContent = "Etikett ruhig in den Rahmen halten, etwa eine Handbreit entfernt. Jede erkannte Tüte wird sofort ausgelagert.";
         try {
           var fk = spur.getCapabilities ? spur.getCapabilities() : {}, extra = {};

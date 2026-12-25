@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.42.4 – 25.12.2026
+- Scanner: Bleibt das Kamerabild nach dem ersten Treffer stehen, startet die Kamera von selbst neu – das zweite Etikett wird wieder erkannt.
+- Scanner: Auf dem iPhone kein Piepton mehr bei laufender Kamera (kann dort das Bild einfrieren); stattdessen blinkt der Rahmen grün.
+
 ## 2.42.3 – 25.12.2026
 - Änderungsprotokoll: Home Assistant zeigt beim Update jetzt, was neu ist.
 
