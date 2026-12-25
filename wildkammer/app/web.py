@@ -269,6 +269,7 @@ TUETE = RAHMEN + """
   <form method="post" action="{{ url_for('tuete_ein', nummer=p.id) }}"><button class="neben gross">Zurück ins Lager</button></form>
   {% endif %}
 </div>
+{% if p.status == 'raus' and weiter_scannen %}{% include "_scanner.html" %}{% endif %}
 {% if p.status != 'entwurf' %}
 <h2>Gewicht</h2>
 <form class="filter karte" method="post" action="{{ url_for('tuete_gewicht', nummer=p.id) }}">
@@ -395,6 +396,7 @@ LOESCHEN = RAHMEN + """
 """ + ENDE
 
 SCAN = RAHMEN + """
+{% set scanner_knopf = 'Mit Kamera scannen' %}{% include "_scanner.html" %}
 <div class="karte">
   <form method="post" class="filter"><label style="flex:1">Etikett scannen oder Nummer eintippen; die Tüte wird sofort ausgelagert.
     <input name="eingabe" autofocus autocomplete="off" placeholder="W-000123 oder P-000045"></label><button>Auslagern</button></form>
@@ -842,7 +844,8 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         p = _tuete_oder_404(nummer, entwurf_ok=True)
         return render_template_string(
             TUETE, titel=code(nummer), p=p, meldung=request.args.get("m"), rohware=ist_rohware(p["art"], p["teil"]),
-            zurueck=_sicher_zurueck(request.args.get("zurueck")), **kontext
+            zurueck=_sicher_zurueck(request.args.get("zurueck")), weiter_scannen=request.args.get("m") == "Ausgelagert.",
+            **kontext
         )
 
     @app.post("/s/<int:nummer>/einbuchen")
@@ -1093,6 +1096,38 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         return render_template_string(
             SCAN, titel="Scannen", meldung=meldung, fehler=fehler, letzte=letzte, **kontext
         )
+
+    @app.post("/scan/aus")
+    def scan_aus():
+        """Für den Kamera-Scanner: Etikett lesen und sofort auslagern, Antwort als JSON."""
+        roh = (request.form.get("eingabe") or "").strip()
+        w = re.search(r"/w/(\d{1,9})/?$", roh) or re.fullmatch(r"[Pp]-?(\d{1,9})", roh)
+        if w:
+            n = int(w.group(1))
+            return jsonify(ok=True, ausgelagert=False, titel=f"Wurst P-{n:06d}",
+                           meldung="Wurstpackung: Grund auf ihrer Seite wählen.",
+                           link=url_for("wurstpaket", nummer=n), link_text="Öffnen")
+        n = nummer_aus(roh)
+        p = d.paket(n) if n else None
+        if not p:
+            return jsonify(ok=False, ausgelagert=False, titel="Unbekanntes Etikett",
+                           meldung="Kein Wildkammer-Etikett erkannt." if not n else f"{code(n)} gibt es nicht.")
+        titel = f"{code(n)} · {p['art']} – {p['teil']}" + (f" · {p['gewicht_g']} g" if p["gewicht_g"] else "")
+        if p["status"] == "entwurf":
+            return jsonify(ok=False, ausgelagert=False, nummer=n, titel=titel, meldung="Nicht eingebucht.",
+                           link=url_for("tuete", nummer=n), link_text="Öffnen")
+        if d.auslagern(n):
+            return jsonify(ok=True, ausgelagert=True, nummer=n, titel=titel, meldung="Ausgelagert.")
+        return jsonify(ok=False, ausgelagert=False, nummer=n, titel=titel,
+                       meldung="War schon ausgelagert." if p["status"] == "raus" else "War nicht im Lager.")
+
+    @app.post("/scan/ein/<int:nummer>")
+    def scan_ein(nummer):
+        p = d.paket(nummer)
+        if not p:
+            abort(404)
+        d.einlagern(nummer)
+        return jsonify(ok=True, nummer=nummer, meldung="Wieder im Lager.")
 
     @app.get("/export.csv")
     def export():

@@ -1,0 +1,146 @@
+{# Etiketten scannen und sofort auslagern. Live-Kamera, wo der Browser sie erlaubt (HTTPS), sonst Foto.
+   Eingebunden auf der Tütenseite (nach „Auslagern“) und unter Scannen. #}
+<div class="karte scanner" id="scanner">
+  <button class="gross" type="button" id="scan_los">{{ scanner_knopf or 'Nächstes Etikett scannen' }}</button>
+  <input type="file" accept="image/*" capture="environment" id="scan_foto" hidden>
+  <div id="scan_live" hidden>
+    <div class="scan_rahmen"><video id="scan_video" playsinline muted></video><span class="scan_ziel"></span></div>
+    <div class="zeile" style="gap:8px;margin-top:10px">
+      <button type="button" class="neben" id="scan_stop" style="flex:1">Kamera aus</button>
+    </div>
+  </div>
+  <p class="leise" id="scan_hinweis" style="margin:10px 0 0">Jede erkannte Tüte wird sofort ausgelagert.</p>
+  <ul class="scan_liste" id="scan_liste" aria-live="polite"></ul>
+</div>
+<style>
+.scan_rahmen { position:relative; border-radius:14px; overflow:hidden; background:#000; aspect-ratio:1/1; margin-top:12px; }
+.scan_rahmen video { width:100%; height:100%; object-fit:cover; display:block; }
+.scan_ziel { position:absolute; inset:18%; border:3px solid var(--akzent); border-radius:16px; box-shadow:0 0 0 9999px rgba(0,0,0,.35); }
+.scan_liste { list-style:none; margin:10px 0 0; padding:0; }
+.scan_liste li { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--linie); }
+.scan_liste li:first-child { border-top:0; }
+.scan_liste .zeichen { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; flex:none; font-weight:800;
+  background:var(--akzent-hell); color:var(--akzent); }
+.scan_liste .warn .zeichen { background:var(--warn-hell); color:var(--warn); }
+.scan_liste .text { flex:1; min-width:0; }
+.scan_liste button { min-height:36px; padding:6px 12px; font-size:.9rem; }
+</style>
+<script src="{{ url_for('static', filename='jsQR.js') }}" defer></script>
+<script>
+(function () {
+  var los = document.getElementById("scan_los"), foto = document.getElementById("scan_foto"),
+      liveBox = document.getElementById("scan_live"), video = document.getElementById("scan_video"),
+      hinweis = document.getElementById("scan_hinweis"), liste = document.getElementById("scan_liste");
+  var AUS = "{{ url_for('scan_aus') }}", EIN = "{{ url_for('scan_ein', nummer=0) }}".replace(/0$/, "");
+  var kannLive = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  var strom = null, zuletzt = {}, ton = null, leinwand = document.createElement("canvas"),
+      ctx = leinwand.getContext("2d", { willReadFrequently: true }), detektor = null;
+  try { if ("BarcodeDetector" in window) detektor = new BarcodeDetector({ formats: ["qr_code"] }); } catch (e) {}
+
+  function piep(gut) {
+    try {
+      ton = ton || new (window.AudioContext || window.webkitAudioContext)();
+      var o = ton.createOscillator(), g = ton.createGain();
+      o.frequency.value = gut ? 1320 : 330; g.gain.value = 0.08;
+      o.connect(g); g.connect(ton.destination); o.start(); o.stop(ton.currentTime + (gut ? 0.12 : 0.3));
+    } catch (e) {}
+    if (navigator.vibrate) navigator.vibrate(gut ? 60 : [80, 60, 80]);
+  }
+
+  function zeile(r) {
+    var li = document.createElement("li"), gut = r.ok && r.ausgelagert;
+    if (!gut) li.className = "warn";
+    var z = document.createElement("span"); z.className = "zeichen"; z.textContent = gut ? "✓" : "!";
+    var t = document.createElement("span"); t.className = "text";
+    t.innerHTML = "<b></b><br><span class='leise'></span>";
+    t.querySelector("b").textContent = r.titel || r.meldung || "Unbekannt";
+    t.querySelector(".leise").textContent = r.meldung || "";
+    li.appendChild(z); li.appendChild(t);
+    if (r.link) {
+      var a = document.createElement("a"); a.href = r.link; a.textContent = r.link_text || "Öffnen"; a.className = "knopf";
+      a.style.minHeight = "36px"; a.style.padding = "6px 12px"; a.style.fontSize = ".9rem"; li.appendChild(a);
+    }
+    if (gut) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "neben"; b.textContent = "Rückgängig";
+      b.addEventListener("click", function () {
+        b.disabled = true;
+        fetch(EIN + r.nummer, { method: "POST", credentials: "same-origin" }).then(function (x) { return x.json(); })
+          .then(function (e) { t.querySelector(".leise").textContent = e.meldung; z.textContent = "↩"; b.remove(); })
+          .catch(function () { b.disabled = false; });
+      });
+      li.appendChild(b);
+    }
+    liste.insertBefore(li, liste.firstChild);
+  }
+
+  function senden(text, erzwingen) {
+    // Live: dasselbe Etikett nur einmal, auch wenn es länger im Bild bleibt. Foto: immer (bewusst ausgelöst).
+    if (zuletzt[text] && !erzwingen) return;
+    zuletzt[text] = true;
+    var daten = new FormData(); daten.append("eingabe", text);
+    fetch(AUS, { method: "POST", body: daten, credentials: "same-origin" })
+      .then(function (x) { return x.json(); })
+      .then(function (r) { piep(r.ok && r.ausgelagert); zeile(r); })
+      .catch(function () { piep(false); zeile({ ok: false, titel: "Keine Verbindung", meldung: "Nochmal versuchen." }); });
+  }
+
+  function lesen(quelle, breite, hoehe, gruendlich) {
+    var s = Math.min(1, (gruendlich ? 1600 : 720) / Math.max(breite, hoehe));
+    leinwand.width = Math.round(breite * s); leinwand.height = Math.round(hoehe * s);
+    ctx.drawImage(quelle, 0, 0, leinwand.width, leinwand.height);
+    if (!window.jsQR) return null;
+    var bild = ctx.getImageData(0, 0, leinwand.width, leinwand.height);
+    var c = jsQR(bild.data, bild.width, bild.height, { inversionAttempts: gruendlich ? "attemptBoth" : "dontInvert" });
+    return c ? c.data : null;
+  }
+
+  // Live: Kamera läuft, jedes erkannte Etikett wird ausgelagert
+  function schleife() {
+    if (!strom) return;
+    if (video.readyState >= 2) {
+      if (detektor) {
+        detektor.detect(video).then(function (codes) { if (codes.length) senden(codes[0].rawValue); }).catch(function () {});
+      } else {
+        var t = lesen(video, video.videoWidth, video.videoHeight, false);
+        if (t) senden(t);
+      }
+    }
+    setTimeout(schleife, 180);
+  }
+  function liveStart() {
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false })
+      .then(function (s) {
+        strom = s; video.srcObject = s; video.play(); liveBox.hidden = false; los.hidden = true;
+        hinweis.textContent = "Etikett in den Rahmen halten. Jede erkannte Tüte wird sofort ausgelagert.";
+        schleife();
+      })
+      .catch(function () { kannLive = false; foto.click(); });
+  }
+  function liveStop() {
+    if (strom) strom.getTracks().forEach(function (t) { t.stop(); });
+    strom = null; liveBox.hidden = true; los.hidden = false; los.textContent = "Kamera wieder an";
+  }
+  document.getElementById("scan_stop").addEventListener("click", liveStop);
+  window.addEventListener("pagehide", liveStop);
+
+  // Foto: ohne HTTPS gibt es keine Live-Kamera, das Foto geht aber überall
+  foto.addEventListener("change", function () {
+    var datei = foto.files && foto.files[0]; if (!datei) return;
+    hinweis.textContent = "Lese Etikett …";
+    var bild = new Image(), url = URL.createObjectURL(datei);
+    bild.onload = function () {
+      var t = lesen(bild, bild.naturalWidth, bild.naturalHeight, true);
+      URL.revokeObjectURL(url); foto.value = "";
+      if (t) { senden(t, true); hinweis.textContent = "Jede erkannte Tüte wird sofort ausgelagert."; }
+      else { piep(false); hinweis.textContent = "Kein QR-Code erkannt. Etikett gerade und näher fotografieren."; }
+      los.textContent = "Nächstes Etikett scannen";
+    };
+    bild.src = url;
+  });
+
+  los.addEventListener("click", function () {
+    piep.vorbereitet || (function () { try { ton = ton || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} })();
+    if (kannLive) liveStart(); else foto.click();
+  });
+})();
+</script>

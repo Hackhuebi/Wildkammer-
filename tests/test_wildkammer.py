@@ -290,3 +290,32 @@ def test_sicherung_ist_lesbar(c, tmp_path):
     f = tmp_path / "s.db"
     f.write_bytes(c.get("/sicherung/download").data)
     assert sqlite3.connect(f).execute("SELECT count(*) FROM pakete").fetchone()[0] == 1
+
+
+def test_kamera_scanner_auslagern(tmp_path):
+    import os
+    os.environ.setdefault("WILDKAMMER_ZUGANG", "aus")
+    from web import erstelle_app
+    app = erstelle_app(tmp_path / "w.db")
+    c = app.test_client()
+    app.config["DRUCKEN"] = lambda e: True
+    c.post("/etikett", data={"art_wahl": "Reh", "teil_wahl": "Rücken", "gramm": "800", "datum_art": "heute"})
+    n = int(app.config["VERKAUF"].d.liste(status="lager")[0]["id"])
+    # Nach „Auslagern“ zeigt die Tütenseite den Scanner, sonst nicht
+    assert "Nächstes Etikett scannen" not in c.get(f"/s/{n}").get_data(as_text=True)
+    r = c.post(f"/s/{n}/aus")
+    html = c.get(r.headers["Location"]).get_data(as_text=True)
+    assert "Nächstes Etikett scannen" in html and "jsQR.js" in html
+    # Scan per JSON: QR-Link der nächsten Tüte wird sofort ausgelagert, doppelt gemeldet, zurückholbar
+    c.post("/etikett", data={"art_wahl": "Reh", "teil_wahl": "Keule", "datum_art": "heute"})
+    m = int(app.config["VERKAUF"].d.liste(status="lager")[0]["id"])
+    j = c.post("/scan/aus", data={"eingabe": f"http://192.168.178.60:8099/s/{m}"}).get_json()
+    assert j["ok"] and j["ausgelagert"] and "Reh – Keule" in j["titel"]
+    j = c.post("/scan/aus", data={"eingabe": f"W-{m:06d}"}).get_json()
+    assert not j["ausgelagert"] and j["meldung"] == "War schon ausgelagert."
+    assert c.post(f"/scan/ein/{m}").get_json()["meldung"] == "Wieder im Lager."
+    assert c.post("/scan/aus", data={"eingabe": "https://example.com"}).get_json()["titel"] == "Unbekanntes Etikett"
+    j = c.post("/scan/aus", data={"eingabe": "http://x:8099/w/12"}).get_json()
+    assert j["link"].endswith("/w/12") and not j["ausgelagert"]
+    assert "Mit Kamera scannen" in c.get("/scan").get_data(as_text=True)
+    assert c.get("/static/jsQR.js").status_code == 200
