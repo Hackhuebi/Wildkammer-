@@ -1,10 +1,10 @@
 
-<h2>Wurstlager</h2>
+<h2>Bestand</h2>
 <form method="post" action="{{ url_for('wurst_aendern_mehrere') }}" id="lager"
   onsubmit="return confirm(document.getElementById('lager-knopf').textContent + '?')">
 <div class="karte rollbar"><table class="knapp">
 {% for p in produkte %}{% if loop.first or p.kategorie != loop.previtem.kategorie %}
-<tr class="gruppe"><th>{{ kategorien[p.kategorie] }}</th><th class="zahl">Lager</th><th>Ändern</th></tr>{% endif %}<tr>
+<tr class="gruppe"><th>{{ kategorien[p.kategorie] }}</th><th class="zahl">Stück</th><th>Ändern</th></tr>{% endif %}<tr>
   <td class="umbruch"><a href="{{ url_for('wurst_produkt', pid=p.id) }}">{{ p.name }}</a><br>
     <span class="leise">{{ euro(p.preis_cent) }} · {{ [p.frei, 0]|max }} frei{% if p.reserviert %}, {{ p.reserviert }} bestellt{% endif %}</span><br>
     <span class="leise">Wert <b>{{ euro(p.bestand * p.preis_cent) }}</b></span></td>
@@ -46,10 +46,10 @@
 </script>
 <p class="leise">+ bucht neue Ware ein, − nimmt sie heraus (z. B. Eigenverbrauch). Bestellte Ware kann nicht entnommen werden.
 Alles wird zusammen gebucht oder gar nichts.</p>
-<h2>Lagerwert</h2>
+<h2>Warenwert</h2>
 <div class="karte rollbar"><table class="knapp">
 {% for k, w in lagerwert.gruppen.items() %}
-<tr class="gruppe"><th>{{ kategorien[k] }}</th><th class="zahl">Lager</th><th class="zahl">Wert</th></tr>
+<tr class="gruppe"><th>{{ kategorien[k] }}</th><th class="zahl">Stück</th><th class="zahl">Wert</th></tr>
 {% for p in produkte if p.kategorie == k and p.bestand %}<tr><td class="umbruch">{{ p.name }}</td><td class="zahl">{{ p.bestand }}</td>
   <td class="zahl">{{ euro(p.bestand * p.preis_cent) }}</td></tr>{% endfor %}
 <tr class="summe"><td>Summe {{ kategorien[k] }}</td><td style="text-align:right">{{ w.stueck }}</td>
@@ -60,7 +60,7 @@ Alles wird zusammen gebucht oder gar nichts.</p>
 <tr><td class="leise" colspan="2">davon bestellt</td><td class="zahl leise">{{ euro(lagerwert.bestellt) }}</td></tr>
 <tr><td class="leise" colspan="2">davon frei</td><td class="zahl leise">{{ euro(lagerwert.frei) }}</td></tr>
 </table></div>
-<p class="leise">Wert = Lagerbestand × aktueller Preis. Rabatte sind nicht abgezogen.</p>
+<p class="leise">Wert = Bestand × aktueller Preis. Rabatte sind nicht abgezogen.</p>
 <h2>Neues Produkt</h2>
 <form class="karte form-zeile" method="post" action="{{ url_for('wurst_neu') }}">
   <label>Art<select name="kategorie" onchange="this.form.einheit.value = this.value === 'honig' ? 'Glas 500 g' : 'Packung'">

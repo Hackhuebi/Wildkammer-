@@ -1,5 +1,5 @@
 
-<a class="zurueck" href="{{ url_for('wurst') }}">{{ pfeil|safe }} Zurück zum Wurstlager</a>
+<a class="zurueck" href="{{ url_for('wurst') }}">{{ pfeil|safe }} Zurück zum Laden</a>
 <div class="karte">
   <p class="leise">{{ pcode }} · hergestellt {{ de(w.erstellt[:10]) }}</p>
   <p class="etikett"><a href="{{ url_for('wurst_produkt', pid=w.produkt_id) }}">{{ w.name }}</a></p>

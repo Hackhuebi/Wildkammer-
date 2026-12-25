@@ -27,10 +27,10 @@ def test_honig_bestellen_und_lager(c):
     assert "3 × Rapshonig" in b["positionen"] and b["summe"] == "35,50 €"
     assert frei(c, "Rapshonig")["frei"] == 7
     html = c.get("/wurst").get_data(as_text=True)
-    assert "<h1>Lager</h1>" in html
+    assert "<h1>Laden</h1>" in html
     assert html.index('<tr class="gruppe"><th>Wurst</th>') < html.index('<tr class="gruppe"><th>Honig</th>')
     assert "Summe Honig" in html and "65,00 €" in html
-    assert ">Lager</a>" in html
+    assert ">Laden</a>" in html
     assert oid
 
 

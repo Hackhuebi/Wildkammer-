@@ -1,5 +1,8 @@
 # Änderungen
 
+## 2.43.1 – 25.12.2026
+- Der Tab „Lager“ heißt jetzt „Laden“ (Wurst, Honig und weitere gezählte Ware). Fleisch bleibt mit Einzeletiketten im eigenen Tab. Auf der Seite heißen die Abschnitte jetzt „Bestand“ und „Warenwert“, die Spalte heißt „Stück“.
+
 ## 2.43.0 – 25.12.2026
 - Auslager-Modus: Einmal auf der Tütenseite einschalten, dann wird jede Tüte, die du mit der iPhone-Kamera scannst, beim Öffnen sofort ausgelagert – mit „Rückgängig“. Schaltet sich nach 15 Minuten ohne Scan ab.
 - Der Knopf „Nächstes Etikett scannen“ erscheint auf der Tütenseite nur noch, wo die Live-Kamera geht (HTTPS, z. B. in der Home-Assistant-App über Nabu Casa).

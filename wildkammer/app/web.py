@@ -153,7 +153,7 @@ AUSLAGER_MINUTEN = 15
 SYMBOLE = {
     "fleisch": _symbol('<path d="M15.5 4.5c3 1.2 4.6 4.6 3.4 7.6-1.4 3.6-5.6 7.4-9.6 7.4-3.2 0-5.3-2.3-5.3-5 0-3.6 3.3-5 5.2-6.9 1.9-1.9 3.4-4.1 6.3-3.1z"/><circle cx="14" cy="9.5" r="1.6"/>'),
     # Regal mit Wurst und Honigglas
-    "wurst": _symbol('<path d="M3.5 4v16M20.5 4v16M3.5 11.5h17M3.5 19.5h17"/><path d="M6.5 11.5c0-2 1.5-3.5 4-3.5"/><rect x="13" y="13.5" width="4.5" height="6" rx="1.2"/><path d="M13.5 13.5v-1h3.5v1"/>'),
+    "wurst": _symbol('<path d="M4 9.5 5.6 4h12.8L20 9.5"/><path d="M4 9.5a2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0 2 2 0 0 0 4 0"/><path d="M5.5 12v8h13v-8"/><path d="M10 20v-4.5h4V20"/>'),
     "bestellungen": _symbol('<rect x="5" y="3.5" width="14" height="17" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h3.5"/>'),
     "packliste": _symbol('<path d="M3.5 8 12 4l8.5 4v8L12 20l-8.5-4z"/><path d="M3.5 8 12 12l8.5-4M12 12v8"/>'),
     "heute": _symbol('<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-4v-6h-5v6h-4A1.5 1.5 0 0 1 4 19z"/>'),
@@ -183,7 +183,7 @@ RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 {% set bereich = bereich_von(request.path) %}
 <header class="kopf"><h1>{{ 'Fleisch' if titel == 'Wildkammer' else titel }}</h1></header>
 <nav class="leiste" aria-label="Hauptmenü">
-{% for ziel, schluessel, name in [('heute','heute','Heute'),('bestand','fleisch','Fleisch'),('wurst','wurst','Lager'),('bestellungen','bestellungen','Bestellungen'),('mehr','mehr','Mehr')] %}
+{% for ziel, schluessel, name in [('heute','heute','Heute'),('bestand','fleisch','Fleisch'),('wurst','wurst','Laden'),('bestellungen','bestellungen','Bestellungen'),('mehr','mehr','Mehr')] %}
 <a href="{{ url_for(ziel) }}" class="{{ 'an' if bereich == schluessel }}" {{ 'aria-current=page' if bereich == schluessel }}>{{ symbole[schluessel]|safe }}{{ name }}</a>{% endfor %}
 </nav>
 {% if meldung %}<div class="meldung {{ 'fehler' if fehler }}" role="status">{{ meldung }}</div>{% endif %}

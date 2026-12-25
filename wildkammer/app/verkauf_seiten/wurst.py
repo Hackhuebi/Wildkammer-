@@ -28,7 +28,7 @@ def registrieren(g):
             g["gesamt"] += max(p["bestand"], 0) * p["preis_cent"]
         lagerwert = {"stueck": sum(max(p["bestand"], 0) for p in produkte), "gesamt": gesamt,
                      "bestellt": bestellt, "frei": gesamt - bestellt, "gruppen": gruppen}
-        return seite(vorlage, "Lager", produkte=produkte, bewegungen=vk.bewegungen(anzahl=20), lagerwert=lagerwert)
+        return seite(vorlage, "Laden", produkte=produkte, bewegungen=vk.bewegungen(anzahl=20), lagerwert=lagerwert)
 
     @app.post("/wurst/neu")
     def wurst_neu():
