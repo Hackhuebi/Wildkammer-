@@ -319,3 +319,53 @@ def test_kamera_scanner_auslagern(tmp_path):
     assert j["link"].endswith("/w/12") and not j["ausgelagert"]
     assert "Mit Kamera scannen" in c.get("/scan").get_data(as_text=True)
     assert c.get("/static/jsQR.js").status_code == 200
+
+
+def test_auslager_modus(tmp_path):
+    import os
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    os.environ.setdefault("WILDKAMMER_ZUGANG", "aus")
+    from web import erstelle_app
+
+    class Uhr:
+        t = datetime(2026, 12, 25, 17, 0, tzinfo=ZoneInfo("Europe/Berlin"))
+
+        def __call__(self):
+            return self.t
+    uhr = Uhr()
+    app = erstelle_app(tmp_path / "w.db", uhr)
+    app.config["DRUCKEN"] = lambda e: True
+    c = app.test_client()
+    for teil in ("Rücken", "Keule", "Blatt"):
+        c.post("/etikett", data={"art_wahl": "Reh", "teil_wahl": teil, "datum_art": "heute"})
+    d = app.config["VERKAUF"].d
+    a, b, k = sorted(p["id"] for p in d.liste(status="lager"))
+    # Ohne Modus: Öffnen lagert nichts aus, Angebot zum Einschalten ist da
+    html = c.get(f"/s/{a}").get_data(as_text=True)
+    assert d.paket(a)["status"] == "lager" and "Auslager-Modus an" in html
+    # Einschalten
+    r = c.post("/auslagermodus", data={"an": "1", "zurueck": f"/s/{a}?m=x"})
+    assert "wk_auslagern" in r.headers.get("Set-Cookie", "")
+    # Scan der nächsten Tüte (Aufruf wie vom QR-Code): sofort ausgelagert
+    html = c.get(f"/s/{b}").get_data(as_text=True)
+    assert d.paket(b)["status"] == "raus" and "✓ Ausgelagert" in html and "noch 15 Min." in html
+    # Nochmal gescannt: Hinweis, kein Fehler
+    assert "War schon ausgelagert" in c.get(f"/s/{b}").get_data(as_text=True)
+    # Rückgängig: wieder im Lager und bleibt dort (Weiterleitung mit m=… lagert nicht wieder aus)
+    r = c.post(f"/s/{b}/ein")
+    c.get(r.headers["Location"])
+    assert d.paket(b)["status"] == "lager"
+    # Andere Aufrufe mit Zusätzen (z. B. aus der Liste) lagern nicht aus
+    c.get(f"/s/{k}?zurueck=/fleisch")
+    assert d.paket(k)["status"] == "lager"
+    # Nach 15 Minuten ohne Scan ist der Modus aus
+    uhr.t += timedelta(minutes=16)
+    c.get(f"/s/{k}")
+    assert d.paket(k)["status"] == "lager"
+    # Ausschalten
+    uhr.t -= timedelta(minutes=16)
+    c.post("/auslagermodus", data={"an": "1"})
+    c.post("/auslagermodus", data={"an": "0"})
+    c.get(f"/s/{k}")
+    assert d.paket(k)["status"] == "lager"

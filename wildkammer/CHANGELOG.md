@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.43.0 – 25.12.2026
+- Auslager-Modus: Einmal auf der Tütenseite einschalten, dann wird jede Tüte, die du mit der iPhone-Kamera scannst, beim Öffnen sofort ausgelagert – mit „Rückgängig“. Schaltet sich nach 15 Minuten ohne Scan ab.
+- Der Knopf „Nächstes Etikett scannen“ erscheint auf der Tütenseite nur noch, wo die Live-Kamera geht (HTTPS, z. B. in der Home-Assistant-App über Nabu Casa).
+
 ## 2.42.4 – 25.12.2026
 - Scanner: Bleibt das Kamerabild nach dem ersten Treffer stehen, startet die Kamera von selbst neu – das zweite Etikett wird wieder erkannt.
 - Scanner: Auf dem iPhone kein Piepton mehr bei laufender Kamera (kann dort das Bild einfrieren); stattdessen blinkt der Rahmen grün.

@@ -9,7 +9,7 @@ import tempfile
 from collections import defaultdict
 from urllib.parse import urlparse
 
-from flask import Flask, Response, abort, jsonify, redirect, render_template_string, request, url_for
+from flask import Flask, Response, abort, jsonify, make_response, redirect, render_template_string, request, url_for
 
 import bilder
 import druck
@@ -113,6 +113,12 @@ details summary { min-height:44px; display:flex; align-items:center; }
 ol.schritte { margin:0; padding-left:1.3em; } ol.schritte li { margin:10px 0; line-height:1.45; }
 ul.beispiele { margin:0; padding-left:1.1em; } ul.beispiele li { margin:6px 0; }
 .mono { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:.92em; }
+.modus-ok { border-left:5px solid var(--akzent); } .modus-warn { border-left:5px solid var(--warn); }
+.modus-gross { font-size:1.6rem; font-weight:800; margin:0; letter-spacing:-.01em; }
+.modus-ok .modus-gross { color:var(--akzent); } .modus-warn .modus-gross { color:var(--warn); }
+.modus-leiste { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 12px; padding:10px 14px;
+  border-radius:14px; background:var(--akzent-hell); color:var(--text); }
+.modus-leiste button { min-height:36px; padding:6px 16px; }
 .feldname { font-size:.82rem; font-weight:600; color:var(--leise); margin:14px 0 0; }
 .preiszeile { margin:6px 0 0 32px; font-size:.9rem; }
 .marke { display:inline-block; padding:2px 8px; border-radius:20px; font-size:.75rem; font-weight:700;
@@ -141,6 +147,8 @@ def _symbol(pfad):
     return ('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" '
             f'stroke-linejoin="round" aria-hidden="true">{pfad}</svg>')
 
+
+AUSLAGER_MINUTEN = 15
 
 SYMBOLE = {
     "fleisch": _symbol('<path d="M15.5 4.5c3 1.2 4.6 4.6 3.4 7.6-1.4 3.6-5.6 7.4-9.6 7.4-3.2 0-5.3-2.3-5.3-5 0-3.6 3.3-5 5.2-6.9 1.9-1.9 3.4-4.1 6.3-3.1z"/><circle cx="14" cy="9.5" r="1.6"/>'),
@@ -252,6 +260,23 @@ BESTAND = RAHMEN + """
 
 TUETE = RAHMEN + """
 <a class="zurueck" href="{{ zurueck or url_for('bestand') }}">{{ pfeil|safe }} {{ 'Zurück zur Liste' if zurueck else 'Zurück zum Fleisch' }}</a>
+{% if auto == 'aus' %}
+<div class="karte modus-ok" role="status">
+  <p class="modus-gross">✓ Ausgelagert</p>
+  <p style="margin:4px 0 12px">{{ p.art }} – {% if p.stueckzahl %}{{ p.stueckzahl }}x {% endif %}{{ p.teil }}{% if p.gewicht_g %} · {{ p.gewicht_g }} g{% endif %}</p>
+  <p class="leise" style="margin:0 0 12px">Nächste Tüte einfach mit der iPhone-Kamera scannen.</p>
+  <form method="post" action="{{ url_for('tuete_ein', nummer=p.id) }}"><button class="neben gross">Rückgängig</button></form>
+</div>
+{% elif auto == 'schon' %}
+<div class="karte modus-warn" role="status"><p class="modus-gross">War schon ausgelagert</p>
+  <p class="leise" style="margin:4px 0 0">{{ code(p.id) }} · {{ p.art }} – {{ p.teil }}</p></div>
+{% endif %}
+{% if modus_min %}
+<form class="modus-leiste" method="post" action="{{ url_for('auslagermodus') }}">
+  <input type="hidden" name="zurueck" value="{{ url_for('tuete', nummer=p.id, m='Auslager-Modus aus.') }}">
+  <span><b>Auslager-Modus an</b> · noch {{ modus_min }} Min.</span><button class="neben">Aus</button>
+</form>
+{% endif %}
 <div class="karte">
   <p class="leise">{{ code(p.id) }} · Stück {{ p.stueck_id }} · {{ namen[p.status] }}</p>
   <p class="etikett">{{ p.art }} – {% if p.stueckzahl %}{{ p.stueckzahl }}x {% endif %}{{ p.teil }}</p>
@@ -269,7 +294,16 @@ TUETE = RAHMEN + """
   <form method="post" action="{{ url_for('tuete_ein', nummer=p.id) }}"><button class="neben gross">Zurück ins Lager</button></form>
   {% endif %}
 </div>
-{% if p.status == 'raus' and weiter_scannen %}{% include "_scanner.html" %}{% endif %}
+{% if p.status in ('lager', 'raus') and not modus_min and (weiter_scannen or p.status == 'lager') %}
+<form class="karte" method="post" action="{{ url_for('auslagermodus') }}">
+  <input type="hidden" name="an" value="1">
+  <input type="hidden" name="zurueck" value="{{ url_for('tuete', nummer=p.id, m='Auslager-Modus an: Jetzt Tüten mit der iPhone-Kamera scannen, jede wird sofort ausgelagert.') }}">
+  <p style="margin:0 0 10px"><b>Mehrere Tüten auslagern?</b><br><span class="leise">Im Auslager-Modus wird jede Tüte, die du mit der
+  iPhone-Kamera scannst, beim Öffnen sofort ausgelagert. Aus nach 15 Minuten ohne Scan.</span></p>
+  <button class="{{ 'gross' if weiter_scannen else 'neben gross' }}">Auslager-Modus an</button>
+</form>
+{% endif %}
+{% if p.status == 'raus' and weiter_scannen %}{% set scanner_nur_live = true %}{% include "_scanner.html" %}{% endif %}
 {% if p.status != 'entwurf' %}
 <h2>Gewicht</h2>
 <form class="filter karte" method="post" action="{{ url_for('tuete_gewicht', nummer=p.id) }}">
@@ -838,15 +872,50 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             abort(404)
         return p
 
+    def _modus_rest():
+        """Sekunden, die der Auslager-Modus auf diesem Gerät noch läuft (0 = aus)."""
+        try:
+            bis = int(request.cookies.get("wk_auslagern", "0"))
+        except ValueError:
+            return 0
+        return max(0, bis - int(d.uhr().timestamp()))
+
+    def _modus_setzen(antwort):
+        bis = int(d.uhr().timestamp()) + AUSLAGER_MINUTEN * 60
+        antwort.set_cookie("wk_auslagern", str(bis), max_age=AUSLAGER_MINUTEN * 60, httponly=True, samesite="Lax",
+                           path=request.script_root or "/")
+
     @app.get("/s/<int:nummer>")
     def tuete(nummer):
         # Auch Entwürfe zeigen: Der Drucker meldet manchmal einen Fehler, obwohl das Etikett gedruckt wurde.
         p = _tuete_oder_404(nummer, entwurf_ok=True)
-        return render_template_string(
+        rest = _modus_rest()
+        auto = None
+        # Auslager-Modus: frisch gescannte Tüte (Aufruf ohne Zusätze, wie vom QR-Code) gleich auslagern
+        if rest and not request.args:
+            if p["status"] == "lager" and d.auslagern(nummer):
+                auto, rest = "aus", AUSLAGER_MINUTEN * 60
+                p = d.paket(nummer)
+            elif p["status"] == "raus":
+                auto = "schon"
+        antwort = make_response(render_template_string(
             TUETE, titel=code(nummer), p=p, meldung=request.args.get("m"), rohware=ist_rohware(p["art"], p["teil"]),
             zurueck=_sicher_zurueck(request.args.get("zurueck")), weiter_scannen=request.args.get("m") == "Ausgelagert.",
-            **kontext
-        )
+            auto=auto, modus_min=-(-rest // 60) if rest else 0, **kontext
+        ))
+        if auto == "aus":
+            _modus_setzen(antwort)   # jede Tüte verlängert den Modus
+        return antwort
+
+    @app.post("/auslagermodus")
+    def auslagermodus():
+        ziel = _sicher_zurueck(request.form.get("zurueck")) or url_for("scan")
+        antwort = redirect(ziel, 303)
+        if request.form.get("an") == "1":
+            _modus_setzen(antwort)
+        else:
+            antwort.delete_cookie("wk_auslagern", path=request.script_root or "/")
+        return antwort
 
     @app.post("/s/<int:nummer>/einbuchen")
     def tuete_einbuchen(nummer):

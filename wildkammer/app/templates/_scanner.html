@@ -1,6 +1,6 @@
 {# Etiketten scannen und sofort auslagern. Live-Kamera, wo der Browser sie erlaubt (HTTPS), sonst Foto.
    Eingebunden auf der Tütenseite (nach „Auslagern“) und unter Scannen. #}
-<div class="karte scanner" id="scanner">
+<div class="karte scanner" id="scanner" {{ 'data-nur-live' if scanner_nur_live }}>
   <button class="gross" type="button" id="scan_los">{{ scanner_knopf or 'Nächstes Etikett scannen' }}</button>
   <input type="file" accept="image/*" capture="environment" id="scan_foto" hidden>
   <div id="scan_live" hidden>
@@ -36,6 +36,9 @@
       hinweis = document.getElementById("scan_hinweis"), liste = document.getElementById("scan_liste");
   var AUS = "{{ url_for('scan_aus') }}", EIN = "{{ url_for('scan_ein', nummer=0) }}".replace(/0$/, "");
   var kannLive = window.isSecureContext && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+  // Auf der Tütenseite nur zeigen, wenn die Live-Kamera geht – sonst ist der Auslager-Modus der bessere Weg
+  var karte = document.getElementById("scanner");
+  if (karte.hasAttribute("data-nur-live") && !kannLive) { karte.hidden = true; return; }
   var strom = null, zuletzt = {}, ton = null, leinwand = document.createElement("canvas"),
       ctx = leinwand.getContext("2d", { willReadFrequently: true }), detektor = null;
   try { if ("BarcodeDetector" in window) detektor = new BarcodeDetector({ formats: ["qr_code"] }); } catch (e) {}
