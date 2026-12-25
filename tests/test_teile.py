@@ -243,3 +243,34 @@ def test_stueckzahl_fuer_feste_teilstuecke(c):
     assert "checked" in c.get("/teilstuecke").get_data(as_text=True)
     c.post("/teilstuecke", data={"fest": "Rücken", "varianten": ""})
     assert not vk.ist_zaehlbar("Rücken")
+
+
+def test_etikett_von_hand_auswahl_und_preis(c):
+    import json
+    import re
+    gedruckt = []
+    c.application.config["DRUCKEN"] = lambda e: gedruckt.append(e) or True
+    vk = c.application.config["VERKAUF"]
+    c.post("/preise", data={"art": "Reh", "teil": "Keule", "preis": "30"})
+    html = c.get("/etikett").get_data(as_text=True)
+    # Wildarten und Teilstücke zum Antippen, kein datalist mehr (auf dem iPhone kaum bedienbar)
+    assert 'name="art_wahl" value="Schwarzwild"' in html and 'name="teil_wahl" value="Keule"' in html
+    assert "<datalist" not in html
+    kilo = json.loads(re.search(r"var kilo = (\{.*?\}),", html).group(1))
+    assert kilo.get("Reh|Keule") == 3000, kilo
+    # Chips gewählt, mit Preis
+    r = c.post("/etikett", data={"art_wahl": "Reh", "teil_wahl": "Keule", "gramm": "1400", "preis": "1",
+                                 "datum_art": "heute", "anzahl": "1"})
+    assert "mit+Preis+42,00" in r.headers["Location"], r.headers["Location"]
+    assert gedruckt[-1]["art"] == "Reh" and gedruckt[-1]["teil"] == "Keule" and gedruckt[-1]["preis_text"] == "42,00 €"
+    # Freitext geht vor dem Chip; ohne Haken: ohne Preis
+    r = c.post("/etikett", data={"art_wahl": "Reh", "art": "Ente", "teil_wahl": "Keule", "teil": "Ganz",
+                                 "datum_art": "heute", "anzahl": "1"})
+    assert "ohne+Preis" in r.headers["Location"]
+    assert (gedruckt[-1]["art"], gedruckt[-1]["teil"], gedruckt[-1]["preis_text"]) == ("Ente", "Ganz", " ")
+    # Tütenseite zeigt, ob ein Preis draufsteht; häufig genutzte Wildart erscheint als Chip
+    assert "Preis auf dem Etikett: <b>42,00 €</b>" in c.get(f"/s/{gedruckt[0]['nummer']}").get_data(as_text=True)
+    assert "Etikett ohne Preis" in c.get(f"/s/{gedruckt[1]['nummer']}").get_data(as_text=True)
+    assert 'name="art_wahl" value="Ente"' in c.get("/etikett").get_data(as_text=True)
+    # Ohne Wildart: Fehler
+    assert c.post("/etikett", data={"teil_wahl": "Keule", "datum_art": "heute"}).status_code == 200

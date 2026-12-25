@@ -101,6 +101,16 @@ nav.leiste a:active { background:var(--flaeche2); }
 input[type=checkbox], input[type=radio] { width:22px; height:22px; min-height:0; padding:0; accent-color:var(--akzent); flex:none; }
 td a, .umbruch a { text-decoration:none; font-weight:650; }
 details summary { min-height:44px; display:flex; align-items:center; }
+/* Auswahl zum Antippen: Radioknöpfe als Chips, funktioniert auch ohne JavaScript. */
+.wahl { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 10px; }
+.wahl label { position:relative; flex-direction:row; display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border-radius:20px;
+  border:1px solid var(--linie); background:var(--flaeche2); color:var(--text); font-size:.95rem; font-weight:550; cursor:pointer;
+  -webkit-tap-highlight-color:transparent; }
+.wahl input { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
+.wahl label:has(input:checked) { background:var(--akzent); border-color:var(--akzent); color:var(--akzent-text); font-weight:700; }
+.wahl label:has(input:focus-visible) { outline:2px solid var(--akzent); outline-offset:2px; }
+.feldname { font-size:.82rem; font-weight:600; color:var(--leise); margin:14px 0 0; }
+.preiszeile { margin:6px 0 0 32px; font-size:.9rem; }
 .marke { display:inline-block; padding:2px 8px; border-radius:20px; font-size:.75rem; font-weight:700;
   background:var(--akzent-hell); color:var(--akzent); vertical-align:middle; }
 .marke.warn { background:var(--warn-hell); color:var(--warn); }
@@ -242,6 +252,7 @@ TUETE = RAHMEN + """
   <p class="etikett">{{ p.art }} – {% if p.stueckzahl %}{{ p.stueckzahl }}x {% endif %}{{ p.teil }}</p>
   {% if rohware %}<p class="leise">Rohware für die Wurst – nicht verkäuflich.{% if not p.gewicht_g %} Bitte wiegen und Gewicht eintragen.{% endif %}</p>{% endif %}
   <p>{% if p.datum_art == 'monat' %}Eingepackt {{ p.datum[5:7] }}/{{ p.datum[:4] }}{% elif p.datum_art == 'keins' %}Etikett ohne Datum (angelegt {{ de(p.datum) }}){% else %}Eingepackt am {{ de(p.datum) }}{% endif %}{% if p.gewicht_g %} · {{ p.gewicht_g }} g{% endif %}</p>
+  <p>{% if p.preis_cent is not none %}Preis auf dem Etikett: <b>{{ '%.2f'|format(p.preis_cent / 100)|replace('.', ',') }} €</b>{% else %}<span class="leise">Etikett ohne Preis</span>{% endif %}</p>
   {% if p.status == 'entwurf' %}
   <p><b>Nicht eingebucht.</b> Der Drucker hat beim Druck einen Fehler gemeldet. Wenn du dieses Etikett in der Hand hast,
   wurde es doch gedruckt.</p>
@@ -291,10 +302,21 @@ HAND = RAHMEN + """
 </div>{% endif %}
 <h2>Etikett</h2>
 <form method="post" class="karte">
-  <label>Wildart<input name="art" list="arten" required maxlength="24" autocomplete="off" value="{{ w.art }}" placeholder="z. B. Reh"></label>
-  <datalist id="arten">{% for a in arten %}<option value="{{ a }}">{% endfor %}</datalist>
-  <label>Teilstück<input name="teil" list="teile" required maxlength="18" autocomplete="off" value="{{ w.teil }}" placeholder="z. B. Keule"></label>
-  <datalist id="teile">{% for a in teilliste %}<option value="{{ a }}">{% endfor %}</datalist>
+  <p class="feldname" style="margin-top:0">Wildart</p>
+  <div class="wahl" role="radiogroup" aria-label="Wildart">{% for a in arten %}
+    <label><input type="radio" name="art_wahl" value="{{ a }}" {{ 'checked' if w.art == a }}>{{ a }}</label>{% endfor %}</div>
+  <label>Andere Wildart<input name="art" id="art_frei" maxlength="24" autocomplete="off" autocapitalize="words"
+    value="{{ w.art if w.art not in arten }}" placeholder="z. B. Ente oder Reh Bock"></label>
+  <p class="feldname">Teilstück</p>
+  <div class="wahl" role="radiogroup" aria-label="Teilstück">{% for a in teilliste[:10] %}
+    <label><input type="radio" name="teil_wahl" value="{{ a }}" {{ 'checked' if w.teil == a }}>{{ a }}</label>{% endfor %}</div>
+  {% if teilliste|length > 10 %}<details {{ 'open' if w.teil in teilliste[10:] }} style="margin:-4px 0 8px">
+    <summary class="leise" style="font-size:.9rem">Weitere Teilstücke ({{ teilliste|length - 10 }}) ▾</summary>
+    <div class="wahl" role="radiogroup" aria-label="Weitere Teilstücke">{% for a in teilliste[10:] %}
+    <label><input type="radio" name="teil_wahl" value="{{ a }}" {{ 'checked' if w.teil == a }}>{{ a }}</label>{% endfor %}</div>
+  </details>{% endif %}
+  <label>Anderes Teilstück<input name="teil" id="teil_frei" maxlength="18" autocomplete="off" autocapitalize="sentences"
+    value="{{ w.teil if w.teil not in teilliste }}" placeholder="z. B. Schinken"></label>
   <label>Datum aufs Etikett<select name="datum_art" id="datum_art" onchange="datumZeigen()">
     {% for wert, text in [('heute','Heute'),('monat','Monat und Jahr'),('tag','Bestimmter Tag'),('keins','Ohne Datum')] %}
     <option value="{{ wert }}" {{ 'selected' if w.datum_art == wert }}>{{ text }}</option>{% endfor %}</select></label>
@@ -312,6 +334,42 @@ HAND = RAHMEN + """
   </div>
   <label class="haken" style="flex-direction:row;gap:10px;align-items:center"><input type="checkbox" name="preis" value="1" style="width:22px;height:22px;margin:0;flex:none" {{ 'checked' if w.preis }}>
     Preis aufs Etikett <span class="leise">(Kilopreis × Gewicht)</span></label>
+  <p class="preiszeile leise" id="preiszeile" aria-live="polite"></p>
+  <script>
+  (function () {
+    var kilo = {{ kilopreise|tojson }}, f = document.currentScript.closest("form");
+    function wert(name) {
+      var frei = f.elements[name].value.trim().replace(/\\s+/g, " ");
+      if (frei) return frei;
+      var r = f.querySelector("input[name=" + name + "_wahl]:checked");
+      return r ? r.value : "";
+    }
+    function euro(c) { return (c / 100).toFixed(2).replace(".", ",") + " €"; }
+    function zeigen() {
+      var art = wert("art"), teil = wert("teil"), g = parseInt(f.elements.gramm.value, 10) || 0;
+      var k = kilo[art.split(" ")[0] + "|" + teil]; if (k == null) k = kilo[art + "|" + teil];
+      var an = f.elements.preis.checked, z = document.getElementById("preiszeile"), t = "";
+      if (!art || !teil) t = "";
+      else if (k == null) t = "Für " + art + " – " + teil + " ist kein Kilopreis hinterlegt." + (an ? " So wird nicht gedruckt." : "");
+      else if (!g) t = euro(k) + "/kg. Gewicht eintragen, dann steht hier der Preis.";
+      else t = euro(k) + "/kg × " + g + " g = " + euro(Math.round(k * g / 1000)) + (an ? " – kommt aufs Etikett." : " – nicht aufs Etikett (Haken fehlt).");
+      z.textContent = t;
+      z.style.color = an && (k == null || !g) && art && teil ? "var(--warn)" : "";
+    }
+    // Chip gewählt: Freitext leeren; Freitext getippt: Chip abwählen.
+    ["art", "teil"].forEach(function (n) {
+      f.querySelectorAll("input[name=" + n + "_wahl]").forEach(function (r) {
+        r.addEventListener("change", function () { f.elements[n].value = ""; zeigen(); });
+      });
+      f.elements[n].addEventListener("input", function () {
+        if (this.value.trim()) f.querySelectorAll("input[name=" + n + "_wahl]").forEach(function (r) { r.checked = false; });
+        zeigen();
+      });
+    });
+    ["gramm", "preis"].forEach(function (n) { f.elements[n].addEventListener("input", zeigen); f.elements[n].addEventListener("change", zeigen); });
+    zeigen();
+  })();
+  </script>
   <p class="leise">Jedes Etikett bekommt eine eigene Nummer mit QR-Code und kommt nach dem Druck ins Lager.
   Die Wildart der Sprachsteuerung bleibt dabei unverändert.</p>
   <button class="gross">Drucken</button>
@@ -935,6 +993,9 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
                 w["anzahl"] = str(_ganz(request.args.get("rest")))
         if request.method == "POST":
             w = {k: (request.form.get(k) or "").strip() for k in w}
+            # Freitext geht vor, sonst der angetippte Chip
+            w["art"] = w["art"] or (request.form.get("art_wahl") or "").strip()
+            w["teil"] = w["teil"] or (request.form.get("teil_wahl") or "").strip()
             art = " ".join(w["art"].split())
             teil = " ".join(w["teil"].split())
             gramm = _ganz(w["gramm"])
@@ -978,7 +1039,8 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
                     d.gedruckt(int(e["nummer"]))
                     fertig += 1
                 if fertig == anzahl:
-                    m = f"{fertig} {'Etikett' if fertig == 1 else 'Etiketten'} {art} – {teil} gedruckt und eingebucht."
+                    m = (f"{fertig} {'Etikett' if fertig == 1 else 'Etiketten'} {art} – {teil} gedruckt und eingebucht, "
+                         + (f"mit Preis {vk_preis / 100:.2f} €.".replace(".", ",", 1) if w["preis"] else "ohne Preis."))
                     return redirect(url_for("etikett_von_hand", v=0, m=m), 303)
                 m = ("Der Drucker hat nicht gedruckt." if not fertig else
                      f"{fertig} von {anzahl} gedruckt, beim nächsten kam ein Fehler.")
@@ -989,13 +1051,18 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             nicht = d.paket(_ganz(request.args.get("nicht")))
             if nicht and nicht["status"] != "entwurf":
                 nicht = None
-        wahl = d.auswahl()
+        haeufig = d.haeufigkeit()
         eigene = [t["name"] for t in vk.teilstuecke()] if vk else []
-        teilliste = list(dict.fromkeys(teile.STANDARD + eigene + wahl["teile"]))
+        # Häufig genutzte Teilstücke zuerst, danach die übrigen in gewohnter Reihenfolge
+        alle_teile = list(dict.fromkeys(teile.STANDARD + eigene + list(haeufig["teile"])))
+        teilliste = sorted(alle_teile, key=lambda t: (-haeufig["teile"].get(t, 0), alle_teile.index(t)))
+        arten = list(dict.fromkeys(["Schwarzwild", "Reh", "Rotwild", "Damwild", "Gemischt"]
+                                   + [a for a, _ in sorted(haeufig["arten"].items(), key=lambda x: -x[1])]))
+        kilopreise = {f"{p['art']}|{p['teil']}": p["preis_kg_cent"] for p in vk.fleischpreise()} if vk else {}
         return render_template_string(HAND, titel="Etikett von Hand", w=w, fehler=bool(fehler or nicht),
                                       meldung=fehler or request.args.get("m"), heute=heute, letzte=letzte, nicht=nicht,
-                                      rest=_ganz(request.args.get("rest")),
-                                      arten=list(dict.fromkeys(wahl["arten"] + ["Gemischt"])), teilliste=teilliste, **kontext)
+                                      rest=_ganz(request.args.get("rest")), arten=arten, teilliste=teilliste,
+                                      kilopreise=kilopreise, **kontext)
 
     @app.get("/finden")
     def finden():

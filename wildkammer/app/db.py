@@ -277,6 +277,19 @@ class Datenbank:
                 "jahre": [z[0] for z in v.execute(f"SELECT DISTINCT substr(datum,1,4) {f}")],
             }
 
+    def haeufigkeit(self):
+        """Wie oft Wildarten (erstes Wort, z. B. Reh statt Reh Bock) und Teilstücke vorkommen – für die Auswahl."""
+        with self._verbindung() as v:
+            arten, teile_ = {}, {}
+            for art, teil, n in v.execute("SELECT art, teil, COUNT(*) FROM pakete WHERE status != 'entwurf' "
+                                          "GROUP BY art, teil"):
+                a = (art or "").split(" ")[0]
+                if a:
+                    arten[a] = arten.get(a, 0) + n
+                if teil:
+                    teile_[teil] = teile_.get(teil, 0) + n
+            return {"arten": arten, "teile": teile_}
+
     def sicherung(self, ziel):
         q = sqlite3.connect(self.pfad)
         z = sqlite3.connect(str(ziel))
