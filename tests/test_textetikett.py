@@ -1,0 +1,126 @@
+import sys
+from pathlib import Path
+
+import yaml
+
+sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parent.parent / "wildkammer" / "app"))
+from test_verkauf import api, c, uhr  # noqa: F401,E402
+
+import textetikett as te  # noqa: E402
+from db import Fehler  # noqa: E402
+
+PAKETE = Path(__file__).parent.parent / "wildkammer" / "pakete"
+
+
+def _passt(lay):
+    """Jede Zeile liegt waagerecht im Rand und senkrecht im Etikett."""
+    for e in lay["payload"]:
+        b = te.breite(e["value"], e["size"])
+        assert e["x"] - b / 2 >= te.RAND - 1 and e["x"] + b / 2 <= lay["breite"] - te.RAND + 1, e
+        oben, unten = te._hoehen(e["value"], e["size"])
+        assert e["y"] - oben >= te.RAND - 1 and e["y"] + unten <= lay["hoehe"] - te.RAND + 1, e
+
+
+def test_layout_passt_und_wird_gross():
+    zahl = te.layout("42")
+    assert zahl["groesse"] == te.GROESSE_MAX and len(zahl["zeilen"]) == 1
+    _passt(zahl)
+    for text, dt, fmt in [("Reh Rücken", "", "50x30"), ("Hübis Wildprodukte", "26.12.2026", "50x30"),
+                          ("Wildschweinbratwurst mit Knoblauch und Bärlauch", "", "50x30"),
+                          ("Äpfel\nBirnen\nQuitten", "26.12.2026", "50x50"), ("1234567890123", "", "50x30")]:
+        lay = te.layout(text, dt, fmt)
+        _passt(lay)
+        assert lay["breite"] == 384 and lay["hoehe"] == {"50x30": 240, "50x50": 400}[fmt]
+        if dt:
+            assert lay["payload"][-1]["value"] == dt
+        assert all(e["anchor"] == "ms" for e in lay["payload"])
+
+
+def test_wie_getippt_so_gedruckt():
+    # Kurzer Text bleibt in einer Zeile, eigene Zeilenumbrüche bleiben erhalten
+    assert te.layout("Gefroren am", "26.12.2026")["zeilen"] == ["Gefroren am"]
+    assert te.layout("Reh\nRücken")["zeilen"] == ["Reh", "Rücken"]
+    # Langer Text wird umbrochen statt winzig
+    assert len(te.layout("Wildschweinbratwurst mit Knoblauch und Bärlauch")["zeilen"]) == 3
+
+
+def test_fehler():
+    for text, kennwort in [("", "text_fehlt"), ("   \n  ", "text_fehlt"), ("x" * 200, "passt_nicht"),
+                           ("Donaudampfschifffahrtsgesellschaftskapitänsmütze" * 2, "passt_nicht")]:
+        try:
+            te.layout(text)
+            raise AssertionError(text)
+        except Fehler as f:
+            assert f.kennwort == kennwort
+    try:
+        te.datum_text("tag", "2026-02-30")
+        raise AssertionError
+    except Fehler as f:
+        assert f.kennwort == "tag_ungueltig"
+    assert te.datum_text("tag", "2027-03-01") == "01.03.2027"  # auch Zukunft, z. B. „haltbar bis“
+    assert te.datum_text("keins") == ""
+
+
+def test_folge_hochzaehlen():
+    assert te.folge("Charge 007", 3, True) == ["Charge 007", "Charge 008", "Charge 009"]
+    assert te.folge("Kiste 99 A", 2, True) == ["Kiste 99 A", "Kiste 100 A"]
+    assert te.folge("Charge 007", 2, False) == ["Charge 007"] * 2
+    assert te.folge("ohne Zahl", 2, True) == ["ohne Zahl"] * 2
+
+
+def test_seite_drucken_und_zuletzt(c):
+    gedruckt = []
+    c.application.config["TEXT_DRUCKEN"] = lambda l: gedruckt.append(l) or True
+    html = c.get("/text").get_data(as_text=True)
+    assert "Text-Etikett" in html and "poppins-bold.ttf" in html
+    assert "Text-Etikett</a>" in c.get("/mehr").get_data(as_text=True)
+    assert "/text" in c.get("/etikett").get_data(as_text=True)
+    r = c.post("/text", data={"text": "Kiste 9", "datum_art": "heute", "format": "50x30", "anzahl": "2", "hochzaehlen": "1"})
+    assert r.status_code == 303
+    assert [l["payload"][0]["value"] for l in gedruckt] == ["Kiste 9", "Kiste 10"]
+    assert gedruckt[0]["groesse"] == gedruckt[1]["groesse"]           # gleiche Schrift für die ganze Folge
+    assert gedruckt[0]["payload"][-1]["value"] == "08.11.2026"         # Datum von heute (Testuhr)
+    html = c.get(r.headers["Location"]).get_data(as_text=True)
+    assert "Gedruckt" in html and "Zuletzt" in html and "Kiste 9" in html
+    # Zu langer Text: nichts gedruckt, Meldung, Eingabe bleibt stehen
+    n = len(gedruckt)
+    html = c.post("/text", data={"text": "x" * 120, "datum_art": "keins", "format": "50x30", "anzahl": "1"}).get_data(as_text=True)
+    assert len(gedruckt) == n and "Passt nicht aufs Etikett" in html and "x" * 120 in html
+    # Drucker streikt
+    c.application.config["TEXT_DRUCKEN"] = lambda l: False
+    html = c.post("/text", data={"text": "Test", "datum_art": "keins", "format": "50x30", "anzahl": "1"}).get_data(as_text=True)
+    assert "nicht gedruckt" in html
+
+
+def test_vorschau(c):
+    a = c.post("/text/vorschau", json={"text": "Charge 007", "anzahl": "3", "hochzaehlen": "ja", "datum_art": "keins"}).get_json()
+    assert a["ok"] and a["layout"]["payload"][0]["value"] == "Charge 007" and "Charge 009" in a["hinweis"]
+    a = c.post("/text/vorschau", json={"text": ""}).get_json()
+    assert not a["ok"] and a["fehler"] == "text_fehlt"
+
+
+def test_textetikett_per_sprache(c):
+    gedruckt = []
+    c.application.config["TEXT_DRUCKEN"] = lambda l: gedruckt.append(l) or True
+    r = api(c, "textetikett", text="Für Oma")
+    assert r["ok"] and r["sagen"] == "Gedruckt: „Für Oma“." and r["datum"] == "ohne Datum"
+    assert len(gedruckt[0]["payload"]) == 1
+    r = api(c, "textetikett", text="Charge 7", anzahl="3", hochzaehlen="ja", datum="heute")
+    assert r["texte"] == ["Charge 7", "Charge 8", "Charge 9"] and r["sagen"] == "Gedruckt: „Charge 7“ bis „Charge 9“."
+    r = api(c, "textetikett", text="Gefroren\\nam", datum="2026-12-24", format="50x50")
+    assert gedruckt[-1]["zeilen"] == ["Gefroren", "am"] and gedruckt[-1]["hoehe"] == 400
+    r = api(c, "textetikett", text="x" * 300)
+    assert not r["ok"] and r["fehler"] == "passt_nicht"
+    c.application.config["TEXT_DRUCKEN"] = lambda l: False
+    r = api(c, "textetikett", text="Test")
+    assert r["ok"] and r["gedruckt"] == 0 and r["fehler"] == "drucker_fehler"
+
+
+def test_ha_skript_und_werkzeug():
+    paket = yaml.safe_load((PAKETE / "wildetikett.yaml").read_text(encoding="utf-8"))
+    skript = paket["wildetikett"]["script"]["wildkammer_text_rendern"]
+    druck = skript["sequence"][0]
+    assert druck["action"] == "niimbot.print" and druck["data"]["payload"] == "{{ t.payload }}"
+    verkauf = (PAKETE / "wildkammer_verkauf.yaml").read_text(encoding="utf-8")
+    assert "wildkammer_textetikett:" in verkauf and "Wildkammer Textetikett drucken" in verkauf

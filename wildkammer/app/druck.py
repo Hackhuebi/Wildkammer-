@@ -18,6 +18,11 @@ def wurst_drucken(etikett, ha=None, **k):
     return drucken(etikett, ha, skript="wildkammer_wurst_etikett_rendern", feld="a", **k)
 
 
+def text_drucken(layout, ha=None, **k):
+    """Text-Etikett (ohne QR-Code, ohne Buchung) über wildkammer_text_rendern. layout kommt aus textetikett.layout."""
+    return drucken(layout, ha, skript="wildkammer_text_rendern", feld="t", **k)
+
+
 def drucken(etikett, ha=None, versuche=2, pause=4, schlafen=time.sleep, skript="wild_etikett_rendern", feld="e"):
     """True, wenn Home Assistant den Druck bestätigt. Der B1 wacht beim ersten Verbindungsversuch oft erst auf,
     deshalb ein zweiter Versuch nach kurzer Pause. Ohne Home Assistant (kein Token) gar kein Versuch."""

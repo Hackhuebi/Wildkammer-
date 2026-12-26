@@ -16,6 +16,7 @@ import druck
 import zugang
 from verkauf import ist_rohware
 import etikett_hand
+import textetikett
 import teile
 import zahlen
 from db import Datenbank, Fehler, code
@@ -164,6 +165,7 @@ SYMBOLE = {
     "mikro": _symbol('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
     "glocke": _symbol('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
     "preise": _symbol('<path d="M3.5 12.5 11 5h7.5v7.5L11 20z"/><circle cx="15" cy="9" r="1.4"/>'),
+    "text": _symbol('<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M8.5 9.5h7M12 9.5v5.5"/>'),
     "bild": _symbol('<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 17"/>'),
     "sicherung": _symbol('<path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>'),
 }
@@ -171,7 +173,7 @@ SYMBOLE = {
 # Welcher Reiter unten leuchtet: nach dem ersten Pfadteil.
 BEREICH = {"": "heute", "heute": "heute", "fleisch": "fleisch", "s": "fleisch", "wurst": "wurst", "w": "wurst", "preise": "mehr",
            "bestellungen": "bestellungen", "packliste": "bestellungen",
-           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "zugang": "mehr", "bilder": "mehr", "wiegen": "fleisch", "mehr": "mehr"}
+           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "zugang": "mehr", "bilder": "mehr", "text": "mehr", "wiegen": "fleisch", "mehr": "mehr"}
 
 RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -414,6 +416,8 @@ HAND = RAHMEN + """
   Die Wildart der Sprachsteuerung bleibt dabei unverändert.</p>
   <button class="gross">Drucken</button>
 </form>
+<p class="leise" style="text-align:center;margin-top:14px">Nur Text oder eine Zahl, ohne QR-Code?
+  <a href="{{ url_for('textetikett') }}">Text-Etikett</a></p>
 """ + ENDE
 
 LOESCHEN = RAHMEN + """
@@ -503,6 +507,7 @@ def erstelle_app(pfad, uhr=None):
   <li><a href="{{ url_for('auswertung') }}">{{ symbole.auswertung|safe }}Auswertung</a></li>
   <li><a href="{{ url_for('erinnerung_seite') }}">{{ symbole.glocke|safe }}Zahlungen &amp; Erinnerung</a></li>
   <li><a href="{{ url_for('teilstuecke') }}">{{ symbole.fleisch|safe }}Teilstücke</a></li>
+  <li><a href="{{ url_for('textetikett') }}">{{ symbole.text|safe }}Text-Etikett</a></li>
   <li><a href="{{ url_for('bilder_seite') }}">{{ symbole.bild|safe }}Bilder &amp; Aufkleber</a></li>
   <li><a href="{{ url_for('preise') }}">{{ symbole.preise|safe }}Kilopreise Fleisch</a></li>
   <li><a href="{{ url_for('sprache_ki') }}">{{ symbole.mikro|safe }}Sprachassistent mit KI</a></li>
@@ -1214,6 +1219,81 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             "﻿" + puffer.getvalue(), mimetype="text/csv; charset=utf-8",
             headers={"Content-Disposition": "attachment; filename=wildkammer.csv"},
         )
+
+    # ---------- Text-Etikett: freier Text, optional Datum, ohne QR-Code ----------
+    TEXT_FEHLER = {"text_fehlt": "Bitte einen Text eingeben.",
+                   "passt_nicht": "Passt nicht aufs Etikett – kürzer fassen oder 50 × 50 mm nehmen.",
+                   "tag_ungueltig": "Bitte einen gültigen Tag wählen.", "format_ungueltig": "Unbekannte Etikettgröße.",
+                   "anzahl_ungueltig": f"Anzahl 1 bis {textetikett.ANZAHL_MAX}."}
+
+    def _text_werte(x):
+        art = str(x.get("datum_art") or "keins")
+        fmt = str(x.get("format") or "50x30")
+        return dict(text=str(x.get("text") or "")[:textetikett.TEXT_MAX * 2], datum_art=art if art in ("keins", "heute", "tag") else "keins",
+                    tag=str(x.get("tag") or ""), format=fmt, anzahl=_ganz(x.get("anzahl")) or 1,
+                    hochzaehlen=str(x.get("hochzaehlen") or "").lower() in ("1", "ja", "on", "true"))
+
+    def _text_letzte(vk):
+        try:
+            return json.loads(vk.einstellung("textetikett_letzte") or "[]")
+        except ValueError:
+            return []
+
+    def _text_merken(vk, w):
+        neu = {k: w[k] for k in ("text", "datum_art", "tag", "format")}
+        neu["text"] = textetikett.text_sauber(neu["text"])
+        liste = [neu] + [e for e in _text_letzte(vk) if (e.get("text"), e.get("datum_art"), e.get("format")) != (neu["text"], neu["datum_art"], neu["format"])]
+        vk.einstellung_setzen("textetikett_letzte", json.dumps(liste[:6], ensure_ascii=False))
+
+    @app.post("/text/vorschau")
+    def textetikett_vorschau():
+        w = _text_werte(request.get_json(silent=True) or {})
+        heute = d.uhr().date().isoformat()
+        try:
+            dt = textetikett.datum_text(w["datum_art"], w["tag"] or heute, heute)
+            texte = textetikett.folge(textetikett.pruefen(w["text"], w["format"], bool(dt)), max(1, min(w["anzahl"], textetikett.ANZAHL_MAX)), w["hochzaehlen"])
+            g = min(textetikett.beste_groesse(textetikett.pruefen(t, w["format"], bool(dt)), w["format"], bool(dt)) for t in texte)
+            lay = textetikett.layout(texte[0], dt, w["format"], g)
+        except Fehler as f:
+            return jsonify(ok=False, fehler=f.kennwort, text=TEXT_FEHLER.get(f.kennwort, f.kennwort))
+        n = len(lay["zeilen"])
+        hinweis = f"Großbuchstaben {round(g * 0.7 / 8, 1)} mm hoch · {n} Zeile{'n' if n != 1 else ''}".replace(".", ",")
+        if len(set(texte)) > 1:
+            hinweis = f"{texte[0]} bis {texte[-1]} · " + hinweis
+        return jsonify(ok=True, layout=lay, hinweis=hinweis)
+
+    @app.route("/text", methods=["GET", "POST"], endpoint="textetikett")
+    def textetikett_seite():
+        vk = app.config["VERKAUF"]
+        heute = d.uhr().date().isoformat()
+        letzte = _text_letzte(vk)
+        w = dict(text="", datum_art="keins", tag=heute, format="50x30", anzahl=1, hochzaehlen=False)
+        meldung, fehler = request.args.get("m"), False
+        v = request.args.get("v")
+        if v is not None and v.isdigit() and int(v) < len(letzte):
+            w.update({k: letzte[int(v)].get(k, w[k]) for k in ("text", "datum_art", "tag", "format")})
+            if w["datum_art"] != "tag":
+                w["tag"] = heute
+        if request.method == "POST":
+            w = _text_werte(request.form)
+            drucker = app.config.get("TEXT_DRUCKEN", druck.text_drucken)
+            try:
+                erg = textetikett.drucken(drucker, w["text"], w["datum_art"], w["tag"] or heute, heute, w["format"],
+                                          w["anzahl"], w["hochzaehlen"])
+                if erg["gedruckt"]:
+                    _text_merken(vk, w)
+                if erg["gedruckt"] == erg["anzahl"]:
+                    return redirect(url_for("textetikett", m=textetikett.antwort(erg), v=0), 303)
+                meldung, fehler = textetikett.antwort(erg), True
+            except Fehler as f:
+                meldung, fehler = TEXT_FEHLER.get(f.kennwort, f.kennwort), True
+            letzte = _text_letzte(vk)
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates", "textetikett.html"),
+                  encoding="utf-8") as f:
+            vorlage = RAHMEN + f.read() + verkauf_web.SKRIPT + ENDE
+        vorlage = vorlage.replace("<style>{{ stil|safe }}", "<style>{{ stil|safe }}" + verkauf_web.STIL_EXTRA)
+        return render_template_string(vorlage, titel="Text-Etikett", w=w, letzte=letzte, meldung=meldung, fehler=fehler,
+                                      text_max=textetikett.TEXT_MAX, anzahl_max=textetikett.ANZAHL_MAX, **kontext)
 
     @app.get("/sprache/ki")
     def sprache_ki():

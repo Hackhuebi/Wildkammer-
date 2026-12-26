@@ -59,6 +59,8 @@ FEHLERTEXT = {
     "teil_ungueltig": "Bitte nur Buchstaben, Leerzeichen und Bindestrich verwenden (höchstens 30 Zeichen)",
     "teil_gibt_es": "Dieses Teilstück gibt es schon",
     "text_fehlt": "Bitte einen Text eingeben",
+    "passt_nicht": "Der Text passt nicht aufs Etikett – kürzer fassen oder 50 × 50 mm nehmen",
+    "format_ungueltig": "Etikettgröße 50x30 oder 50x50",
     "text_zu_lang": "Der Text ist zu lang (höchstens 500 Zeichen)",
     "vormerkung_unbekannt": "Notiz nicht gefunden",
     "nichts_gewaehlt": "Bitte bei mindestens einem Produkt eine Anzahl wählen",

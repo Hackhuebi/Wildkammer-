@@ -31,3 +31,10 @@ Ein Test prüft, dass die Datei aktuell ist und jede Aktion in der API existiert
 `wildkammer/app/sicherung.py`: nachts (Schleife in `erinnerung.py`) und vor jedem Home-Assistant-Backup
 (`backup_pre` in `config.yaml`) eine geprüfte Kopie nach `/share/wildkammer/sicherungen`
 (7 Tage, 4 Wochen, 12 Monate). Status unter Mehr → Sicherung, Push-Nachricht, wenn älter als 48 Stunden.
+
+## Text-Etikett
+- `textetikett.py` rechnet Schriftgröße, Umbruch und Position selbst aus und schickt Home Assistant nur fertige
+  Textzeilen (Skript `wildkammer_text_rendern` in `pakete/wildetikett.yaml`, Anker `ms`).
+- Gerechnet wird mit den Maßen von Poppins Bold (`ppb.ttf`, Standardschrift der Niimbot-Integration) aus
+  `schrift_poppins.py`. Neu erzeugen: `python werkzeuge/schrift_tabelle.py <pfad/zu/ppb.ttf>` (braucht Pillow).
+- Die Vorschau im Browser zeichnet mit `static/poppins-bold.ttf` (SIL OFL, siehe `static/poppins-OFL.txt`).

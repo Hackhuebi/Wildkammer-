@@ -947,6 +947,59 @@ wildkammer_verkauf:
           ergebnis: '{{ antwort.content }}'
       - stop: Fertig
         response_variable: ergebnis
+    wildkammer_textetikett:
+      alias: Wildkammer Textetikett drucken
+      description: 'Druckt ein Etikett mit freiem Text oder einer Zahl auf dem Niimbot – ohne QR-Code, ohne Nummer, wird nicht eingebucht. Für alles, was kein Fleischetikett ist: Namen, Zahlen, „Gefroren am“, Hinweise. Die Schrift wird automatisch so groß wie möglich. Text genau so übergeben, wie Julius ihn sagt (Zahlen als Ziffern). Datum nur, wenn Julius es will. Mehrere Etiketten mit fortlaufender Zahl: anzahl und hochzaehlen=ja (zählt die letzte Zahl im Text weiter). Fehler passt_nicht → Julius um einen kürzeren Text bitten oder format 50x50 anbieten. Nach dem Druck den Text aus „sagen“ vorlesen.'
+      mode: queued
+      max: 20
+      fields:
+        text:
+          name: text
+          description: Der Text fürs Etikett; neue Zeile mit \n
+          required: true
+          selector: *id001
+        datum:
+          name: datum
+          description: leer/keins = ohne Datum, heute, oder JJJJ-MM-TT
+          required: false
+          selector: *id001
+        anzahl:
+          name: anzahl
+          description: Anzahl Etiketten, Standard 1
+          required: false
+          selector:
+            number:
+              min: 1
+              max: 20
+              mode: box
+        hochzaehlen:
+          name: hochzaehlen
+          description: ja = letzte Zahl im Text je Etikett weiterzählen (007, 008 …)
+          required: false
+          selector:
+            select:
+              options:
+              - nein
+              - ja
+        format:
+          name: format
+          description: Etikettgröße, Standard 50x30
+          required: false
+          selector:
+            select:
+              options:
+              - 50x30
+              - 50x50
+      sequence:
+      - action: rest_command.wildkammer_verkauf
+        data:
+          aktion: textetikett
+          daten: '{{ {''text'': text | default(''''), ''datum'': datum | default(''''), ''anzahl'': anzahl | default(''''), ''hochzaehlen'': hochzaehlen | default(''''), ''format'': format | default('''')} }}'
+        response_variable: antwort
+      - variables:
+          ergebnis: '{{ antwort.content }}'
+      - stop: Fertig
+        response_variable: ergebnis
     wildkammer_wurst_etikett_rendern:
       alias: Wildkammer Wurstetikett rendern
       mode: queued

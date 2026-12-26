@@ -116,6 +116,29 @@ wildetikett:
         - stop: "Gedruckt"
           response_variable: fertig
 
+    # Text-Etikett: beliebiger Text, optional mit Datum, ohne QR-Code. Schriftgröße und Position
+    # rechnet die Wildkammer aus (Poppins Bold, die Standardschrift der Niimbot-Integration).
+    wildkammer_text_rendern:
+      alias: "Wildkammer: Textetikett rendern"
+      mode: queued
+      max: 20
+      fields:
+        t: { description: "Layout aus der Wildkammer (breite, hoehe, payload)" }
+      sequence:
+        - action: niimbot.print
+          target:
+            device_id: 9cea996fbc0962ebe6d27af33baf87e9
+          data:
+            width: "{{ t.breite | int(384) }}"
+            height: "{{ t.hoehe | int(240) }}"
+            density: 3
+            payload: "{{ t.payload }}"
+        - variables:
+            fertig:
+              gedruckt: true
+        - stop: "Gedruckt"
+          response_variable: fertig
+
     # ---------- Eigene Bilder (Aufkleber, Logos) ----------
     wildkammer_bild_rendern:
       alias: "Wildkammer: Bild rendern"

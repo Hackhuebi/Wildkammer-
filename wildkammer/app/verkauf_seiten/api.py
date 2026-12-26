@@ -6,6 +6,7 @@ from db import Fehler, code
 import druck
 import erinnerung
 import etikett_hand
+import textetikett
 import teile
 import zahlen
 from verkauf import GEMISCHT, KATEGORIEN, Verkauf, euro, ist_rohware, wurst_code
@@ -220,6 +221,26 @@ def registrieren(g):
                  if not such or such in f"{p['art']} {p['teil']}".lower()]
         return {"anzahl": len(liste), "kilopreise": liste}
 
+    def textetikett_api(x):
+        """Etikett mit freiem Text, ohne QR-Code und ohne Buchung (für den Sprachagenten)."""
+        heute = d.uhr().date().isoformat()
+        roh = str(x.get("datum") or "").strip().lower()
+        if roh in ("", "keins", "kein", "ohne", "nein"):
+            art, tag = "keins", ""
+        elif roh in ("heute", "ja"):
+            art, tag = "heute", ""
+        else:
+            art, tag = "tag", roh
+        fmt = str(x.get("format") or "50x30").lower().replace(" ", "").replace("×", "x")
+        erg = textetikett.drucken(app.config.get("TEXT_DRUCKEN", druck.text_drucken), str(x.get("text") or "").replace("\\n", "\n"),
+                                  art, tag, heute, fmt, etikett_hand.ganz(x.get("anzahl")) or 1,
+                                  str(x.get("hochzaehlen") or "").strip().lower() in ("ja", "1", "true"))
+        aus = {"gedruckt": erg["gedruckt"], "texte": erg["texte"], "datum": erg["datum"] or "ohne Datum",
+               "sagen": textetikett.antwort(erg)}
+        if erg["gedruckt"] < erg["anzahl"]:
+            aus["fehler"] = "drucker_fehler"
+        return aus
+
     def fleischetikett_api(x):
         """Fleischetikett frei drucken (wie „Etikett von Hand“), für den Sprachagenten."""
         heute = d.uhr().date().isoformat()
@@ -339,6 +360,7 @@ def registrieren(g):
         "umsatz": umsatz_api,
         "jahresauswertung": jahresauswertung_api,
         "fleischetikett": fleischetikett_api,
+        "textetikett": textetikett_api,
     }
 
     @app.post("/api/verkauf/<aktion>")

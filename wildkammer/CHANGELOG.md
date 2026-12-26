@@ -1,5 +1,13 @@
 # Änderungen
 
+## 2.44.0 – 26.12.2026
+- Neu: Text-Etikett (Mehr → Text-Etikett). Beliebiger Text oder eine Zahl, ohne QR-Code und ohne Nummer, wird nicht eingebucht. Wahlweise mit Datum (heute oder ein beliebiger Tag), für 50 × 30 oder 50 × 50 mm.
+- Die Schrift wird automatisch so groß wie möglich. Eigene Zeilenumbrüche bleiben, langer Text wird umbrochen.
+- Live-Vorschau mit derselben Schrift, die der Drucker nimmt.
+- Mehrere Etiketten mit fortlaufender Zahl (Charge 007, 008, 009 …), alle in gleicher Schriftgröße.
+- Die letzten Texte stehen unter „Zuletzt“ zum Nachdrucken.
+- Sprachassistent mit KI: neues Werkzeug „Wildkammer Textetikett drucken“. In Home Assistant unter Sprachassistenten → Freigeben einmal freigeben.
+
 ## 2.43.1 – 25.12.2026
 - Der Tab „Lager“ heißt jetzt „Laden“ (Wurst, Honig und weitere gezählte Ware). Fleisch bleibt mit Einzeletiketten im eigenen Tab. Auf der Seite heißen die Abschnitte jetzt „Bestand“ und „Warenwert“, die Spalte heißt „Stück“.
 

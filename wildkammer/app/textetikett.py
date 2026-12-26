@@ -1,0 +1,199 @@
+"""Text-Etikett: beliebiger Text (oder eine Zahl), optional mit Datum, ohne QR-Code und ohne Buchung.
+
+Die Wildkammer rechnet das Layout selbst aus (Schriftgröße, Umbruch, Position) und schickt Home Assistant nur
+fertige Textzeilen. Gerechnet wird mit den Maßen von Poppins Bold, der Standardschrift der Niimbot-Integration;
+die Vorschau im Browser zeichnet mit derselben Schrift und denselben Zahlen.
+"""
+import re
+from datetime import date
+
+from db import Fehler
+from schrift_poppins import ZEICHEN
+
+# Der B1 druckt 8 Punkte je mm, der Druckkopf ist 384 Punkte (48 mm) breit.
+FORMATE = {"50x30": (384, 240), "50x50": (384, 400)}
+RAND = 12               # Punkte rundherum frei, der Drucker schneidet am Rand gern etwas ab
+ZEILENABSTAND = 1.16    # Abstand der Grundlinien in Schriftgrößen
+DATUM_GROESSE = 30
+LUECKE_DATUM = 16       # zwischen Text und Datum
+GUT_LESBAR = 50         # ab dieser Größe lieber eine Zeile weniger als noch größer
+GROESSE_MAX, GROESSE_MIN = 160, 16
+ZEILEN_MAX = 6
+TEXT_MAX = 160
+ANZAHL_MAX = 20
+_ERSATZ = ZEICHEN["M"]  # unbekannte Zeichen lieber zu breit schätzen
+
+
+def _mass(z):
+    return ZEICHEN.get(z, _ERSATZ)
+
+
+def breite(text, groesse):
+    return sum(_mass(z)[0] for z in text) * groesse / 1000
+
+
+def _hoehen(text, groesse):
+    """(über, unter) der Grundlinie in Punkten; für leere Zeilen die Maße von „H“."""
+    sichtbar = [z for z in text if z.strip()] or ["H"]
+    return (max(_mass(z)[1] for z in sichtbar) * groesse / 1000, max(_mass(z)[2] for z in sichtbar) * groesse / 1000)
+
+
+def text_sauber(text):
+    """Zeilen trimmen, Mehrfach-Leerzeichen und leere Zeilen am Anfang und Ende entfernen."""
+    zeilen = [" ".join(z.split()) for z in str(text or "").replace("\r", "").split("\n")]
+    while zeilen and not zeilen[0]:
+        zeilen.pop(0)
+    while zeilen and not zeilen[-1]:
+        zeilen.pop()
+    return "\n".join(zeilen)
+
+
+def _umbrechen(text, groesse, platz):
+    """Text in Zeilen, die bei dieser Größe in platz passen; None, wenn ein Wort allein zu breit ist."""
+    aus = []
+    for absatz in text.split("\n"):
+        zeile = ""
+        for wort in absatz.split(" "):
+            probe = f"{zeile} {wort}" if zeile else wort
+            if breite(probe, groesse) <= platz:
+                zeile = probe
+            elif zeile and breite(wort, groesse) <= platz:
+                aus.append(zeile)
+                zeile = wort
+            else:
+                return None
+        aus.append(zeile)
+    return aus
+
+
+def _block(zeilen, groesse):
+    """Höhe des Textblocks und Höhe der ersten Zeile über der Grundlinie."""
+    oben = _hoehen(zeilen[0], groesse)[0]
+    unten = _hoehen(zeilen[-1], groesse)[1]
+    return oben + (len(zeilen) - 1) * ZEILENABSTAND * groesse + unten, oben
+
+
+def _flaeche(format_, mit_datum):
+    w, h = FORMATE[format_]
+    unten = RAND
+    if mit_datum:
+        ueber, unter = _hoehen("0123456789.", DATUM_GROESSE)
+        unten += ueber + unter + LUECKE_DATUM
+    return w - 2 * RAND, h - RAND - unten
+
+
+def _groesse_bis(text, platz_w, platz_h, zeilen_max):
+    for g in range(GROESSE_MAX, GROESSE_MIN - 1, -1):
+        zeilen = _umbrechen(text, g, platz_w)
+        if zeilen and len(zeilen) <= zeilen_max and _block(zeilen, g)[0] <= platz_h:
+            return g
+    return None
+
+
+def beste_groesse(text, format_="50x30", mit_datum=False):
+    """Schriftgröße fürs Etikett, oder None, wenn der Text nicht passt.
+    Wie getippt, so gedruckt: Umgebrochen wird nur, wenn der Text sonst deutlich kleiner würde."""
+    platz_w, platz_h = _flaeche(format_, mit_datum)
+    eigene = text.count("\n") + 1
+    je = {n: _groesse_bis(text, platz_w, platz_h, n) for n in range(eigene, ZEILEN_MAX + 1)}
+    groesste = max((g for g in je.values() if g), default=None)
+    if groesste is None:
+        return None
+    for n in sorted(je):
+        if je[n] and (je[n] >= GUT_LESBAR or je[n] >= 0.9 * groesste):
+            return je[n]
+    return groesste
+
+
+def pruefen(text, format_="50x30", mit_datum=False):
+    text = text_sauber(text)
+    if not text:
+        raise Fehler("text_fehlt", hinweis="Text eingeben")
+    if len(text) > TEXT_MAX:
+        raise Fehler("passt_nicht", hinweis=f"höchstens {TEXT_MAX} Zeichen")
+    if format_ not in FORMATE:
+        raise Fehler("format_ungueltig", erlaubt=sorted(FORMATE))
+    if beste_groesse(text, format_, mit_datum) is None:
+        raise Fehler("passt_nicht", hinweis="kürzer fassen oder 50x50 nehmen")
+    return text
+
+
+def layout(text, datum_text="", format_="50x30", groesse=None):
+    """Fertiges Etikett: Breite, Höhe und die Textzeilen für niimbot.print (Anker „ms“ = Mitte, Grundlinie)."""
+    text = pruefen(text, format_, bool(datum_text))
+    w, h = FORMATE[format_]
+    platz_w, platz_h = _flaeche(format_, bool(datum_text))
+    g = min(groesse or GROESSE_MAX, beste_groesse(text, format_, bool(datum_text)))
+    zeilen = _umbrechen(text, g, platz_w)
+    hoehe, oben = _block(zeilen, g)
+    grund = RAND + (platz_h - hoehe) / 2 + oben
+    payload = []
+    for i, z in enumerate(zeilen):
+        if z:
+            payload.append({"type": "text", "value": z, "x": w // 2, "y": round(grund + i * ZEILENABSTAND * g),
+                            "size": g, "anchor": "ms"})
+    if datum_text:
+        unter = _hoehen(datum_text, DATUM_GROESSE)[1]
+        payload.append({"type": "text", "value": datum_text, "x": w // 2, "y": round(h - RAND - unter),
+                        "size": DATUM_GROESSE, "anchor": "ms"})
+    return {"breite": w, "hoehe": h, "groesse": g, "zeilen": zeilen, "payload": payload}
+
+
+def datum_text(art, tag="", heute=None):
+    """art: keins / heute / tag (tag als JJJJ-MM-TT, auch in der Zukunft, z. B. für „haltbar bis“)."""
+    if art in ("", "keins", "kein", "ohne", None):
+        return ""
+    if art == "heute":
+        tag = (heute or date.today().isoformat())
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", tag or ""):
+        raise Fehler("tag_ungueltig", hinweis="Datum als JJJJ-MM-TT")
+    try:
+        d = date.fromisoformat(tag)
+    except ValueError:
+        raise Fehler("tag_ungueltig", hinweis="Datum als JJJJ-MM-TT") from None
+    return d.strftime("%d.%m.%Y")
+
+
+def hat_zahl(text):
+    return re.search(r"\d+(?=\D*$)", text or "") is not None
+
+
+def folge(text, anzahl, hochzaehlen=False):
+    """Die Texte für anzahl Etiketten. Mit hochzaehlen wird die letzte Zahl im Text weitergezählt,
+    führende Nullen bleiben (007, 008 …)."""
+    m = re.search(r"(\d+)(\D*)$", text) if hochzaehlen else None
+    if not m:
+        return [text] * anzahl
+    start, stellen = int(m.group(1)), len(m.group(1))
+    return [text[:m.start(1)] + str(start + i).zfill(stellen) + m.group(2) for i in range(anzahl)]
+
+
+def drucken(drucker, text, art="keins", tag="", heute=None, format_="50x30", anzahl=1, hochzaehlen=False):
+    """Prüft alles, druckt dann. Alle Etiketten einer Folge bekommen dieselbe Schriftgröße.
+    Ergebnis: gedruckt, anzahl, texte, groesse."""
+    if not 1 <= anzahl <= ANZAHL_MAX:
+        raise Fehler("anzahl_ungueltig", hinweis=f"1 bis {ANZAHL_MAX}")
+    dt = datum_text(art, tag, heute)
+    text = pruefen(text, format_, bool(dt))
+    texte = folge(text, anzahl, hochzaehlen)
+    for t in texte:
+        pruefen(t, format_, bool(dt))
+    g = min(beste_groesse(t, format_, bool(dt)) for t in texte)
+    gedruckt = 0
+    for t in texte:
+        if not drucker(layout(t, dt, format_, g)):
+            break
+        gedruckt += 1
+    return {"gedruckt": gedruckt, "anzahl": anzahl, "texte": texte, "groesse": g, "datum": dt}
+
+
+def antwort(erg):
+    """Kurze Rückmeldung zum Vorlesen."""
+    n, soll = erg["gedruckt"], erg["anzahl"]
+    was = f"„{erg['texte'][0]}“" if len(set(erg["texte"])) == 1 else f"„{erg['texte'][0]}“ bis „{erg['texte'][-1]}“"
+    was = was.replace("\n", " ")
+    if n == soll:
+        return f"Gedruckt: {n} × {was}." if soll > 1 and len(set(erg["texte"])) == 1 else f"Gedruckt: {was}."
+    if n == 0:
+        return "Der Drucker hat nicht gedruckt. Ist er an und in der Nähe?"
+    return f"Nur {n} von {soll} gedruckt, dann kam ein Druckerfehler."

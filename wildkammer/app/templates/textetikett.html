@@ -1,0 +1,101 @@
+<style>
+@font-face { font-family:"PoppinsWK"; font-weight:700; src:url("{{ url_for('static', filename='poppins-bold.ttf') }}") format("truetype"); font-display:block; }
+.etikett-buehne { display:flex; flex-direction:column; align-items:center; gap:10px; padding:18px 14px 14px; }
+.etikett-buehne canvas { width:100%; max-width:300px; height:auto; border-radius:10px; background:#fff;
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 6px 18px rgba(0,0,0,.35); }
+.etikett-buehne .info { min-height:1.3em; text-align:center; }
+.etikett-buehne .info.warn { color:var(--warn); }
+textarea.textfeld { font-size:1.25rem; font-weight:600; line-height:1.3; min-height:92px; resize:vertical; }
+</style>
+<a class="zurueck" href="{{ url_for('mehr') }}">{{ pfeil|safe }} Zurück</a>
+<div class="karte etikett-buehne" aria-label="Vorschau">
+  <canvas id="vorschau" width="384" height="240" role="img" aria-label="Vorschau des Etiketts"></canvas>
+  <p class="leise info" id="info" aria-live="polite"></p>
+</div>
+<form method="post" class="karte" id="textform">
+  <label>Text<textarea class="textfeld" name="text" id="text" rows="3" maxlength="{{ text_max }}" autocomplete="off"
+    autocapitalize="sentences" placeholder="z. B. Gefroren am · 0815 · Für Oma" required>{{ w.text }}</textarea></label>
+  <p class="leise" style="margin-top:-4px">Neue Zeile mit Return. Die Schrift wird so groß wie möglich.</p>
+
+  <p class="feldname">Datum</p>
+  <div class="wahl" role="radiogroup" aria-label="Datum">
+    {% for wert, name in [('keins','Ohne Datum'),('heute','Heute'),('tag','Anderer Tag')] %}
+    <label><input type="radio" name="datum_art" value="{{ wert }}" {{ 'checked' if w.datum_art == wert }}>{{ name }}</label>{% endfor %}
+  </div>
+  <label id="feld_tag">Tag<input name="tag" id="tag" type="date" value="{{ w.tag }}"></label>
+
+  <p class="feldname">Etikett</p>
+  <div class="wahl" role="radiogroup" aria-label="Etikettgröße">
+    {% for wert, name in [('50x30','50 × 30 mm'),('50x50','50 × 50 mm')] %}
+    <label><input type="radio" name="format" value="{{ wert }}" {{ 'checked' if w.format == wert }}>{{ name }}</label>{% endfor %}
+  </div>
+
+  <div class="feld">Anzahl<input name="anzahl" id="anzahl" type="number" min="1" max="{{ anzahl_max }}" value="{{ w.anzahl }}"
+    inputmode="numeric" data-stepper aria-label="Anzahl Etiketten"></div>
+  <label class="haken" id="feld_zaehlen" style="flex-direction:row;gap:10px;align-items:center;margin-top:10px">
+    <input type="checkbox" name="hochzaehlen" value="1" id="hochzaehlen" style="width:22px;height:22px;margin:0;flex:none" {{ 'checked' if w.hochzaehlen }}>
+    <span>Zahl am Ende hochzählen <span class="leise">(z. B. 007, 008, 009)</span></span></label>
+
+  <p class="leise">Ohne QR-Code und ohne Nummer. Wird nicht eingebucht.</p>
+  <button class="gross" id="knopf">Drucken</button>
+</form>
+{% if letzte %}<h2>Zuletzt</h2>
+<div class="karte" style="padding:4px 14px">{% for e in letzte %}
+  <a href="{{ url_for('textetikett', v=loop.index0) }}" style="display:flex;justify-content:space-between;gap:8px;padding:12px 0;{{ 'border-top:1px solid var(--linie);' if not loop.first }}text-decoration:none;color:inherit">
+    <span style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ e.text|replace('\n', ' · ') }}</b>
+    <span class="leise">{{ {'keins': 'ohne Datum', 'heute': 'mit Datum heute', 'tag': 'mit festem Datum'}.get(e.datum_art, '') }} · {{ e.format|replace('x', ' × ') }} mm</span></span>
+    <span class="leise" style="align-self:center">›</span></a>{% endfor %}
+</div>{% endif %}
+<p class="leise" style="text-align:center;margin-top:18px;font-size:.8rem">Schrift: Poppins Bold (SIL Open Font License)</p>
+<script>
+(function () {
+  var f = document.getElementById("textform"), leinwand = document.getElementById("vorschau"),
+      info = document.getElementById("info"), knopf = document.getElementById("knopf"),
+      url = {{ url_for('textetikett_vorschau')|tojson }}, schrift = document.fonts ? document.fonts.load('700 40px "PoppinsWK"') : Promise.resolve(),
+      zaehler = 0, zeit;
+  function wahl(n) { var r = f.querySelector("input[name=" + n + "]:checked"); return r ? r.value : ""; }
+  function felder() {
+    document.getElementById("feld_tag").style.display = wahl("datum_art") === "tag" ? "" : "none";
+    var hatZahl = /\d+\D*$/.test(f.elements.text.value.trim()), viele = (parseInt(f.elements.anzahl.value, 10) || 1) > 1;
+    document.getElementById("feld_zaehlen").style.display = hatZahl && viele ? "" : "none";
+  }
+  function zeichnen(l) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 3), c = leinwand.getContext("2d");
+    leinwand.width = l.breite * dpr; leinwand.height = l.hoehe * dpr;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = "#fff"; c.fillRect(0, 0, l.breite, l.hoehe);
+    c.fillStyle = "#111"; c.textAlign = "center"; c.textBaseline = "alphabetic";
+    l.payload.forEach(function (e) { c.font = '700 ' + e.size + 'px "PoppinsWK"'; c.fillText(e.value, e.x, e.y); });
+  }
+  function leer(format) {
+    var h = format === "50x50" ? 400 : 240;
+    zeichnen({ breite: 384, hoehe: h, payload: [] });
+  }
+  function holen() {
+    felder();
+    var nr = ++zaehler, daten = {
+      text: f.elements.text.value, datum_art: wahl("datum_art"), tag: f.elements.tag.value, format: wahl("format"),
+      anzahl: f.elements.anzahl.value, hochzaehlen: f.elements.hochzaehlen.checked && document.getElementById("feld_zaehlen").style.display !== "none" ? "ja" : "nein"
+    };
+    if (!daten.text.trim()) { leer(daten.format); info.textContent = "Text eingeben, hier siehst du das Etikett."; info.className = "leise info"; knopf.disabled = true; return; }
+    fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(daten), credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (a) {
+        return schrift.then(function () { return a; }, function () { return a; });
+      })
+      .then(function (a) {
+        if (nr !== zaehler) return;
+        if (!a.ok) { leer(daten.format); info.textContent = a.text; info.className = "leise info warn"; knopf.disabled = true; return; }
+        zeichnen(a.layout); knopf.disabled = false;
+        info.className = "leise info";
+        info.textContent = a.hinweis;
+      })
+      .catch(function () { if (nr === zaehler) { info.textContent = "Vorschau gerade nicht möglich – drucken geht trotzdem."; knopf.disabled = false; } });
+  }
+  function spaeter() { clearTimeout(zeit); zeit = setTimeout(holen, 140); }
+  f.addEventListener("input", spaeter);
+  f.addEventListener("change", spaeter);
+  f.addEventListener("submit", function () { knopf.disabled = true; knopf.textContent = "Druckt …"; });
+  holen();
+})();
+</script>
