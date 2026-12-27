@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.46.0 – 27.12.2026
+- Haltbarkeit auf einen Blick: Im Tab Fleisch stehen oben drei Kacheln: fällig, in 14 Tagen, in Ordnung. Antippen öffnet die Übersicht.
+- Die Seite Haltbarkeit ist jetzt die Übersicht über alle Tüten im Lager, früheste zuerst, in vier Gruppen:
+  - fällig
+  - in den nächsten 14 Tagen
+  - in den nächsten 3 Monaten
+  - später (eingeklappt)
+- Die Einstellungen stehen eingeklappt darunter.
+- Sprache und Claude: neues Werkzeug „Wildkammer Haltbarkeit“, z. B. für „Was ist fällig?“.
+
 ## 2.45.1 – 27.12.2026
 - Text-Etikett: Ausrichtung „Mittig“ oder „Linksbündig“. Linksbündig stehen die Zeilen links untereinander, der Block sitzt mittig auf dem Etikett, z. B. für eine Anschrift. Gespeicherte Etiketten behalten die Ausrichtung.
 - Sprachwerkzeug: Ausrichtung wählbar. Ein Etikett lässt sich auch nur speichern, ohne es zu drucken („speichern_als“, „drucken=nein“).

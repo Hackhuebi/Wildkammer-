@@ -28,13 +28,13 @@ def registrieren(g):
                 h.setzen(monate, je_teil)
             except Fehler as fe:
                 wo = f" bei {fe.info['teil']}" if fe.info.get("teil") else ""
-                return redirect(url_for("haltbarkeit", m=f"Bitte 1 bis 60 Monate eingeben{wo}.", f=1), 303)
+                return redirect(url_for("haltbarkeit", m=f"Bitte 1 bis 60 Monate eingeben{wo}.", f=1, einstellungen=1), 303)
             vk.einstellung_setzen("haltbar_push", "an" if f.get("push") == "1" else "aus")
-            return redirect(url_for("haltbarkeit", m="Gespeichert."), 303)
+            return redirect(url_for("haltbarkeit", m="Gespeichert.", einstellungen=1), 303)
         heute = d.uhr().date()
-        abgelaufen, bald = h.lager(heute)
+        gruppen = h.uebersicht(heute)
         je = h.je_teil()
         teil_liste = [dict(name=n, monate=je.get(n.casefold(), "")) for n in _teilnamen()]
         return seite(vorlage_datei("verkauf/haltbarkeit.html"), "Haltbarkeit", monate=h.monate(), teile=teil_liste,
                      push=h.push(), ziel=vk.einstellung("erinnerung_ziel"), uhrzeit=vk.einstellung("erinnerung_uhrzeit"),
-                     abgelaufen=abgelaufen, bald=bald, bald_tage=haltbar.BALD_TAGE)
+                     g=gruppen, bald_tage=haltbar.BALD_TAGE, einstellungen_offen=request.args.get("einstellungen") == "1")

@@ -116,6 +116,15 @@ details summary { min-height:44px; display:flex; align-items:center; }
 ol.schritte { margin:0; padding-left:1.3em; } ol.schritte li { margin:10px 0; line-height:1.45; }
 ul.beispiele { margin:0; padding-left:1.1em; } ul.beispiele li { margin:6px 0; }
 .mono { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:.92em; }
+.haltbar-kacheln { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; text-decoration:none; color:inherit; padding:12px; }
+.haltbar-kacheln .kachel { display:flex; flex-direction:column; align-items:center; gap:2px; padding:10px 4px; border-radius:12px;
+  background:var(--flaeche2); text-align:center; }
+.haltbar-kacheln .kachel b { font-size:1.6rem; line-height:1.1; font-variant-numeric:tabular-nums; }
+.haltbar-kacheln .kachel span { font-size:.85rem; color:var(--leise); }
+.haltbar-kacheln .rot { background:var(--warn-hell); } .haltbar-kacheln .rot b { color:var(--warn); }
+.haltbar-kacheln .gelb { background:rgba(230, 167, 30, .16); } .haltbar-kacheln .gelb b { color:#e0a21f; }
+.haltbar-kacheln .gruen b { color:var(--akzent); }
+.haltbar-kacheln .kachel-pfeil { grid-column:1 / -1; text-align:right; font-size:.9rem; margin-top:-2px; }
 .haltbar { margin:6px 0 12px; padding:10px 12px; border-radius:12px; background:var(--flaeche2); }
 .haltbar.warn { background:var(--warn-hell); }
 .haltbar.warn b { color:var(--warn); }
@@ -183,7 +192,7 @@ SYMBOLE = {
 # Welcher Reiter unten leuchtet: nach dem ersten Pfadteil.
 BEREICH = {"": "heute", "heute": "heute", "fleisch": "fleisch", "s": "fleisch", "wurst": "wurst", "w": "wurst", "preise": "mehr",
            "bestellungen": "bestellungen", "packliste": "bestellungen",
-           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "zugang": "mehr", "bilder": "mehr", "text": "mehr", "haltbarkeit": "mehr", "wiegen": "fleisch", "mehr": "mehr"}
+           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "zugang": "mehr", "bilder": "mehr", "text": "mehr", "haltbarkeit": "fleisch", "wiegen": "fleisch", "mehr": "mehr"}
 
 RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -227,6 +236,12 @@ BESTAND = RAHMEN + """
     <span class="leise">{{ 'aktive Wildart, Stück ' ~ aktiv.id if aktiv else 'keine Wildart aktiv' }}</span></div>
 </div>
 <a class="knopf" href="{{ url_for('etikett_von_hand') }}" style="margin:12px 0">Etikett von Hand</a>
+{% if haltbar_zahl %}<a class="karte haltbar-kacheln" href="{{ url_for('haltbarkeit') }}" aria-label="Haltbarkeit: Übersicht öffnen">
+  <span class="kachel {{ 'rot' if haltbar_zahl.faellig }}"><b>{{ haltbar_zahl.faellig }}</b><span>fällig</span></span>
+  <span class="kachel {{ 'gelb' if haltbar_zahl.bald }}"><b>{{ haltbar_zahl.bald }}</b><span>in 14 Tagen</span></span>
+  <span class="kachel gruen"><b>{{ haltbar_zahl.ok }}</b><span>in Ordnung</span></span>
+  <span class="leise kachel-pfeil">Haltbarkeit ›</span>
+</a>{% endif %}
 {% if rohware %}<h2>Rohware für die Wurst</h2>
 <div class="karte" style="padding:4px 14px"><ul class="menue">{% for g in rohware %}
   <li><a href="{{ url_for('wiegen', art=g.art, teil=g.teil) if g.anzahl > g.gewogen else url_for('bestand', art=g.art, teil=g.teil) }}"><span style="flex:1">{{ g.art }} {{ g.teil }}<br>
@@ -888,9 +903,17 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             BESTAND, titel="Wildkammer", meldung=request.args.get("m"), f=f, zeilen=zeilen, wahl=_filterwahl(), aktiv=d.aktiv(),
             kg=kg, gewogen=len(gewogen), spalten=spalten, entwuerfe=d.entwuerfe(),
             haltbar_mark=haltbar.Haltbarkeit(app.config["VERKAUF"]).markierung(zeilen, d.uhr().date()) if app.config.get("VERKAUF") else {},
+            haltbar_zahl=_haltbar_zahlen(),
             rohware=app.config["VERKAUF"].rohware() if app.config.get("VERKAUF") else [],
             matrix=[(t, dict(w)) for t, w in sorted(je.items())], **kontext,
         )
+
+    def _haltbar_zahlen():
+        if not app.config.get("VERKAUF"):
+            return None
+        g = haltbar.Haltbarkeit(app.config["VERKAUF"]).uebersicht(d.uhr().date())
+        zahl = {"faellig": len(g["faellig"]), "bald": len(g["bald"]), "ok": len(g["monate"]) + len(g["spaeter"])}
+        return zahl if sum(zahl.values()) else None
 
     def _filterwahl():
         """Filterlisten: feste Wildarten (inkl. Gemischt) und alle Teilstücke, auch wenn es noch keine Tüte davon gibt."""

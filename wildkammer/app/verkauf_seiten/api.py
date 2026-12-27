@@ -7,6 +7,7 @@ import druck
 import erinnerung
 import etikett_hand
 import textetikett
+import haltbar
 import teile
 import zahlen
 from verkauf import GEMISCHT, KATEGORIEN, Verkauf, euro, ist_rohware, wurst_code
@@ -221,6 +222,29 @@ def registrieren(g):
                  if not such or such in f"{p['art']} {p['teil']}".lower()]
         return {"anzahl": len(liste), "kilopreise": liste}
 
+    def haltbarkeit_api(x):
+        """Welche Tüten fällig sind oder bald fällig werden (für Sprache und Claude)."""
+        heute = d.uhr().date()
+        g = haltbar.Haltbarkeit(app.config["VERKAUF"]).uebersicht(heute)
+
+        def kurz(p):
+            return {"nummer": code(p["id"]), "art": p["art"], "teil": p["teil"], "eingepackt": p["datum"][:10],
+                    "verbrauchen_bis": p["bis"], "tage": p["tage"], "gewicht_g": p.get("gewicht_g")}
+        f, b = g["faellig"], g["bald"]
+        if not f and not b:
+            sagen = "Nichts ist fällig, auch in den nächsten 14 Tagen nicht."
+        else:
+            teile_ = []
+            if f:
+                teile_.append(f"{len(f)} {'Tüte ist' if len(f) == 1 else 'Tüten sind'} fällig: "
+                              + ", ".join(f"{p['art']} {p['teil']}" for p in f[:5]) + (" und weitere" if len(f) > 5 else ""))
+            if b:
+                teile_.append(f"{len(b)} in den nächsten 14 Tagen: "
+                              + ", ".join(f"{p['art']} {p['teil']}" for p in b[:5]) + (" und weitere" if len(b) > 5 else ""))
+            sagen = ". ".join(teile_) + "."
+        return {"faellig": [kurz(p) for p in f[:30]], "bald": [kurz(p) for p in b[:30]],
+                "anzahl": {k: len(v) for k, v in g.items()}, "sagen": sagen}
+
     def textetikett_api(x):
         """Etikett mit freiem Text, ohne QR-Code und ohne Buchung (für den Sprachagenten)."""
         heute = d.uhr().date().isoformat()
@@ -381,6 +405,7 @@ def registrieren(g):
         "jahresauswertung": jahresauswertung_api,
         "fleischetikett": fleischetikett_api,
         "textetikett": textetikett_api,
+        "haltbarkeit": haltbarkeit_api,
     }
 
     @app.post("/api/verkauf/<aktion>")

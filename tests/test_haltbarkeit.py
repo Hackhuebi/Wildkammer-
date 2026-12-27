@@ -93,3 +93,24 @@ def test_push_einmal_je_tuete(c, uhr):
     assert not haltbar.Haltbarkeit(vk).push()
     uhr.t += timedelta(days=1)
     assert erinnerung.haltbar_warnen(vk, anfrage=anfrage) is None
+
+
+def test_uebersicht_kacheln_und_api(c, uhr):
+    import sys as _s
+    from pathlib import Path as _P
+    _s.path.insert(0, str(_P(__file__).parent))
+    from test_verkauf import api
+    vk = c.application.config["VERKAUF"]
+    a = _tuete(c, "Reh", "Keule")
+    b = _tuete(c, "Reh", "Hack")
+    _tuete(c, "Reh", "Rücken")
+    vk.d.verbrauchen_bis_setzen(a, "2026-11-01")                     # schon fällig
+    vk.d.verbrauchen_bis_setzen(b, "2026-11-15")                     # in 7 Tagen
+    html = c.get("/fleisch").get_data(as_text=True)
+    assert "haltbar-kacheln" in html and "<b>1</b><span>fällig</span>" in html and "<b>1</b><span>in Ordnung</span>" in html
+    seite = c.get("/haltbarkeit").get_data(as_text=True)
+    assert "Fällig (1)" in seite and "In den nächsten 14 Tagen (1)" in seite and "Später (1)" in seite
+    assert "in 7 Tagen" in seite and "seit 7 Tagen" in seite
+    r = api(c, "haltbarkeit")
+    assert r["ok"] and r["anzahl"] == {"faellig": 1, "bald": 1, "monate": 0, "spaeter": 1}
+    assert r["faellig"][0]["teil"] == "Keule" and r["sagen"].startswith("1 Tüte ist fällig: Reh Keule")

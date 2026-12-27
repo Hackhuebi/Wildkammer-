@@ -91,6 +91,20 @@ class Haltbarkeit:
         schluessel = lambda e: (e["bis"], e["id"])  # noqa: E731
         return sorted(abgelaufen, key=schluessel), sorted(bald, key=schluessel)
 
+    def uebersicht(self, heute):
+        """Alle Tüten im Lager nach Fälligkeit, früheste zuerst, in Gruppen:
+        faellig (heute oder früher), bald (≤ 14 Tage), monate (≤ 3 Monate), spaeter."""
+        monate, je_teil = self.monate(), self.je_teil()
+        gruppen = {"faellig": [], "bald": [], "monate": [], "spaeter": []}
+        for p in self.vk.d.liste(status="lager"):
+            tag, herkunft = self.faellig(p, monate, je_teil)
+            tage = (tag - heute).days
+            e = dict(p, bis=tag.isoformat(), herkunft=herkunft, tage=tage)
+            gruppen["faellig" if tage <= 0 else "bald" if tage <= BALD_TAGE else "monate" if tage <= 92 else "spaeter"].append(e)
+        for liste in gruppen.values():
+            liste.sort(key=lambda e: (e["bis"], e["id"]))
+        return gruppen
+
     def markierung(self, pakete, heute):
         """Für Listen: {id: ('abgelaufen'|'bald', bis)} nur für Tüten im Lager, die es betrifft."""
         monate, je_teil = self.monate(), self.je_teil()
