@@ -1,5 +1,8 @@
 # Änderungen
 
+## 2.44.4 – 27.12.2026
+- Text-Etiketten, die per Sprache oder über Claude gedruckt werden, stehen jetzt auch auf der Seite Text-Etikett unter „Zuletzt“ und lassen sich dort nachdrucken.
+
 ## 2.44.3 – 27.12.2026
 - Skript „Wildkammer: Textetikett rendern“ nimmt das Layout jetzt auch als JSON-Text an, damit Claude über den Home-Assistant-Connector fertige Etiketten direkt drucken kann.
 

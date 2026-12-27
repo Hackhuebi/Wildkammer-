@@ -1234,17 +1234,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
                     hochzaehlen=str(x.get("hochzaehlen") or "").lower() in ("1", "ja", "on", "true"),
                     schrift="maximal" if str(x.get("schrift") or "") == "maximal" else "normal")
 
-    def _text_letzte(vk):
-        try:
-            return json.loads(vk.einstellung("textetikett_letzte") or "[]")
-        except ValueError:
-            return []
-
-    def _text_merken(vk, w):
-        neu = {k: w[k] for k in ("text", "datum_art", "tag", "format", "schrift")}
-        neu["text"] = textetikett.text_sauber(neu["text"])
-        liste = [neu] + [e for e in _text_letzte(vk) if (e.get("text"), e.get("datum_art"), e.get("format")) != (neu["text"], neu["datum_art"], neu["format"])]
-        vk.einstellung_setzen("textetikett_letzte", json.dumps(liste[:6], ensure_ascii=False))
+    _text_letzte, _text_merken = textetikett.letzte, textetikett.merken
 
     @app.post("/text/vorschau")
     def textetikett_vorschau():

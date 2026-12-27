@@ -4,6 +4,7 @@ Die Wildkammer rechnet das Layout selbst aus (Schriftgröße, Umbruch, Position)
 fertige Textzeilen. Gerechnet wird mit den Maßen von Poppins Bold, der Standardschrift der Niimbot-Integration;
 die Vorschau im Browser zeichnet mit derselben Schrift und denselben Zahlen.
 """
+import json
 import re
 from datetime import date
 
@@ -216,3 +217,19 @@ def antwort(erg):
     if n == 0:
         return "Der Drucker hat nicht gedruckt. Ist er an und in der Nähe?"
     return f"Nur {n} von {soll} gedruckt, dann kam ein Druckerfehler."
+
+
+def letzte(vk):
+    """Die zuletzt gedruckten Text-Etiketten (höchstens 6), egal ob über die Seite oder per Sprache."""
+    try:
+        return json.loads(vk.einstellung("textetikett_letzte") or "[]")
+    except ValueError:
+        return []
+
+
+def merken(vk, w):
+    neu = {k: w.get(k, "") for k in ("text", "datum_art", "tag", "format", "schrift")}
+    neu["text"] = text_sauber(neu["text"])
+    schluessel = (neu["text"], neu["datum_art"], neu["format"])
+    liste = [neu] + [e for e in letzte(vk) if (e.get("text"), e.get("datum_art"), e.get("format")) != schluessel]
+    vk.einstellung_setzen("textetikett_letzte", json.dumps(liste[:6], ensure_ascii=False))

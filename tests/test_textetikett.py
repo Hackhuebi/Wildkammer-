@@ -136,6 +136,7 @@ def test_textetikett_per_sprache(c):
     assert r["texte"] == ["Charge 7", "Charge 8", "Charge 9"] and r["sagen"] == "Gedruckt: „Charge 7“ bis „Charge 9“."
     r = api(c, "textetikett", text="Gefroren\\nam", datum="2026-12-24", format="50x50")
     assert gedruckt[-1]["zeilen"] == ["Gefroren", "am"] and gedruckt[-1]["hoehe"] == 400
+    assert "Gefroren · am" in c.get("/text").get_data(as_text=True)    # per Sprache gedruckt steht unter „Zuletzt“
     r = api(c, "textetikett", text="x" * 300)
     assert not r["ok"] and r["fehler"] == "passt_nicht"
     c.application.config["TEXT_DRUCKEN"] = lambda l: False

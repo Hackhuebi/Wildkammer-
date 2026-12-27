@@ -236,6 +236,9 @@ def registrieren(g):
                                   art, tag, heute, fmt, etikett_hand.ganz(x.get("anzahl")) or 1,
                                   str(x.get("hochzaehlen") or "").strip().lower() in ("ja", "1", "true"),
                                   str(x.get("schrift") or "").strip().lower() in ("maximal", "gross", "groß"))
+        if erg["gedruckt"]:
+            textetikett.merken(app.config["VERKAUF"], {"text": erg["texte"][0], "datum_art": art, "tag": tag or heute,
+                                                       "format": fmt, "schrift": "maximal" if erg["groesse"] > textetikett.NORMAL else "normal"})
         aus = {"gedruckt": erg["gedruckt"], "texte": erg["texte"], "datum": erg["datum"] or "ohne Datum",
                "sagen": textetikett.antwort(erg)}
         if erg["gedruckt"] < erg["anzahl"]:
