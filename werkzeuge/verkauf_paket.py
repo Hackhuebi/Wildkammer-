@@ -236,13 +236,14 @@ WERKZEUGE = [
         Feld('datum', 'leer/heute, JJJJ-MM (nur Monat), JJJJ-MM-TT oder keins', False, TEXT),
              ]),
     Werkzeug('textetikett', 'textetikett', 'Wildkammer Textetikett drucken',
-             'Druckt ein Etikett mit freiem Text oder einer Zahl auf dem Niimbot – ohne QR-Code, ohne Nummer, wird nicht eingebucht. Für alles, was kein Fleischetikett ist: Namen, Zahlen, „Gefroren am“, Hinweise. Die Schrift wird automatisch so groß wie möglich. Text genau so übergeben, wie Julius ihn sagt (Zahlen als Ziffern). Datum nur, wenn Julius es will. Mehrere Etiketten mit fortlaufender Zahl: anzahl und hochzaehlen=ja (zählt die letzte Zahl im Text weiter). Fehler passt_nicht → Julius um einen kürzeren Text bitten oder format 50x50 anbieten. Nach dem Druck den Text aus „sagen“ vorlesen.',
+             'Druckt ein Etikett mit freiem Text oder einer Zahl auf dem Niimbot – ohne QR-Code, ohne Nummer, wird nicht eingebucht. Für alles, was kein Fleischetikett ist: Namen, Zahlen, „Gefroren am“, Hinweise. Schrift normal 18 pt, kleiner nur wenn nötig; schrift=maximal nur, wenn Julius es groß haben will (z. B. eine Zahl für eine Kiste). Text genau so übergeben, wie Julius ihn sagt (Zahlen als Ziffern). Datum nur, wenn Julius es will. Mehrere Etiketten mit fortlaufender Zahl: anzahl und hochzaehlen=ja (zählt die letzte Zahl im Text weiter). Fehler passt_nicht → Julius um einen kürzeren Text bitten oder format 50x50 anbieten. Nach dem Druck den Text aus „sagen“ vorlesen.',
              [
         Feld('text', 'Der Text fürs Etikett; neue Zeile mit \\n', True, TEXT),
         Feld('datum', 'leer/keins = ohne Datum, heute, oder JJJJ-MM-TT', False, TEXT),
         Feld('anzahl', 'Anzahl Etiketten, Standard 1', False, zahl(1, 20)),
         Feld('hochzaehlen', 'ja = letzte Zahl im Text je Etikett weiterzählen (007, 008 …)', False, auswahl(['nein', 'ja'])),
         Feld('format', 'Etikettgröße, Standard 50x30', False, auswahl(['50x30', '50x50'])),
+        Feld('schrift', 'normal = 18 pt (Standard), maximal = so groß wie möglich', False, auswahl(['normal', 'maximal'])),
              ]),
 ]
 

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2.44.1 – 27.12.2026
+- Text-Etikett: Die Schrift ist jetzt normal 18 pt. Ist ein Text zu breit, wird er erst umbrochen und nur kleiner, wenn er dann noch nicht passt.
+- Wer es groß braucht, z. B. für eine Zahl auf einer Kiste, wählt „So groß wie möglich“ (per Sprache: „groß“).
+- Die Vorschau zeigt die Schriftgröße in pt.
+- Text und Datum stehen zusammen in der Mitte, das Datum klebt nicht mehr am unteren Rand.
+
 ## 2.44.0 – 26.12.2026
 - Neu: Text-Etikett (Mehr → Text-Etikett). Beliebiger Text oder eine Zahl, ohne QR-Code und ohne Nummer, wird nicht eingebucht. Wahlweise mit Datum (heute oder ein beliebiger Tag), für 50 × 30 oder 50 × 50 mm.
 - Die Schrift wird automatisch so groß wie möglich. Eigene Zeilenumbrüche bleiben, langer Text wird umbrochen.

@@ -234,7 +234,8 @@ def registrieren(g):
         fmt = str(x.get("format") or "50x30").lower().replace(" ", "").replace("×", "x")
         erg = textetikett.drucken(app.config.get("TEXT_DRUCKEN", druck.text_drucken), str(x.get("text") or "").replace("\\n", "\n"),
                                   art, tag, heute, fmt, etikett_hand.ganz(x.get("anzahl")) or 1,
-                                  str(x.get("hochzaehlen") or "").strip().lower() in ("ja", "1", "true"))
+                                  str(x.get("hochzaehlen") or "").strip().lower() in ("ja", "1", "true"),
+                                  str(x.get("schrift") or "").strip().lower() in ("maximal", "gross", "groß"))
         aus = {"gedruckt": erg["gedruckt"], "texte": erg["texte"], "datum": erg["datum"] or "ohne Datum",
                "sagen": textetikett.antwort(erg)}
         if erg["gedruckt"] < erg["anzahl"]:

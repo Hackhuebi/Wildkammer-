@@ -18,6 +18,13 @@ DATUM_GROESSE = 30
 LUECKE_DATUM = 16       # zwischen Text und Datum
 GUT_LESBAR = 50         # ab dieser Größe lieber eine Zeile weniger als noch größer
 GROESSE_MAX, GROESSE_MIN = 160, 16
+NORMAL_PT = 18
+PUNKTE_JE_PT = 0.3528 * 8   # 1 pt = 0,3528 mm, 8 Druckpunkte je mm
+NORMAL = round(NORMAL_PT * PUNKTE_JE_PT)   # 51 Druckpunkte
+
+
+def pt(groesse):
+    return round(groesse / PUNKTE_JE_PT)
 ZEILEN_MAX = 6
 TEXT_MAX = 160
 ANZAHL_MAX = 20
@@ -82,25 +89,27 @@ def _flaeche(format_, mit_datum):
     return w - 2 * RAND, h - RAND - unten
 
 
-def _groesse_bis(text, platz_w, platz_h, zeilen_max):
-    for g in range(GROESSE_MAX, GROESSE_MIN - 1, -1):
+def _groesse_bis(text, platz_w, platz_h, zeilen_max, oben=GROESSE_MAX):
+    for g in range(oben, GROESSE_MIN - 1, -1):
         zeilen = _umbrechen(text, g, platz_w)
         if zeilen and len(zeilen) <= zeilen_max and _block(zeilen, g)[0] <= platz_h:
             return g
     return None
 
 
-def beste_groesse(text, format_="50x30", mit_datum=False):
+def beste_groesse(text, format_="50x30", mit_datum=False, maximal=False):
     """Schriftgröße fürs Etikett, oder None, wenn der Text nicht passt.
+    Normal sind 18 pt; kleiner nur, wenn es sonst nicht passt. maximal: so groß wie das Etikett erlaubt.
     Wie getippt, so gedruckt: Umgebrochen wird nur, wenn der Text sonst deutlich kleiner würde."""
+    oben = GROESSE_MAX if maximal else NORMAL
     platz_w, platz_h = _flaeche(format_, mit_datum)
     eigene = text.count("\n") + 1
-    je = {n: _groesse_bis(text, platz_w, platz_h, n) for n in range(eigene, ZEILEN_MAX + 1)}
+    je = {n: _groesse_bis(text, platz_w, platz_h, n, oben) for n in range(eigene, ZEILEN_MAX + 1)}
     groesste = max((g for g in je.values() if g), default=None)
     if groesste is None:
         return None
     for n in sorted(je):
-        if je[n] and (je[n] >= GUT_LESBAR or je[n] >= 0.9 * groesste):
+        if je[n] and (je[n] >= min(GUT_LESBAR, oben) or je[n] >= 0.9 * groesste):
             return je[n]
     return groesste
 
@@ -118,24 +127,29 @@ def pruefen(text, format_="50x30", mit_datum=False):
     return text
 
 
-def layout(text, datum_text="", format_="50x30", groesse=None):
+def layout(text, datum_text="", format_="50x30", groesse=None, maximal=False):
     """Fertiges Etikett: Breite, Höhe und die Textzeilen für niimbot.print (Anker „ms“ = Mitte, Grundlinie)."""
     text = pruefen(text, format_, bool(datum_text))
     w, h = FORMATE[format_]
     platz_w, platz_h = _flaeche(format_, bool(datum_text))
-    g = min(groesse or GROESSE_MAX, beste_groesse(text, format_, bool(datum_text)))
+    g = groesse or beste_groesse(text, format_, bool(datum_text), maximal)
     zeilen = _umbrechen(text, g, platz_w)
     hoehe, oben = _block(zeilen, g)
-    grund = RAND + (platz_h - hoehe) / 2 + oben
+    # Text und Datum gehören zusammen: beide als Gruppe senkrecht mittig, nicht das Datum am unteren Rand
+    datum_hoch = datum_tief = 0
+    if datum_text:
+        datum_hoch, datum_tief = _hoehen(datum_text, DATUM_GROESSE)
+    gruppe = hoehe + ((LUECKE_DATUM + datum_hoch + datum_tief) if datum_text else 0)
+    start = RAND + (h - 2 * RAND - gruppe) / 2
+    grund = start + oben
     payload = []
     for i, z in enumerate(zeilen):
         if z:
             payload.append({"type": "text", "value": z, "x": w // 2, "y": round(grund + i * ZEILENABSTAND * g),
                             "size": g, "anchor": "ms"})
     if datum_text:
-        unter = _hoehen(datum_text, DATUM_GROESSE)[1]
-        payload.append({"type": "text", "value": datum_text, "x": w // 2, "y": round(h - RAND - unter),
-                        "size": DATUM_GROESSE, "anchor": "ms"})
+        payload.append({"type": "text", "value": datum_text, "x": w // 2,
+                        "y": round(start + hoehe + LUECKE_DATUM + datum_hoch), "size": DATUM_GROESSE, "anchor": "ms"})
     return {"breite": w, "hoehe": h, "groesse": g, "zeilen": zeilen, "payload": payload}
 
 
@@ -168,7 +182,8 @@ def folge(text, anzahl, hochzaehlen=False):
     return [text[:m.start(1)] + str(start + i).zfill(stellen) + m.group(2) for i in range(anzahl)]
 
 
-def drucken(drucker, text, art="keins", tag="", heute=None, format_="50x30", anzahl=1, hochzaehlen=False):
+def drucken(drucker, text, art="keins", tag="", heute=None, format_="50x30", anzahl=1, hochzaehlen=False,
+            maximal=False):
     """Prüft alles, druckt dann. Alle Etiketten einer Folge bekommen dieselbe Schriftgröße.
     Ergebnis: gedruckt, anzahl, texte, groesse."""
     if not 1 <= anzahl <= ANZAHL_MAX:
@@ -178,13 +193,13 @@ def drucken(drucker, text, art="keins", tag="", heute=None, format_="50x30", anz
     texte = folge(text, anzahl, hochzaehlen)
     for t in texte:
         pruefen(t, format_, bool(dt))
-    g = min(beste_groesse(t, format_, bool(dt)) for t in texte)
+    g = min(beste_groesse(t, format_, bool(dt), maximal) for t in texte)
     gedruckt = 0
     for t in texte:
         if not drucker(layout(t, dt, format_, g)):
             break
         gedruckt += 1
-    return {"gedruckt": gedruckt, "anzahl": anzahl, "texte": texte, "groesse": g, "datum": dt}
+    return {"gedruckt": gedruckt, "anzahl": anzahl, "texte": texte, "groesse": g, "pt": pt(g), "datum": dt}
 
 
 def antwort(erg):

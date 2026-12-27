@@ -949,7 +949,7 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_textetikett:
       alias: Wildkammer Textetikett drucken
-      description: 'Druckt ein Etikett mit freiem Text oder einer Zahl auf dem Niimbot – ohne QR-Code, ohne Nummer, wird nicht eingebucht. Für alles, was kein Fleischetikett ist: Namen, Zahlen, „Gefroren am“, Hinweise. Die Schrift wird automatisch so groß wie möglich. Text genau so übergeben, wie Julius ihn sagt (Zahlen als Ziffern). Datum nur, wenn Julius es will. Mehrere Etiketten mit fortlaufender Zahl: anzahl und hochzaehlen=ja (zählt die letzte Zahl im Text weiter). Fehler passt_nicht → Julius um einen kürzeren Text bitten oder format 50x50 anbieten. Nach dem Druck den Text aus „sagen“ vorlesen.'
+      description: 'Druckt ein Etikett mit freiem Text oder einer Zahl auf dem Niimbot – ohne QR-Code, ohne Nummer, wird nicht eingebucht. Für alles, was kein Fleischetikett ist: Namen, Zahlen, „Gefroren am“, Hinweise. Schrift normal 18 pt, kleiner nur wenn nötig; schrift=maximal nur, wenn Julius es groß haben will (z. B. eine Zahl für eine Kiste). Text genau so übergeben, wie Julius ihn sagt (Zahlen als Ziffern). Datum nur, wenn Julius es will. Mehrere Etiketten mit fortlaufender Zahl: anzahl und hochzaehlen=ja (zählt die letzte Zahl im Text weiter). Fehler passt_nicht → Julius um einen kürzeren Text bitten oder format 50x50 anbieten. Nach dem Druck den Text aus „sagen“ vorlesen.'
       mode: queued
       max: 20
       fields:
@@ -990,11 +990,20 @@ wildkammer_verkauf:
               options:
               - 50x30
               - 50x50
+        schrift:
+          name: schrift
+          description: normal = 18 pt (Standard), maximal = so groß wie möglich
+          required: false
+          selector:
+            select:
+              options:
+              - normal
+              - maximal
       sequence:
       - action: rest_command.wildkammer_verkauf
         data:
           aktion: textetikett
-          daten: '{{ {''text'': text | default(''''), ''datum'': datum | default(''''), ''anzahl'': anzahl | default(''''), ''hochzaehlen'': hochzaehlen | default(''''), ''format'': format | default('''')} }}'
+          daten: '{{ {''text'': text | default(''''), ''datum'': datum | default(''''), ''anzahl'': anzahl | default(''''), ''hochzaehlen'': hochzaehlen | default(''''), ''format'': format | default(''''), ''schrift'': schrift | default('''')} }}'
         response_variable: antwort
       - variables:
           ergebnis: '{{ antwort.content }}'

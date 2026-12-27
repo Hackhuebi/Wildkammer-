@@ -1231,7 +1231,8 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         fmt = str(x.get("format") or "50x30")
         return dict(text=str(x.get("text") or "")[:textetikett.TEXT_MAX * 2], datum_art=art if art in ("keins", "heute", "tag") else "keins",
                     tag=str(x.get("tag") or ""), format=fmt, anzahl=_ganz(x.get("anzahl")) or 1,
-                    hochzaehlen=str(x.get("hochzaehlen") or "").lower() in ("1", "ja", "on", "true"))
+                    hochzaehlen=str(x.get("hochzaehlen") or "").lower() in ("1", "ja", "on", "true"),
+                    schrift="maximal" if str(x.get("schrift") or "") == "maximal" else "normal")
 
     def _text_letzte(vk):
         try:
@@ -1240,7 +1241,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             return []
 
     def _text_merken(vk, w):
-        neu = {k: w[k] for k in ("text", "datum_art", "tag", "format")}
+        neu = {k: w[k] for k in ("text", "datum_art", "tag", "format", "schrift")}
         neu["text"] = textetikett.text_sauber(neu["text"])
         liste = [neu] + [e for e in _text_letzte(vk) if (e.get("text"), e.get("datum_art"), e.get("format")) != (neu["text"], neu["datum_art"], neu["format"])]
         vk.einstellung_setzen("textetikett_letzte", json.dumps(liste[:6], ensure_ascii=False))
@@ -1252,12 +1253,15 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         try:
             dt = textetikett.datum_text(w["datum_art"], w["tag"] or heute, heute)
             texte = textetikett.folge(textetikett.pruefen(w["text"], w["format"], bool(dt)), max(1, min(w["anzahl"], textetikett.ANZAHL_MAX)), w["hochzaehlen"])
-            g = min(textetikett.beste_groesse(textetikett.pruefen(t, w["format"], bool(dt)), w["format"], bool(dt)) for t in texte)
+            g = min(textetikett.beste_groesse(textetikett.pruefen(t, w["format"], bool(dt)), w["format"], bool(dt),
+                                              w["schrift"] == "maximal") for t in texte)
             lay = textetikett.layout(texte[0], dt, w["format"], g)
         except Fehler as f:
             return jsonify(ok=False, fehler=f.kennwort, text=TEXT_FEHLER.get(f.kennwort, f.kennwort))
         n = len(lay["zeilen"])
-        hinweis = f"Großbuchstaben {round(g * 0.7 / 8, 1)} mm hoch · {n} Zeile{'n' if n != 1 else ''}".replace(".", ",")
+        hinweis = f"Schrift {textetikett.pt(g)} pt · {n} Zeile{'n' if n != 1 else ''}"
+        if w["schrift"] == "normal" and g < textetikett.NORMAL:
+            hinweis += f" · kleiner als {textetikett.NORMAL_PT} pt, damit es passt"
         if len(set(texte)) > 1:
             hinweis = f"{texte[0]} bis {texte[-1]} · " + hinweis
         return jsonify(ok=True, layout=lay, hinweis=hinweis)
@@ -1267,11 +1271,11 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         vk = app.config["VERKAUF"]
         heute = d.uhr().date().isoformat()
         letzte = _text_letzte(vk)
-        w = dict(text="", datum_art="keins", tag=heute, format="50x30", anzahl=1, hochzaehlen=False)
+        w = dict(text="", datum_art="keins", tag=heute, format="50x30", anzahl=1, hochzaehlen=False, schrift="normal")
         meldung, fehler = request.args.get("m"), False
         v = request.args.get("v")
         if v is not None and v.isdigit() and int(v) < len(letzte):
-            w.update({k: letzte[int(v)].get(k, w[k]) for k in ("text", "datum_art", "tag", "format")})
+            w.update({k: letzte[int(v)].get(k, w[k]) for k in ("text", "datum_art", "tag", "format", "schrift")})
             if w["datum_art"] != "tag":
                 w["tag"] = heute
         if request.method == "POST":
@@ -1279,7 +1283,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             drucker = app.config.get("TEXT_DRUCKEN", druck.text_drucken)
             try:
                 erg = textetikett.drucken(drucker, w["text"], w["datum_art"], w["tag"] or heute, heute, w["format"],
-                                          w["anzahl"], w["hochzaehlen"])
+                                          w["anzahl"], w["hochzaehlen"], w["schrift"] == "maximal")
                 if erg["gedruckt"]:
                     _text_merken(vk, w)
                 if erg["gedruckt"] == erg["anzahl"]:

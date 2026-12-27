@@ -22,10 +22,22 @@ def _passt(lay):
         assert e["y"] - oben >= te.RAND - 1 and e["y"] + unten <= lay["hoehe"] - te.RAND + 1, e
 
 
-def test_layout_passt_und_wird_gross():
-    zahl = te.layout("42")
+def test_normal_18_pt_und_nur_kleiner_wenn_noetig():
+    assert te.NORMAL == 51 and te.pt(te.NORMAL) == 18
+    assert te.layout("42")["groesse"] == te.NORMAL                 # nicht größer als 18 pt
+    assert te.layout("Gefroren am", "26.12.2026")["groesse"] == te.NORMAL
+    # Zu breit für eine Zeile: erst umbrechen, dann bei 18 pt bleiben
+    lay = te.layout("Hübis Wildprodukte")
+    assert lay["zeilen"] == ["Hübis", "Wildprodukte"] and lay["groesse"] == te.NORMAL
+    # Passt auch umbrochen nicht: kleiner
+    assert te.layout("Wildschweinbratwurst mit Knoblauch und Bärlauch")["groesse"] < te.NORMAL
+    # Auf Wunsch so groß wie möglich
+    zahl = te.layout("42", maximal=True)
     assert zahl["groesse"] == te.GROESSE_MAX and len(zahl["zeilen"]) == 1
     _passt(zahl)
+
+
+def test_layout_passt():
     for text, dt, fmt in [("Reh Rücken", "", "50x30"), ("Hübis Wildprodukte", "26.12.2026", "50x30"),
                           ("Wildschweinbratwurst mit Knoblauch und Bärlauch", "", "50x30"),
                           ("Äpfel\nBirnen\nQuitten", "26.12.2026", "50x50"), ("1234567890123", "", "50x30")]:
@@ -96,6 +108,11 @@ def test_seite_drucken_und_zuletzt(c):
 def test_vorschau(c):
     a = c.post("/text/vorschau", json={"text": "Charge 007", "anzahl": "3", "hochzaehlen": "ja", "datum_art": "keins"}).get_json()
     assert a["ok"] and a["layout"]["payload"][0]["value"] == "Charge 007" and "Charge 009" in a["hinweis"]
+    assert "18 pt" in a["hinweis"] and a["layout"]["groesse"] == te.NORMAL
+    a = c.post("/text/vorschau", json={"text": "Charge 007", "schrift": "maximal"}).get_json()
+    assert a["layout"]["groesse"] > te.NORMAL
+    a = c.post("/text/vorschau", json={"text": "Wildschweinbratwurst mit Knoblauch und Bärlauch"}).get_json()
+    assert "kleiner als 18 pt" in a["hinweis"]
     a = c.post("/text/vorschau", json={"text": ""}).get_json()
     assert not a["ok"] and a["fehler"] == "text_fehlt"
 
@@ -105,7 +122,9 @@ def test_textetikett_per_sprache(c):
     c.application.config["TEXT_DRUCKEN"] = lambda l: gedruckt.append(l) or True
     r = api(c, "textetikett", text="Für Oma")
     assert r["ok"] and r["sagen"] == "Gedruckt: „Für Oma“." and r["datum"] == "ohne Datum"
-    assert len(gedruckt[0]["payload"]) == 1
+    assert len(gedruckt[0]["payload"]) == 1 and gedruckt[0]["groesse"] == te.NORMAL
+    api(c, "textetikett", text="12", schrift="maximal")
+    assert gedruckt[-1]["groesse"] > te.NORMAL
     r = api(c, "textetikett", text="Charge 7", anzahl="3", hochzaehlen="ja", datum="heute")
     assert r["texte"] == ["Charge 7", "Charge 8", "Charge 9"] and r["sagen"] == "Gedruckt: „Charge 7“ bis „Charge 9“."
     r = api(c, "textetikett", text="Gefroren\\nam", datum="2026-12-24", format="50x50")
