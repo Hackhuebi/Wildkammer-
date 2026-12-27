@@ -1,5 +1,8 @@
 # Änderungen
 
+## 2.44.3 – 27.12.2026
+- Skript „Wildkammer: Textetikett rendern“ nimmt das Layout jetzt auch als JSON-Text an, damit Claude über den Home-Assistant-Connector fertige Etiketten direkt drucken kann.
+
 ## 2.44.2 – 27.12.2026
 - Text-Etikett: Selbst getippte Zeilen, z. B. eine Anschrift, werden nicht mehr zerrissen. Die Schrift wird lieber etwas kleiner, bis etwa 10 pt.
 

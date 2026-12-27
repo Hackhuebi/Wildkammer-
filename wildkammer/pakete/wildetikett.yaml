@@ -125,14 +125,17 @@ wildetikett:
       fields:
         t: { description: "Layout aus der Wildkammer (breite, hoehe, payload)" }
       sequence:
+        # t kommt als Objekt (aus der Wildkammer) oder als JSON-Text (z. B. über den Claude-Connector)
+        - variables:
+            l: "{{ t if t is mapping else (t | from_json) }}"
         - action: niimbot.print
           target:
             device_id: 9cea996fbc0962ebe6d27af33baf87e9
           data:
-            width: "{{ t.breite | int(384) }}"
-            height: "{{ t.hoehe | int(240) }}"
+            width: "{{ l.breite | int(384) }}"
+            height: "{{ l.hoehe | int(240) }}"
             density: 3
-            payload: "{{ t.payload }}"
+            payload: "{{ l.payload }}"
         - variables:
             fertig:
               gedruckt: true

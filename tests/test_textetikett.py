@@ -146,7 +146,8 @@ def test_textetikett_per_sprache(c):
 def test_ha_skript_und_werkzeug():
     paket = yaml.safe_load((PAKETE / "wildetikett.yaml").read_text(encoding="utf-8"))
     skript = paket["wildetikett"]["script"]["wildkammer_text_rendern"]
-    druck = skript["sequence"][0]
-    assert druck["action"] == "niimbot.print" and druck["data"]["payload"] == "{{ t.payload }}"
+    assert "from_json" in skript["sequence"][0]["variables"]["l"]
+    druck = skript["sequence"][1]
+    assert druck["action"] == "niimbot.print" and druck["data"]["payload"] == "{{ l.payload }}"
     verkauf = (PAKETE / "wildkammer_verkauf.yaml").read_text(encoding="utf-8")
     assert "wildkammer_textetikett:" in verkauf and "Wildkammer Textetikett drucken" in verkauf
