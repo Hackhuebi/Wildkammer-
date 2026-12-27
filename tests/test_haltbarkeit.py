@@ -114,3 +114,30 @@ def test_uebersicht_kacheln_und_api(c, uhr):
     r = api(c, "haltbarkeit")
     assert r["ok"] and r["anzahl"] == {"faellig": 1, "bald": 1, "monate": 0, "spaeter": 1}
     assert r["faellig"][0]["teil"] == "Keule" and r["sagen"].startswith("1 Tüte ist fällig: Reh Keule")
+
+
+def test_frei_getippt_lachs_wildart_und_buendel(c, uhr):
+    vk = c.application.config["VERKAUF"]
+    lachs = [_tuete(c, "Wildlachs", "Lachs") for _ in range(3)]
+    _tuete(c, "Reh", "Keule")
+    seite = c.get("/haltbarkeit?einstellungen=1").get_data(as_text=True)
+    assert ">Lachs</span>" in seite and ">Wildlachs</span>" in seite          # stehen in den Einstellungen
+    assert "3 Tüten" in seite                                                # gleiche Tüten als eine Zeile
+    # Wildart Wildlachs: 3 Monate
+    import re
+    arten = re.findall(r'name="(art_\d+)"[^>]*aria-label="([^:"]+):', seite)
+    feld = next(n for n, name in arten if name == "Wildlachs")
+    c.post("/haltbarkeit", data={"monate": "12", feld: "3"})
+    h = haltbar.Haltbarkeit(vk)
+    info = h.info(vk.d.paket(lachs[0]), uhr().date())
+    assert info["herkunft"] == "art" and info["monate"] == 3 and info["bis"] == "2027-02-08"
+    assert h.info(vk.d.paket(lachs[0]) | {"art": "Reh"}, uhr().date())["herkunft"] == "allgemein"
+    # Teilstück geht vor Wildart, eigenes Datum vor allem
+    teile_ = re.findall(r'name="(teil_\d+)"[^>]*aria-label="([^:"]+):', c.get("/haltbarkeit").get_data(as_text=True))
+    c.post("/haltbarkeit", data={"monate": "12", feld: "3", next(n for n, name in teile_ if name == "Lachs"): "2"})
+    assert h.info(vk.d.paket(lachs[0]), uhr().date())["herkunft"] == "teil"
+    c.post(f"/s/{lachs[1]}/haltbar", data={"bis": "2027-06-01"})
+    assert h.info(vk.d.paket(lachs[1]), uhr().date())["herkunft"] == "tuete"
+    seite = c.get("/haltbarkeit").get_data(as_text=True)
+    assert "2 Tüten" in seite and "eigenes Datum" in seite
+    assert "2 Monate (Lachs)" in c.get(f"/s/{lachs[0]}").get_data(as_text=True)

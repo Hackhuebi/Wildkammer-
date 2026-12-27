@@ -315,7 +315,7 @@ TUETE = RAHMEN + """
     <summary><span>{% if haltbar_info.tage < 0 %}<b>Seit {{ -haltbar_info.tage }} {{ 'Tag' if haltbar_info.tage == -1 else 'Tagen' }} fällig</b>
       {% elif haltbar_info.tage == 0 %}<b>Heute fällig</b>{% else %}Verbrauchen bis{% endif %}
       {{ de(haltbar_info.bis) }}</span>
-      <span class="leise">{{ {'tuete': 'eigenes Datum', 'teil': haltbar_info.monate ~ ' Monate (' ~ p.teil ~ ')', 'allgemein': haltbar_info.monate ~ ' Monate'}[haltbar_info.herkunft] }} · ändern</span></summary>
+      <span class="leise">{{ {'tuete': 'eigenes Datum', 'teil': haltbar_info.monate ~ ' Monate (' ~ p.teil ~ ')', 'art': haltbar_info.monate ~ ' Monate (' ~ p.art ~ ')', 'allgemein': haltbar_info.monate ~ ' Monate'}[haltbar_info.herkunft] }} · ändern</span></summary>
     <form method="post" action="{{ url_for('tuete_haltbar', nummer=p.id) }}" style="margin-top:10px">
       <p class="leise" style="margin:0 0 6px">Monate ab Einpackdatum:</p>
       <div class="schnell" role="group" aria-label="Monate ab Einpackdatum">

@@ -6,8 +6,10 @@
   <a class="kachel gruen" href="#ok"><b>{{ ok }}</b><span>in Ordnung</span></a>
 </div>
 {% macro tueten(liste, art) %}<div class="karte" style="padding:4px 14px"><ul class="menue">
-  {% for p in liste %}<li><a href="{{ url_for('tuete', nummer=p.id, zurueck=url_for('haltbarkeit')) }}"><span>{{ p.art }} – {{ p.teil }}<br>
-    <span class="leise" style="font-weight:400">{{ code(p.id) }} · eingepackt {{ de(p.datum) }}{% if p.gewicht_g %} · {{ p.gewicht_g }} g{% endif %}{% if p.herkunft == 'tuete' %} · eigenes Datum{% endif %}</span></span>
+  {% for p in liste %}{% set n = p.tueten|length %}<li><a href="{{ url_for('tuete', nummer=p.id, zurueck=url_for('haltbarkeit')) if n == 1 else url_for('bestand', art=p.art, teil=p.teil, status='lager') }}">
+    <span>{{ p.art }} – {{ p.teil }}{% if n > 1 %} <span class="anzahl">{{ n }} Tüten</span>{% endif %}<br>
+    <span class="leise" style="font-weight:400">{% if n == 1 %}{{ code(p.id) }} · {% endif %}eingepackt {{ de(p.datum) }}{% if n == 1 and p.gewicht_g %} · {{ p.gewicht_g }} g{% endif %}
+      · {{ {'tuete': 'eigenes Datum', 'teil': p.monate ~ ' Mon. (Teilstück)', 'art': p.monate ~ ' Mon. (Wildart)', 'allgemein': p.monate ~ ' Mon.'}[p.herkunft] }}</span></span>
     <span class="rechts" style="text-align:right">
       <span class="marke {{ 'warn' if art == 'faellig' }}" {% if art == 'bald' %}style="background:rgba(230,167,30,.16);color:#e0a21f"{% endif %}>
         {%- if p.tage < 0 %}seit {{ -p.tage }} {{ 'Tag' if p.tage == -1 else 'Tagen' }}{% elif p.tage == 0 %}heute{% elif p.tage <= 31 %}in {{ p.tage }} {{ 'Tag' if p.tage == 1 else 'Tagen' }}{% else %}bis {{ de(p.bis)[3:] }}{% endif -%}
@@ -15,14 +17,14 @@
 </ul></div>{% endmacro %}
 
 <h2 id="faellig">Fällig{% if g.faellig %} ({{ g.faellig|length }}){% endif %}</h2>
-{% if g.faellig %}{{ tueten(g.faellig, 'faellig') }}{% else %}<div class="karte"><p class="leise" style="margin:0">Keine Tüte über der Zeit.</p></div>{% endif %}
+{% if g.faellig %}{{ tueten(b.faellig, 'faellig') }}{% else %}<div class="karte"><p class="leise" style="margin:0">Keine Tüte über der Zeit.</p></div>{% endif %}
 <h2 id="bald">In den nächsten {{ bald_tage }} Tagen{% if g.bald %} ({{ g.bald|length }}){% endif %}</h2>
-{% if g.bald %}{{ tueten(g.bald, 'bald') }}{% else %}<div class="karte"><p class="leise" style="margin:0">Nichts.</p></div>{% endif %}
+{% if g.bald %}{{ tueten(b.bald, 'bald') }}{% else %}<div class="karte"><p class="leise" style="margin:0">Nichts.</p></div>{% endif %}
 <h2 id="ok">In den nächsten 3 Monaten{% if g.monate %} ({{ g.monate|length }}){% endif %}</h2>
-{% if g.monate %}{{ tueten(g.monate, 'ok') }}{% else %}<div class="karte"><p class="leise" style="margin:0">Nichts.</p></div>{% endif %}
-{% if g.spaeter %}<details class="karte" style="padding:12px 14px"><summary style="cursor:pointer"><b>Später ({{ g.spaeter|length }})</b>
+{% if g.monate %}{{ tueten(b.monate, 'ok') }}{% else %}<div class="karte"><p class="leise" style="margin:0">Nichts.</p></div>{% endif %}
+{% if g.spaeter %}<details class="karte" style="padding:12px 14px"{{ ' open' if b.spaeter|length <= 15 }}><summary style="cursor:pointer"><b>Später ({{ g.spaeter|length }})</b>
   <span class="leise">· früheste bis {{ de(g.spaeter[0].bis) }}</span></summary>
-  <div style="margin:6px -14px -12px">{{ tueten(g.spaeter, 'ok') }}</div></details>{% endif %}
+  <div style="margin:6px -14px -12px">{{ tueten(b.spaeter, 'ok') }}</div></details>{% endif %}
 
 <details class="karte" style="padding:12px 14px;margin-top:22px"{{ ' open' if einstellungen_offen }}>
 <summary style="cursor:pointer"><b>Einstellungen</b> <span class="leise">· allgemein {{ monate }} Monate{% if push %} · Nachricht an{% endif %}</span></summary>
@@ -35,8 +37,13 @@
     <span>Nachricht aufs Handy, wenn Tüten fällig werden</span></label>
   <p class="leise">{% if ziel %}Einmal am Tag ab {{ uhrzeit }}, nur für neu fällige Tüten – ans gleiche Handy wie die Zahlungserinnerung.
     {% else %}Dafür erst unter <a href="{{ url_for('erinnerung_seite') }}">Zahlungen &amp; Erinnerung</a> das Handy wählen.{% endif %}</p>
+  <p class="leise" style="margin-top:16px">Reihenfolge: eigenes Datum der Tüte → Teilstück → Wildart → allgemein. Leer = {{ monate }} Monate wie oben.</p>
+  <p class="feldname" style="margin-top:12px">Je Wildart</p>
+  <p class="leise" style="margin:0 0 4px">Z. B. Fisch wie Lachs hält kürzer als Wild.</p>
+  {% for a in arten %}<label class="teilmonate"><span>{{ a.name }}</span>
+    <input name="art_{{ loop.index0 }}" type="number" min="1" max="60" inputmode="numeric" value="{{ a.monate }}" placeholder="{{ monate }}" aria-label="{{ a.name }}: Monate"><span class="leise">Mon.</span></label>{% endfor %}
   <p class="feldname" style="margin-top:16px">Je Teilstück</p>
-  <p class="leise" style="margin:0 0 4px">Leer = {{ monate }} Monate wie oben. Hack und Innereien halten meist kürzer als ganze Stücke.</p>
+  <p class="leise" style="margin:0 0 4px">Hack und Innereien halten meist kürzer als ganze Stücke.</p>
   {% for t in teile %}<label class="teilmonate"><span>{{ t.name }}</span>
     <input name="teil_{{ loop.index0 }}" type="number" min="1" max="60" inputmode="numeric" value="{{ t.monate }}" placeholder="{{ monate }}" aria-label="{{ t.name }}: Monate"><span class="leise">Mon.</span></label>{% endfor %}
   <button class="gross" style="margin-top:14px">Speichern</button>
@@ -48,4 +55,5 @@
 .teilmonate + .teilmonate { border-top:1px solid var(--linie); }
 .teilmonate > span:first-child { flex:1; font-weight:600; }
 .teilmonate input { width:76px; text-align:center; margin:0; }
+.anzahl { font-size:.8rem; font-weight:600; padding:1px 8px; border-radius:10px; background:var(--flaeche2); color:var(--leise); white-space:nowrap; }
 </style>

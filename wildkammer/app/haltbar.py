@@ -37,87 +37,117 @@ class Haltbarkeit:
         except ValueError:
             return STANDARD_MONATE
 
-    def je_teil(self):
+    def _karte(self, schluessel):
         try:
-            roh = json.loads(self.vk.einstellung("haltbar_teile") or "{}")
+            roh = json.loads(self.vk.einstellung(schluessel) or "{}")
         except ValueError:
             roh = {}
         return {k.casefold(): int(v) for k, v in roh.items() if str(v).isdigit() and int(v) > 0}
 
-    def setzen(self, monate, je_teil):
-        if not 1 <= int(monate) <= 60:
-            raise Fehler("monate_ungueltig", hinweis="1 bis 60 Monate")
-        sauber = {}
-        for name, wert in je_teil.items():
+    def je_teil(self):
+        return self._karte("haltbar_teile")
+
+    def je_art(self):
+        return self._karte("haltbar_arten")
+
+    @staticmethod
+    def _sauber(werte, wo):
+        aus = {}
+        for name, wert in werte.items():
             wert = str(wert or "").strip()
             if not wert:
                 continue
             if not wert.isdigit() or not 1 <= int(wert) <= 60:
                 raise Fehler("monate_ungueltig", teil=name, hinweis="1 bis 60 Monate")
-            sauber[name] = int(wert)
+            aus[name] = int(wert)
+        return aus
+
+    def setzen(self, monate, je_teil, je_art=None):
+        if not 1 <= int(monate) <= 60:
+            raise Fehler("monate_ungueltig", hinweis="1 bis 60 Monate")
+        teile_ = self._sauber(je_teil, "teil")
+        arten = self._sauber(je_art or {}, "art")
         self.vk.einstellung_setzen("haltbar_monate", int(monate))
-        self.vk.einstellung_setzen("haltbar_teile", json.dumps(sauber, ensure_ascii=False))
+        self.vk.einstellung_setzen("haltbar_teile", json.dumps(teile_, ensure_ascii=False))
+        self.vk.einstellung_setzen("haltbar_arten", json.dumps(arten, ensure_ascii=False))
 
     def push(self):
         return self.vk.einstellung("haltbar_push") != "aus"
 
     # ----- Rechnen -----
-    def faellig(self, p, monate=None, je_teil=None):
-        """(Datum, Herkunft) – Herkunft: tuete, teil oder allgemein."""
+    def regeln(self):
+        return self.monate(), self.je_teil(), self.je_art()
+
+    def faellig(self, p, regeln=None):
+        """(Datum, Herkunft, Monate) – Herkunft: tuete, teil, art oder allgemein.
+        Reihenfolge: eigenes Datum der Tüte → Teilstück → Wildart → allgemein."""
         if p.get("verbrauchen_bis"):
-            return date.fromisoformat(p["verbrauchen_bis"]), "tuete"
-        monate = self.monate() if monate is None else monate
-        je_teil = self.je_teil() if je_teil is None else je_teil
-        eigen = je_teil.get(teilname(p.get("teil")))
-        return plus_monate(p["datum"], eigen or monate), ("teil" if eigen else "allgemein")
+            return date.fromisoformat(p["verbrauchen_bis"]), "tuete", None
+        monate, je_teil, je_art = regeln or self.regeln()
+        n = je_teil.get(teilname(p.get("teil")))
+        if n:
+            return plus_monate(p["datum"], n), "teil", n
+        n = je_art.get(str(p.get("art") or "").strip().casefold())
+        if n:
+            return plus_monate(p["datum"], n), "art", n
+        return plus_monate(p["datum"], monate), "allgemein", monate
 
     def info(self, p, heute):
-        monate, je_teil = self.monate(), self.je_teil()
-        tag, herkunft = self.faellig(p, monate, je_teil)
-        n = je_teil.get(teilname(p.get("teil"))) if herkunft == "teil" else monate
+        tag, herkunft, n = self.faellig(p)
         return {"bis": tag.isoformat(), "herkunft": herkunft, "monate": n, "tage": (tag - heute).days}
+
+    def _mit(self, p, heute, regeln):
+        tag, herkunft, n = self.faellig(p, regeln)
+        return dict(p, bis=tag.isoformat(), herkunft=herkunft, monate=n, tage=(tag - heute).days)
 
     def lager(self, heute, bald_tage=BALD_TAGE):
         """Alle Tüten im Lager mit Fälligkeit; zurück: (abgelaufen, bald) jeweils älteste zuerst."""
-        monate, je_teil = self.monate(), self.je_teil()
-        abgelaufen, bald = [], []
-        for p in self.vk.d.liste(status="lager"):
-            tag, herkunft = self.faellig(p, monate, je_teil)
-            eintrag = dict(p, bis=tag.isoformat(), herkunft=herkunft, tage=(tag - heute).days)
-            if tag <= heute:
-                abgelaufen.append(eintrag)
-            elif tag <= heute + timedelta(days=bald_tage):
-                bald.append(eintrag)
+        r = self.regeln()
+        alle = [self._mit(p, heute, r) for p in self.vk.d.liste(status="lager")]
         schluessel = lambda e: (e["bis"], e["id"])  # noqa: E731
-        return sorted(abgelaufen, key=schluessel), sorted(bald, key=schluessel)
+        abgelaufen = sorted((e for e in alle if e["tage"] <= 0), key=schluessel)
+        bald = sorted((e for e in alle if 0 < e["tage"] <= bald_tage), key=schluessel)
+        return abgelaufen, bald
 
     def uebersicht(self, heute):
         """Alle Tüten im Lager nach Fälligkeit, früheste zuerst, in Gruppen:
         faellig (heute oder früher), bald (≤ 14 Tage), monate (≤ 3 Monate), spaeter."""
-        monate, je_teil = self.monate(), self.je_teil()
+        r = self.regeln()
         gruppen = {"faellig": [], "bald": [], "monate": [], "spaeter": []}
         for p in self.vk.d.liste(status="lager"):
-            tag, herkunft = self.faellig(p, monate, je_teil)
-            tage = (tag - heute).days
-            e = dict(p, bis=tag.isoformat(), herkunft=herkunft, tage=tage)
-            gruppen["faellig" if tage <= 0 else "bald" if tage <= BALD_TAGE else "monate" if tage <= 92 else "spaeter"].append(e)
+            e = self._mit(p, heute, r)
+            t = e["tage"]
+            gruppen["faellig" if t <= 0 else "bald" if t <= BALD_TAGE else "monate" if t <= 92 else "spaeter"].append(e)
         for liste in gruppen.values():
             liste.sort(key=lambda e: (e["bis"], e["id"]))
         return gruppen
 
     def markierung(self, pakete, heute):
         """Für Listen: {id: ('abgelaufen'|'bald', bis)} nur für Tüten im Lager, die es betrifft."""
-        monate, je_teil = self.monate(), self.je_teil()
+        r = self.regeln()
         aus = {}
         for p in pakete:
             if p.get("status") != "lager":
                 continue
-            tag, _ = self.faellig(p, monate, je_teil)
+            tag, _, _ = self.faellig(p, r)
             if tag <= heute:
                 aus[p["id"]] = ("abgelaufen", tag.isoformat())
             elif tag <= heute + timedelta(days=BALD_TAGE):
                 aus[p["id"]] = ("bald", tag.isoformat())
         return aus
+
+
+def buendeln(liste):
+    """Gleiche Tüten (Wildart, Teilstück, Fälligkeit, Herkunft) zu einer Zeile zusammenfassen."""
+    aus, index = [], {}
+    for p in liste:
+        k = (p["art"], p["teil"], p["bis"], p["herkunft"])
+        if k in index:
+            aus[index[k]]["tueten"].append(p)
+        else:
+            index[k] = len(aus)
+            aus.append(dict(p, tueten=[p]))
+    return aus
 
 
 def nachricht(tueten):

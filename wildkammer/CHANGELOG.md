@@ -1,5 +1,12 @@
 # Änderungen
 
+## 2.46.1 – 27.12.2026
+- Haltbarkeit je Wildart, z. B. Wildlachs 3 Monate. Reihenfolge: eigenes Datum der Tüte → Teilstück → Wildart → allgemein.
+- In den Einstellungen stehen jetzt alle Wildarten und Teilstücke, die im Lager liegen, auch frei getippte wie „Lachs“.
+- Übersicht: Gleiche Tüten (gleiche Wildart, gleiches Teilstück, gleiche Fälligkeit) stehen als eine Zeile mit „7 Tüten“. Antippen öffnet die Fleischliste mit genau diesen Tüten.
+- Jede Zeile zeigt, woher die Haltbarkeit kommt.
+- „Später“ ist bei bis zu 15 Zeilen aufgeklappt.
+
 ## 2.46.0 – 27.12.2026
 - Haltbarkeit auf einen Blick: Im Tab Fleisch stehen oben drei Kacheln: fällig, in 14 Tagen, in Ordnung. Antippen öffnet die Übersicht.
 - Die Seite Haltbarkeit ist jetzt die Übersicht über alle Tüten im Lager, früheste zuerst, in vier Gruppen:
