@@ -132,8 +132,10 @@ def pruefen(text, format_="50x30", mit_datum=False):
     return text
 
 
-def layout(text, datum_text="", format_="50x30", groesse=None, maximal=False):
-    """Fertiges Etikett: Breite, Höhe und die Textzeilen für niimbot.print (Anker „ms“ = Mitte, Grundlinie)."""
+def layout(text, datum_text="", format_="50x30", groesse=None, maximal=False, ausrichtung="mitte"):
+    """Fertiges Etikett: Breite, Höhe und die Textzeilen für niimbot.print.
+    mitte: jede Zeile mittig (Anker „ms“). links: Zeilen linksbündig untereinander (Anker „ls“), der Block als
+    Ganzes mittig auf dem Etikett – wie eine Anschrift auf einem Umschlag."""
     text = pruefen(text, format_, bool(datum_text))
     w, h = FORMATE[format_]
     platz_w, platz_h = _flaeche(format_, bool(datum_text))
@@ -147,14 +149,19 @@ def layout(text, datum_text="", format_="50x30", groesse=None, maximal=False):
     gruppe = hoehe + ((LUECKE_DATUM + datum_hoch + datum_tief) if datum_text else 0)
     start = RAND + (h - 2 * RAND - gruppe) / 2
     grund = start + oben
+    if ausrichtung == "links":
+        breitest = max([breite(z, g) for z in zeilen] + ([breite(datum_text, DATUM_GROESSE)] if datum_text else []))
+        x, anker = round(max(RAND, (w - breitest) / 2)), "ls"
+    else:
+        x, anker = w // 2, "ms"
     payload = []
     for i, z in enumerate(zeilen):
         if z:
-            payload.append({"type": "text", "value": z, "x": w // 2, "y": round(grund + i * ZEILENABSTAND * g),
-                            "size": g, "anchor": "ms"})
+            payload.append({"type": "text", "value": z, "x": x, "y": round(grund + i * ZEILENABSTAND * g),
+                            "size": g, "anchor": anker})
     if datum_text:
-        payload.append({"type": "text", "value": datum_text, "x": w // 2,
-                        "y": round(start + hoehe + LUECKE_DATUM + datum_hoch), "size": DATUM_GROESSE, "anchor": "ms"})
+        payload.append({"type": "text", "value": datum_text, "x": x,
+                        "y": round(start + hoehe + LUECKE_DATUM + datum_hoch), "size": DATUM_GROESSE, "anchor": anker})
     return {"breite": w, "hoehe": h, "groesse": g, "zeilen": zeilen, "payload": payload}
 
 
@@ -188,7 +195,7 @@ def folge(text, anzahl, hochzaehlen=False):
 
 
 def drucken(drucker, text, art="keins", tag="", heute=None, format_="50x30", anzahl=1, hochzaehlen=False,
-            maximal=False):
+            maximal=False, ausrichtung="mitte"):
     """Prüft alles, druckt dann. Alle Etiketten einer Folge bekommen dieselbe Schriftgröße.
     Ergebnis: gedruckt, anzahl, texte, groesse."""
     if not 1 <= anzahl <= ANZAHL_MAX:
@@ -201,7 +208,7 @@ def drucken(drucker, text, art="keins", tag="", heute=None, format_="50x30", anz
     g = min(beste_groesse(t, format_, bool(dt), maximal) for t in texte)
     gedruckt = 0
     for t in texte:
-        if not drucker(layout(t, dt, format_, g)):
+        if not drucker(layout(t, dt, format_, g, ausrichtung=ausrichtung)):
             break
         gedruckt += 1
     return {"gedruckt": gedruckt, "anzahl": anzahl, "texte": texte, "groesse": g, "pt": pt(g), "datum": dt}
@@ -219,6 +226,10 @@ def antwort(erg):
     return f"Nur {n} von {soll} gedruckt, dann kam ein Druckerfehler."
 
 
+AUSRICHTUNGEN = ("mitte", "links")
+_FELDER = ("text", "datum_art", "tag", "format", "schrift", "ausrichtung")
+
+
 def letzte(vk):
     """Die zuletzt gedruckten Text-Etiketten (höchstens 6), egal ob über die Seite oder per Sprache."""
     try:
@@ -228,16 +239,16 @@ def letzte(vk):
 
 
 def merken(vk, w):
-    neu = {k: w.get(k, "") for k in ("text", "datum_art", "tag", "format", "schrift")}
+    neu = {k: w.get(k, "") for k in _FELDER}
     neu["text"] = text_sauber(neu["text"])
-    schluessel = (neu["text"], neu["datum_art"], neu["format"])
-    liste = [neu] + [e for e in letzte(vk) if (e.get("text"), e.get("datum_art"), e.get("format")) != schluessel]
+    schluessel = (neu["text"], neu["datum_art"], neu["format"], neu["ausrichtung"] or "mitte")
+    liste = [neu] + [e for e in letzte(vk)
+                     if (e.get("text"), e.get("datum_art"), e.get("format"), e.get("ausrichtung") or "mitte") != schluessel]
     vk.einstellung_setzen("textetikett_letzte", json.dumps(liste[:6], ensure_ascii=False))
 
 
 # ---------- Gespeicherte Text-Etiketten (Vorlagen), z. B. die eigene Anschrift ----------
 VORLAGEN_MAX = 30
-_FELDER = ("text", "datum_art", "tag", "format", "schrift")
 
 
 def gespeichert(vk):

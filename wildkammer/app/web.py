@@ -1285,7 +1285,8 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         return dict(text=str(x.get("text") or "")[:textetikett.TEXT_MAX * 2], datum_art=art if art in ("keins", "heute", "tag") else "keins",
                     tag=str(x.get("tag") or ""), format=fmt, anzahl=_ganz(x.get("anzahl")) or 1,
                     hochzaehlen=str(x.get("hochzaehlen") or "").lower() in ("1", "ja", "on", "true"),
-                    schrift="maximal" if str(x.get("schrift") or "") == "maximal" else "normal")
+                    schrift="maximal" if str(x.get("schrift") or "") == "maximal" else "normal",
+                    ausrichtung="links" if str(x.get("ausrichtung") or "") == "links" else "mitte")
 
     _text_letzte, _text_merken = textetikett.letzte, textetikett.merken
 
@@ -1298,7 +1299,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             texte = textetikett.folge(textetikett.pruefen(w["text"], w["format"], bool(dt)), max(1, min(w["anzahl"], textetikett.ANZAHL_MAX)), w["hochzaehlen"])
             g = min(textetikett.beste_groesse(textetikett.pruefen(t, w["format"], bool(dt)), w["format"], bool(dt),
                                               w["schrift"] == "maximal") for t in texte)
-            lay = textetikett.layout(texte[0], dt, w["format"], g)
+            lay = textetikett.layout(texte[0], dt, w["format"], g, ausrichtung=w["ausrichtung"])
         except Fehler as f:
             return jsonify(ok=False, fehler=f.kennwort, text=TEXT_FEHLER.get(f.kennwort, f.kennwort))
         n = len(lay["zeilen"])
@@ -1314,7 +1315,8 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         vk = app.config["VERKAUF"]
         heute = d.uhr().date().isoformat()
         letzte = _text_letzte(vk)
-        w = dict(text="", datum_art="keins", tag=heute, format="50x30", anzahl=1, hochzaehlen=False, schrift="normal")
+        w = dict(text="", datum_art="keins", tag=heute, format="50x30", anzahl=1, hochzaehlen=False, schrift="normal",
+                 ausrichtung="mitte")
         meldung, fehler = request.args.get("m"), bool(request.args.get("f"))
         vorlagen = textetikett.gespeichert(vk)
         v, g, geladen = request.args.get("v"), request.args.get("g"), None
@@ -1323,7 +1325,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             geladen = next((e for e in vorlagen if e.get("name") == g), None)
             quelle = geladen or quelle
         if quelle:
-            w.update({k: quelle.get(k) or w[k] for k in ("text", "datum_art", "tag", "format", "schrift")})
+            w.update({k: quelle.get(k) or w[k] for k in textetikett._FELDER})
             if w["datum_art"] != "tag":
                 w["tag"] = heute
         if request.method == "POST":
@@ -1331,7 +1333,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             drucker = app.config.get("TEXT_DRUCKEN", druck.text_drucken)
             try:
                 erg = textetikett.drucken(drucker, w["text"], w["datum_art"], w["tag"] or heute, heute, w["format"],
-                                          w["anzahl"], w["hochzaehlen"], w["schrift"] == "maximal")
+                                          w["anzahl"], w["hochzaehlen"], w["schrift"] == "maximal", w["ausrichtung"])
                 if erg["gedruckt"]:
                     _text_merken(vk, w)
                 if erg["gedruckt"] == erg["anzahl"]:
@@ -1377,7 +1379,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         try:
             erg = textetikett.drucken(app.config.get("TEXT_DRUCKEN", druck.text_drucken), e["text"], e.get("datum_art") or "keins",
                                       e.get("tag") or heute, heute, e.get("format") or "50x30", anzahl, False,
-                                      e.get("schrift") == "maximal")
+                                      e.get("schrift") == "maximal", e.get("ausrichtung") or "mitte")
         except Fehler as fe:
             return redirect(url_for("textetikett", m=TEXT_FEHLER.get(fe.kennwort, fe.kennwort), f=1), 303)
         if erg["gedruckt"]:

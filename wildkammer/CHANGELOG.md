@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.45.1 – 27.12.2026
+- Text-Etikett: Ausrichtung „Mittig“ oder „Linksbündig“. Linksbündig stehen die Zeilen links untereinander, der Block sitzt mittig auf dem Etikett, z. B. für eine Anschrift. Gespeicherte Etiketten behalten die Ausrichtung.
+- Sprachwerkzeug: Ausrichtung wählbar. Ein Etikett lässt sich auch nur speichern, ohne es zu drucken („speichern_als“, „drucken=nein“).
+
 ## 2.45.0 – 27.12.2026
 - Text-Etiketten speichern: Unter „Zuletzt“ auf „☆ Speichern“ tippen oder im Formular „Als Vorlage speichern“ mit eigenem Namen. Gespeicherte Etiketten stehen oben auf der Seite und lassen sich mit einem Tipp drucken. Antippen lädt sie zum Ändern, Umbenennen oder Löschen.
 - Per Sprache: „Drucke meine Anschrift“ druckt das gespeicherte Etikett mit diesem Namen.

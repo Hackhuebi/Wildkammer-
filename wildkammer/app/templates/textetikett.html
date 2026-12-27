@@ -60,6 +60,12 @@ textarea.textfeld { font-size:1.25rem; font-weight:600; line-height:1.3; min-hei
     <label><input type="radio" name="schrift" value="{{ wert }}" {{ 'checked' if w.schrift == wert }}>{{ name }}</label>{% endfor %}
   </div>
 
+  <p class="feldname">Ausrichtung</p>
+  <div class="wahl" role="radiogroup" aria-label="Ausrichtung">
+    {% for wert, name in [('mitte','Mittig'),('links','Linksbündig')] %}
+    <label><input type="radio" name="ausrichtung" value="{{ wert }}" {{ 'checked' if w.ausrichtung == wert }}>{{ name }}</label>{% endfor %}
+  </div>
+
   <div class="feld">Anzahl<input name="anzahl" id="anzahl" type="number" min="1" max="{{ anzahl_max }}" value="{{ w.anzahl }}"
     inputmode="numeric" data-stepper aria-label="Anzahl Etiketten"></div>
   <label class="haken" id="feld_zaehlen" style="flex-direction:row;gap:10px;align-items:center;margin-top:10px">
@@ -85,7 +91,7 @@ textarea.textfeld { font-size:1.25rem; font-weight:600; line-height:1.3; min-hei
   <div class="vorlage">
     <a href="{{ url_for('textetikett', v=loop.index0) }}" class="vorlage-text">
       <b>{{ e.text|replace('\n', ' · ') }}</b>
-      <span class="leise">{{ {'keins': 'ohne Datum', 'heute': 'mit Datum heute', 'tag': 'mit festem Datum'}.get(e.datum_art, '') }} · {{ e.format|replace('x', ' × ') }} mm{{ ' · groß' if e.schrift == 'maximal' }}</span></a>
+      <span class="leise">{{ {'keins': 'ohne Datum', 'heute': 'mit Datum heute', 'tag': 'mit festem Datum'}.get(e.datum_art, '') }} · {{ e.format|replace('x', ' × ') }} mm{{ ' · groß' if e.schrift == 'maximal' }}{{ ' · linksbündig' if e.ausrichtung == 'links' }}</span></a>
     {% if e.text in gespeicherte_texte %}<span class="leise vorlage-stern" title="Gespeichert">★</span>
     {% else %}<form method="post" action="{{ url_for('textetikett_speichern') }}">
       <input type="hidden" name="v" value="{{ loop.index0 }}">
@@ -110,8 +116,11 @@ textarea.textfeld { font-size:1.25rem; font-weight:600; line-height:1.3; min-hei
     leinwand.width = l.breite * dpr; leinwand.height = l.hoehe * dpr;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = "#fff"; c.fillRect(0, 0, l.breite, l.hoehe);
-    c.fillStyle = "#111"; c.textAlign = "center"; c.textBaseline = "alphabetic";
-    l.payload.forEach(function (e) { c.font = '700 ' + e.size + 'px "PoppinsWK"'; c.fillText(e.value, e.x, e.y); });
+    c.fillStyle = "#111"; c.textBaseline = "alphabetic";
+    l.payload.forEach(function (e) {
+      c.textAlign = e.anchor && e.anchor.charAt(0) === "l" ? "left" : "center";
+      c.font = '700 ' + e.size + 'px "PoppinsWK"'; c.fillText(e.value, e.x, e.y);
+    });
   }
   function leer(format) {
     var h = format === "50x50" ? 400 : 240;
@@ -120,7 +129,7 @@ textarea.textfeld { font-size:1.25rem; font-weight:600; line-height:1.3; min-hei
   function holen() {
     felder();
     var nr = ++zaehler, daten = {
-      text: f.elements.text.value, schrift: wahl("schrift"), datum_art: wahl("datum_art"), tag: f.elements.tag.value, format: wahl("format"),
+      text: f.elements.text.value, schrift: wahl("schrift"), ausrichtung: wahl("ausrichtung"), datum_art: wahl("datum_art"), tag: f.elements.tag.value, format: wahl("format"),
       anzahl: f.elements.anzahl.value, hochzaehlen: f.elements.hochzaehlen.checked && document.getElementById("feld_zaehlen").style.display !== "none" ? "ja" : "nein"
     };
     if (!daten.text.trim()) { leer(daten.format); info.textContent = "Text eingeben, hier siehst du das Etikett."; info.className = "leise info"; knopf.disabled = true; return; }

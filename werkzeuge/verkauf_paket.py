@@ -245,6 +245,9 @@ WERKZEUGE = [
         Feld('hochzaehlen', 'ja = letzte Zahl im Text je Etikett weiterzählen (007, 008 …)', False, auswahl(['nein', 'ja'])),
         Feld('format', 'Etikettgröße, Standard 50x30', False, auswahl(['50x30', '50x50'])),
         Feld('schrift', 'normal = 18 pt (Standard), maximal = so groß wie möglich', False, auswahl(['normal', 'maximal'])),
+        Feld('ausrichtung', 'mitte (Standard) oder links (z. B. für eine Anschrift)', False, auswahl(['mitte', 'links'])),
+        Feld('speichern_als', 'Als gespeichertes Etikett unter diesem Namen ablegen (überschreibt gleichen Namen)', False, TEXT),
+        Feld('drucken', 'nein = nur speichern, nicht drucken (nur zusammen mit speichern_als)', False, auswahl(['ja', 'nein'])),
              ]),
 ]
 

@@ -183,3 +183,27 @@ def test_vorlagen_speichern_drucken_loeschen(c):
     # Löschen
     c.post("/text/vorlage/loeschen", data={"name": "Meine Anschrift"})
     assert te.gespeichert(vk) == []
+
+
+def test_linksbuendig(c):
+    lay = te.layout("Max Mustermann\nMusterweg 7\n12345 Musterdorf", ausrichtung="links")
+    xs = {e["x"] for e in lay["payload"]}
+    assert len(xs) == 1 and all(e["anchor"] == "ls" for e in lay["payload"])
+    breitest = max(te.breite(z, lay["groesse"]) for z in lay["zeilen"])
+    x = xs.pop()
+    assert x >= te.RAND and abs((x + breitest / 2) - lay["breite"] / 2) <= 1     # Block mittig, Zeilen links
+    # Seite und Vorschau
+    a = c.post("/text/vorschau", json={"text": "Max\nMusterweg 7", "ausrichtung": "links"}).get_json()
+    assert a["layout"]["payload"][0]["anchor"] == "ls"
+    gedruckt = []
+    c.application.config["TEXT_DRUCKEN"] = lambda l: gedruckt.append(l) or True
+    c.post("/text", data={"text": "Max\nMusterweg 7", "datum_art": "keins", "format": "50x30", "anzahl": "1",
+                          "ausrichtung": "links"})
+    assert gedruckt[-1]["payload"][0]["anchor"] == "ls"
+    assert "linksbündig" in c.get("/text").get_data(as_text=True)
+    # Per Sprache/Claude nur speichern, nicht drucken – die Vorlage behält die Ausrichtung
+    n = len(gedruckt)
+    r = api(c, "textetikett", text="Max\\nMusterweg 7", ausrichtung="links", speichern_als="Anschrift", drucken="nein")
+    assert r["ok"] and r["gespeichert"] == "Anschrift" and len(gedruckt) == n
+    api(c, "textetikett", vorlage="Anschrift")
+    assert gedruckt[-1]["payload"][0]["anchor"] == "ls" and gedruckt[-1]["zeilen"] == ["Max", "Musterweg 7"]

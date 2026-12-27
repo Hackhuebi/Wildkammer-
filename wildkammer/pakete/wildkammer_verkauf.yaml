@@ -1004,11 +1004,34 @@ wildkammer_verkauf:
               options:
               - normal
               - maximal
+        ausrichtung:
+          name: ausrichtung
+          description: mitte (Standard) oder links (z. B. für eine Anschrift)
+          required: false
+          selector:
+            select:
+              options:
+              - mitte
+              - links
+        speichern_als:
+          name: speichern_als
+          description: Als gespeichertes Etikett unter diesem Namen ablegen (überschreibt gleichen Namen)
+          required: false
+          selector: *id001
+        drucken:
+          name: drucken
+          description: nein = nur speichern, nicht drucken (nur zusammen mit speichern_als)
+          required: false
+          selector:
+            select:
+              options:
+              - ja
+              - nein
       sequence:
       - action: rest_command.wildkammer_verkauf
         data:
           aktion: textetikett
-          daten: '{{ {''text'': text | default(''''), ''vorlage'': vorlage | default(''''), ''datum'': datum | default(''''), ''anzahl'': anzahl | default(''''), ''hochzaehlen'': hochzaehlen | default(''''), ''format'': format | default(''''), ''schrift'': schrift | default('''')} }}'
+          daten: '{{ {''text'': text | default(''''), ''vorlage'': vorlage | default(''''), ''datum'': datum | default(''''), ''anzahl'': anzahl | default(''''), ''hochzaehlen'': hochzaehlen | default(''''), ''format'': format | default(''''), ''schrift'': schrift | default(''''), ''ausrichtung'': ausrichtung | default(''''), ''speichern_als'': speichern_als | default(''''), ''drucken'': drucken | default('''')} }}'
         response_variable: antwort
       - variables:
           ergebnis: '{{ antwort.content }}'
