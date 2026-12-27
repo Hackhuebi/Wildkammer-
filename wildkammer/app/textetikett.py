@@ -16,6 +16,7 @@ RAND = 12               # Punkte rundherum frei, der Drucker schneidet am Rand g
 ZEILENABSTAND = 1.16    # Abstand der Grundlinien in Schriftgrößen
 DATUM_GROESSE = 30
 LUECKE_DATUM = 16       # zwischen Text und Datum
+EIGENE_ZEILEN_MIN = 28  # bis hierhin (ca. 10 pt) werden selbst getippte Zeilen nicht umbrochen
 GUT_LESBAR = 50         # ab dieser Größe lieber eine Zeile weniger als noch größer
 GROESSE_MAX, GROESSE_MIN = 160, 16
 NORMAL_PT = 18
@@ -108,6 +109,9 @@ def beste_groesse(text, format_="50x30", mit_datum=False, maximal=False):
     groesste = max((g for g in je.values() if g), default=None)
     if groesste is None:
         return None
+    # Mehrere eigene Zeilen (z. B. eine Anschrift): die Zeilen bleiben, wie getippt, solange es lesbar bleibt
+    if eigene > 1 and je[eigene] and je[eigene] >= EIGENE_ZEILEN_MIN:
+        return je[eigene]
     for n in sorted(je):
         if je[n] and (je[n] >= min(GUT_LESBAR, oben) or je[n] >= 0.9 * groesste):
             return je[n]

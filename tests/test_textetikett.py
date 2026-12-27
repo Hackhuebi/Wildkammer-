@@ -57,6 +57,13 @@ def test_wie_getippt_so_gedruckt():
     assert len(te.layout("Wildschweinbratwurst mit Knoblauch und Bärlauch")["zeilen"]) == 3
 
 
+def test_anschrift_bleibt_in_eigenen_zeilen():
+    lay = te.layout("Max Mustermann\nMusterweg 7\n12345 Groß Musterdorf")
+    assert lay["zeilen"] == ["Max Mustermann", "Musterweg 7", "12345 Groß Musterdorf"]
+    assert te.EIGENE_ZEILEN_MIN <= lay["groesse"] < te.NORMAL
+    _passt(lay)
+
+
 def test_fehler():
     for text, kennwort in [("", "text_fehlt"), ("   \n  ", "text_fehlt"), ("x" * 200, "passt_nicht"),
                            ("Donaudampfschifffahrtsgesellschaftskapitänsmütze" * 2, "passt_nicht")]:

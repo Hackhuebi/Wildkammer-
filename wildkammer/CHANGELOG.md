@@ -1,5 +1,8 @@
 # Änderungen
 
+## 2.44.2 – 27.12.2026
+- Text-Etikett: Selbst getippte Zeilen, z. B. eine Anschrift, werden nicht mehr zerrissen. Die Schrift wird lieber etwas kleiner, bis etwa 10 pt.
+
 ## 2.44.1 – 27.12.2026
 - Text-Etikett: Die Schrift ist jetzt normal 18 pt. Ist ein Text zu breit, wird er erst umbrochen und nur kleiner, wenn er dann noch nicht passt.
 - Wer es groß braucht, z. B. für eine Zahl auf einer Kiste, wählt „So groß wie möglich“ (per Sprache: „groß“).
