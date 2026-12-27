@@ -59,6 +59,8 @@ FEHLERTEXT = {
     "teil_ungueltig": "Bitte nur Buchstaben, Leerzeichen und Bindestrich verwenden (höchstens 30 Zeichen)",
     "teil_gibt_es": "Dieses Teilstück gibt es schon",
     "text_fehlt": "Bitte einen Text eingeben",
+    "vorlage_unbekannt": "Kein gespeichertes Etikett mit diesem Namen",
+    "vorlage_mehrdeutig": "Mehrere gespeicherte Etiketten passen – welches?",
     "passt_nicht": "Der Text passt nicht aufs Etikett – kürzer fassen oder 50 × 50 mm nehmen",
     "format_ungueltig": "Etikettgröße 50x30 oder 50x50",
     "text_zu_lang": "Der Text ist zu lang (höchstens 500 Zeichen)",
@@ -215,8 +217,8 @@ def registrieren(app, d, rahmen, ende, kontext):
 
     # ======================= Seiten (je Bereich ein Modul) =======================
     from types import SimpleNamespace
-    from verkauf_seiten import (api, auswertung, bestellungen, kunden, notizen, packliste, start, teile_seite,
+    from verkauf_seiten import (api, auswertung, bestellungen, haltbarkeit, kunden, notizen, packliste, start, teile_seite,
                                 wurst, wurstdetail)
     g = SimpleNamespace(app=app, d=d, vk=vk, kontext=kontext, seite=seite, zurueck=zurueck, formular=formular)
-    for bereich in (wurst, notizen, packliste, bestellungen, wurstdetail, start, auswertung, teile_seite, kunden, api):
+    for bereich in (wurst, notizen, packliste, bestellungen, wurstdetail, start, auswertung, teile_seite, kunden, haltbarkeit, api):
         bereich.registrieren(g)

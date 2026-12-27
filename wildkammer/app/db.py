@@ -195,6 +195,16 @@ class Datenbank:
             z = v.execute("SELECT * FROM pakete WHERE id=?", (nummer,)).fetchone()
             return dict(z) if z else None
 
+    def verbrauchen_bis_setzen(self, nummer, datum):
+        """Eigenes Warndatum für eine Tüte; None = wieder die allgemeine Haltbarkeit. Meldung darf neu kommen."""
+        with self._verbindung() as v:
+            return v.execute("UPDATE pakete SET verbrauchen_bis=?, haltbar_gemeldet=NULL WHERE id=?",
+                             (datum or None, nummer)).rowcount == 1
+
+    def haltbar_gemeldet_setzen(self, nummern, tag):
+        with self._verbindung() as v:
+            v.executemany("UPDATE pakete SET haltbar_gemeldet=? WHERE id=?", [(tag, n) for n in nummern])
+
     def auslagern(self, nummer):
         with self._verbindung() as v:
             c = v.execute(

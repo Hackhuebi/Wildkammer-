@@ -232,10 +232,17 @@ def registrieren(g):
         else:
             art, tag = "tag", roh
         fmt = str(x.get("format") or "50x30").lower().replace(" ", "").replace("×", "x")
+        schrift_gross = str(x.get("schrift") or "").strip().lower() in ("maximal", "gross", "groß")
+        if str(x.get("vorlage") or "").strip():
+            v = textetikett.vorlage_finden(app.config["VERKAUF"], x["vorlage"])
+            x = dict(x, text=v["text"])
+            art = v.get("datum_art") or "keins"
+            tag = v.get("tag") if art == "tag" else ""
+            fmt, schrift_gross = v.get("format") or "50x30", v.get("schrift") == "maximal"
         erg = textetikett.drucken(app.config.get("TEXT_DRUCKEN", druck.text_drucken), str(x.get("text") or "").replace("\\n", "\n"),
                                   art, tag, heute, fmt, etikett_hand.ganz(x.get("anzahl")) or 1,
                                   str(x.get("hochzaehlen") or "").strip().lower() in ("ja", "1", "true"),
-                                  str(x.get("schrift") or "").strip().lower() in ("maximal", "gross", "groß"))
+                                  schrift_gross)
         if erg["gedruckt"]:
             textetikett.merken(app.config["VERKAUF"], {"text": erg["texte"][0], "datum_art": art, "tag": tag or heute,
                                                        "format": fmt, "schrift": "maximal" if erg["groesse"] > textetikett.NORMAL else "normal"})

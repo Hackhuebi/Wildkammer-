@@ -228,7 +228,15 @@ def _m001(v, uhr):
                           "VALUES(?, 'Glas 500 g', 0, ?, 'honig')", (name, jetzt))
 
 
-MIGRATIONEN = [_m001]
+def _m002(v, uhr):
+    """2.45: Haltbarkeit je Tüte (verbrauchen_bis) und Merker, wann die Fälligkeit aufs Handy gemeldet wurde."""
+    if "verbrauchen_bis" not in _spalten(v, "pakete"):
+        v.execute("ALTER TABLE pakete ADD COLUMN verbrauchen_bis TEXT")
+    if "haltbar_gemeldet" not in _spalten(v, "pakete"):
+        v.execute("ALTER TABLE pakete ADD COLUMN haltbar_gemeldet TEXT")
+
+
+MIGRATIONEN = [_m001, _m002]
 ZIEL = len(MIGRATIONEN)
 
 

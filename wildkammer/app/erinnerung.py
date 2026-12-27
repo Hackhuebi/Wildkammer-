@@ -148,6 +148,28 @@ def sicherung_warnen(vk, jetzt=None, anfrage=_anfrage):
     return True
 
 
+def haltbar_warnen(vk, jetzt=None, anfrage=_anfrage):
+    """Einmal am Tag ab der Erinnerungs-Uhrzeit: Tüten, die neu über der Haltbarkeit sind, aufs Handy.
+    Jede Tüte wird nur einmal gemeldet (bis jemand ihr Datum ändert). Gibt die Zahl der gemeldeten Tüten zurück."""
+    import haltbar
+    jetzt = jetzt or vk.d.uhr()
+    heute = jetzt.date().isoformat()
+    h = haltbar.Haltbarkeit(vk)
+    ziel = vk.einstellung("erinnerung_ziel")
+    if not ziel or not h.push() or vk.einstellung("haltbar_zuletzt") == heute:
+        return None
+    if jetzt.strftime("%H:%M") < (vk.einstellung("erinnerung_uhrzeit") or "18:00"):
+        return None
+    neu = [p for p in h.lager(jetzt.date())[0] if not p.get("haltbar_gemeldet")]
+    if neu:
+        titel = ("Wildkammer: 1 Tüte über der Haltbarkeit" if len(neu) == 1
+                 else f"Wildkammer: {len(neu)} Tüten über der Haltbarkeit")
+        senden(ziel, titel, haltbar.nachricht(neu) + "\nIn der App unter Mehr → Haltbarkeit.", anfrage)
+        vk.d.haltbar_gemeldet_setzen([p["id"] for p in neu], heute)
+    vk.einstellung_setzen("haltbar_zuletzt", heute)
+    return len(neu)
+
+
 def starten(vk):
     def schleife():
         while True:
@@ -164,6 +186,10 @@ def starten(vk):
                 kopie_ablegen(vk)
             except Exception as fehler:
                 print("Wildkammer: Kopie nach /share fehlgeschlagen:", fehler)
+            try:
+                haltbar_warnen(vk)
+            except Exception as fehler:
+                print("Wildkammer: Haltbarkeit prüfen fehlgeschlagen:", fehler)
             try:
                 sicherung_warnen(vk)
             except Exception as fehler:

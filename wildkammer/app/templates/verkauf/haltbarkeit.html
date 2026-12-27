@@ -1,0 +1,36 @@
+<a class="zurueck" href="{{ url_for('mehr') }}">{{ pfeil|safe }} Zurück</a>
+{% macro tueten(liste, warn) %}<div class="karte" style="padding:4px 14px"><ul class="menue">
+  {% for p in liste %}<li><a href="{{ url_for('tuete', nummer=p.id, zurueck=url_for('haltbarkeit')) }}"><span>{{ p.art }} – {{ p.teil }}<br>
+    <span class="leise" style="font-weight:400">{{ code(p.id) }} · eingepackt {{ de(p.datum) }}{% if p.herkunft == 'tuete' %} · eigenes Datum{% endif %}</span></span>
+    <span class="rechts"><span class="marke {{ 'warn' if warn }}">{% if p.tage < 0 %}seit {{ -p.tage }} T.{% elif p.tage == 0 %}heute{% else %}in {{ p.tage }} T.{% endif %}</span></span></a></li>{% endfor %}
+</ul></div>{% endmacro %}
+<h2 style="margin-top:4px">Fällig{% if abgelaufen %} ({{ abgelaufen|length }}){% endif %}</h2>
+{% if abgelaufen %}{{ tueten(abgelaufen, true) }}{% else %}<div class="karte"><p class="leise" style="margin:0">Keine Tüte über der Zeit.</p></div>{% endif %}
+{% if bald %}<h2>In den nächsten {{ bald_tage }} Tagen ({{ bald|length }})</h2>{{ tueten(bald, false) }}{% endif %}
+
+<form method="post">
+<h2>Einstellungen</h2>
+<div class="karte">
+  <p style="margin-top:0">Eine Tüte sollte verbraucht sein nach</p>
+  <div class="feld">Monaten<input name="monate" type="number" min="1" max="60" value="{{ monate }}" inputmode="numeric" data-stepper aria-label="Monate allgemein"></div>
+  <p class="leise">Gezählt ab dem Einpackdatum. Eine einzelne Tüte bekommt ein eigenes Datum auf ihrer Seite unter „Verbrauchen bis“.</p>
+  <label style="display:flex;flex-direction:row;gap:10px;align-items:center;margin-top:12px">
+    <input type="checkbox" name="push" value="1" {{ 'checked' if push }} style="width:22px;height:22px;margin:0;flex:none">
+    <span>Nachricht aufs Handy, wenn Tüten fällig werden</span></label>
+  <p class="leise" style="margin-bottom:0">{% if ziel %}Einmal am Tag ab {{ uhrzeit }}, nur für neu fällige Tüten – ans gleiche Handy wie die Zahlungserinnerung.
+    {% else %}Dafür erst unter <a href="{{ url_for('erinnerung_seite') }}">Zahlungen &amp; Erinnerung</a> das Handy wählen.{% endif %}</p>
+</div>
+<h2>Je Teilstück</h2>
+<div class="karte" style="padding:6px 14px">
+  <p class="leise" style="margin:6px 0 4px">Leer = {{ monate }} Monate wie oben. Hack und Innereien halten meist kürzer als ganze Stücke.</p>
+  {% for t in teile %}<label class="teilmonate"><span>{{ t.name }}</span>
+    <input name="teil_{{ loop.index0 }}" type="number" min="1" max="60" inputmode="numeric" value="{{ t.monate }}" placeholder="{{ monate }}" aria-label="{{ t.name }}: Monate"><span class="leise">Mon.</span></label>{% endfor %}
+</div>
+<button class="gross" style="margin-top:14px">Speichern</button>
+</form>
+<style>
+.teilmonate { display:flex; flex-direction:row; align-items:center; gap:10px; padding:8px 0; margin:0; }
+.teilmonate + .teilmonate { border-top:1px solid var(--linie); }
+.teilmonate > span:first-child { flex:1; font-weight:600; }
+.teilmonate input { width:76px; text-align:center; margin:0; }
+</style>

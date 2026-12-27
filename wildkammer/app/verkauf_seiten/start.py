@@ -5,6 +5,7 @@ from flask import abort, jsonify, redirect, render_template_string, request, url
 from db import Fehler, code
 import druck
 import erinnerung
+import haltbar
 import teile
 import zahlen
 from verkauf import GEMISCHT, KATEGORIEN, Verkauf, euro, wurst_code
@@ -38,7 +39,7 @@ def registrieren(g):
   <p class="leise" style="margin:10px 0 0">Für {{ pliste|map(attribute='kunde')|join(', ') }} · <span style="color:var(--akzent);font-weight:650">Öffnen ›</span></p>
 </a>{% endif %}
 """,
-            "hinweise": """{% if entwuerfe or alte or knapp or faellig or vorbestellt %}<h2>Hinweise</h2>
+            "hinweise": """{% if entwuerfe or alte or bald or knapp or faellig or vorbestellt %}<h2>Hinweise</h2>
 <div class="karte" style="padding:4px 14px"><ul class="menue">
   {% if lieferbar %}<li><a href="{{ url_for('bestellungen', filter='vorbestellt') }}"><span class="marke">{{ lieferbar|length }}</span>
     <span>{{ 'Vorbestellung ist' if lieferbar|length == 1 else 'Vorbestellungen sind' }} jetzt lieferbar – umwandeln<br>
@@ -51,8 +52,10 @@ def registrieren(g):
     <span class="leise" style="font-weight:400">{% for b in faellig %}{{ b.kunde }}{{ ', ' if not loop.last }}{% endfor %}</span></span></a></li>{% endif %}
   {% if entwuerfe %}<li><a href="{{ url_for('bestand') }}"><span class="marke warn">{{ entwuerfe|length }}</span>
     <span>{{ 'Tüte' if entwuerfe|length == 1 else 'Tüten' }} nicht eingebucht<br><span class="leise" style="font-weight:400">Drucker hat einen Fehler gemeldet</span></span></a></li>{% endif %}
-  {% if alte %}<li><a href="{{ url_for('bestand', monate=12) }}"><span class="marke warn">{{ alte|length }}</span>
-    <span>{{ 'Tüte' if alte|length == 1 else 'Tüten' }} über 1 Jahr im Frost<br><span class="leise" style="font-weight:400">älteste vom {{ de(alte[0].datum) }}: {{ alte[0].art }} {{ alte[0].teil }}</span></span></a></li>{% endif %}
+  {% if alte %}<li><a href="{{ url_for('haltbarkeit') }}"><span class="marke warn">{{ alte|length }}</span>
+    <span>{{ 'Tüte' if alte|length == 1 else 'Tüten' }} über der Haltbarkeit<br><span class="leise" style="font-weight:400">zuerst: {{ alte[0].art }} {{ alte[0].teil }}, fällig seit {{ de(alte[0].bis) }}</span></span></a></li>
+  {% elif bald %}<li><a href="{{ url_for('haltbarkeit') }}"><span class="marke">{{ bald|length }}</span>
+    <span>{{ 'Tüte' if bald|length == 1 else 'Tüten' }} bald fällig<br><span class="leise" style="font-weight:400">zuerst: {{ bald[0].art }} {{ bald[0].teil }} bis {{ de(bald[0].bis) }}</span></span></a></li>{% endif %}
   {% if knapp %}<li><a href="{{ url_for('wurst') }}"><span class="marke warn">{{ knapp|length }}</span>
     <span>Wird knapp<br><span class="leise" style="font-weight:400">{% for p in knapp %}{{ p.name }} ({{ [p.frei, 0]|max }} frei){{ ', ' if not loop.last }}{% endfor %}</span></span></a></li>{% endif %}
 </ul></div>{% endif %}
@@ -92,10 +95,11 @@ def registrieren(g):
                    + "".join(bausteine[k] for k in _startseite()[0])
                    + """<p class="leise" style="text-align:center;margin-top:18px"><a href="{{ url_for('startseite_anpassen') }}">Startseite anpassen</a></p>""")
         pliste, pwurst, pfleisch = g._packliste(vk.packliste_ids())
+        haltbar_lage = haltbar.Haltbarkeit(vk).lager(d.uhr().date())
         erinnerung_tage = int(vk.einstellung("erinnerung_tage") or 0)
         return seite(vorlage, "Heute", faellig=vk.ueberfaellig(erinnerung_tage) if erinnerung_tage else [],
                      erinnerung_tage=erinnerung_tage, notizen=vk.vormerkungen(anzahl=5), notiz_zurueck="heute", pliste=pliste, pwurst=pwurst, pfleisch=pfleisch, offen=offen, produkte=produkte, knapp=knapp, schulden=schulden,
-                     im_lager=im_lager, entwuerfe=d.entwuerfe(), alte=d.alte_tueten(), vorbestellt=vk.bestellungen("vorbestellt"), lieferbar=vk.lieferbare_vorbestellungen(),
+                     im_lager=im_lager, entwuerfe=d.entwuerfe(), alte=haltbar_lage[0], bald=haltbar_lage[1], vorbestellt=vk.bestellungen("vorbestellt"), lieferbar=vk.lieferbare_vorbestellungen(),
                      datum_text=f"{tage[jetzt.weekday()]}, {jetzt:%d.%m.%Y}")
 
     STARTSEITE = [("packliste", "Packliste"), ("hinweise", "Hinweise"), ("zahlen", "Kennzahlen"),

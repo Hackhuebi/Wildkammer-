@@ -116,8 +116,8 @@ def test_alte_tueten(c, uhr):
     c.post(f"/api/gedruckt/{int(t['nummer'])}")
     uhr.t += timedelta(days=400)
     html = c.get("/").get_data(as_text=True)
-    assert "über 1 Jahr im Frost" in html and "Schwarzwild Keule" in html
-    assert "über 1 Jahr</span>" in c.get("/fleisch").get_data(as_text=True)
+    assert "über der Haltbarkeit" in html and "Schwarzwild Keule" in html
+    assert ">fällig</span>" in c.get("/fleisch").get_data(as_text=True)
 
 
 def test_gespeicherte_packliste_auf_heute(c):

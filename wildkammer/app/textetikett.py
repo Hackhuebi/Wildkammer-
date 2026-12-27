@@ -233,3 +233,51 @@ def merken(vk, w):
     schluessel = (neu["text"], neu["datum_art"], neu["format"])
     liste = [neu] + [e for e in letzte(vk) if (e.get("text"), e.get("datum_art"), e.get("format")) != schluessel]
     vk.einstellung_setzen("textetikett_letzte", json.dumps(liste[:6], ensure_ascii=False))
+
+
+# ---------- Gespeicherte Text-Etiketten (Vorlagen), z. B. die eigene Anschrift ----------
+VORLAGEN_MAX = 30
+_FELDER = ("text", "datum_art", "tag", "format", "schrift")
+
+
+def gespeichert(vk):
+    try:
+        return json.loads(vk.einstellung("textetikett_gespeichert") or "[]")
+    except ValueError:
+        return []
+
+
+def speichern(vk, w, name=""):
+    """Legt eine Vorlage an oder überschreibt die mit gleichem Namen. Gibt den Namen zurück."""
+    text = pruefen(w.get("text", ""), w.get("format") or "50x30", w.get("datum_art") not in ("", "keins", None))
+    name = " ".join(str(name or "").split())[:40] or text.split("\n")[0][:40]
+    neu = {k: w.get(k, "") for k in _FELDER}
+    neu.update(text=text, name=name)
+    liste = [e for e in gespeichert(vk) if e.get("name", "").casefold() != name.casefold()]
+    if len(liste) >= VORLAGEN_MAX:
+        raise Fehler("zu_viele_vorlagen", hinweis=f"höchstens {VORLAGEN_MAX}")
+    liste.append(neu)
+    liste.sort(key=lambda e: e.get("name", "").casefold())
+    vk.einstellung_setzen("textetikett_gespeichert", json.dumps(liste, ensure_ascii=False))
+    return name
+
+
+def vorlage_loeschen(vk, name):
+    liste = gespeichert(vk)
+    rest = [e for e in liste if e.get("name", "").casefold() != str(name).casefold()]
+    vk.einstellung_setzen("textetikett_gespeichert", json.dumps(rest, ensure_ascii=False))
+    return len(rest) < len(liste)
+
+
+def vorlage_finden(vk, name):
+    """Nach Namen: erst genau, dann enthalten (für die Sprache: „Anschrift“ findet „Meine Anschrift“)."""
+    such = " ".join(str(name or "").split()).casefold()
+    liste = gespeichert(vk)
+    for e in liste:
+        if e.get("name", "").casefold() == such:
+            return e
+    treffer = [e for e in liste if such and (such in e.get("name", "").casefold() or such in e.get("text", "").casefold())]
+    if len(treffer) == 1:
+        return treffer[0]
+    raise Fehler("vorlage_unbekannt" if not treffer else "vorlage_mehrdeutig",
+                 vorlagen=[e["name"] for e in (treffer or liste)])

@@ -5,9 +5,33 @@
   box-shadow:0 1px 0 rgba(255,255,255,.06) inset, 0 6px 18px rgba(0,0,0,.35); }
 .etikett-buehne .info { min-height:1.3em; text-align:center; }
 .etikett-buehne .info.warn { color:var(--warn); }
+.vorlagen { padding:2px 14px; }
+.vorlage { display:flex; align-items:center; gap:10px; padding:10px 0; }
+.vorlage + .vorlage { border-top:1px solid var(--linie); }
+.vorlage.aktiv .vorlage-text b { color:var(--akzent); }
+.vorlage-text { flex:1; min-width:0; text-decoration:none; color:inherit; display:flex; flex-direction:column; gap:2px; }
+.vorlage-text b, .vorlage-text span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.vorlage form { margin:0; flex:none; }
+.vorlage-druck { min-height:40px; padding:0 14px; border-radius:20px; font-size:.95rem; font-weight:600;
+  background:transparent; color:var(--akzent); border:1.5px solid var(--akzent); width:auto; margin:0; }
+.vorlage-stern { font-size:1.2rem; padding:0 8px; color:var(--akzent); }
+details.speichern { margin-top:14px; border-top:1px solid var(--linie); padding-top:10px; }
+details.speichern summary { cursor:pointer; color:var(--akzent); font-weight:600; min-height:36px; display:flex; align-items:center; }
+.gefahr { color:var(--warn) !important; background:var(--warn-hell) !important; }
 textarea.textfeld { font-size:1.25rem; font-weight:600; line-height:1.3; min-height:92px; resize:vertical; }
 </style>
 <a class="zurueck" href="{{ url_for('mehr') }}">{{ pfeil|safe }} Zurück</a>
+{% if vorlagen %}<h2 style="margin-top:4px">Gespeichert</h2>
+<div class="karte vorlagen">{% for e in vorlagen %}
+  <div class="vorlage{{ ' aktiv' if geladen and geladen.name == e.name }}">
+    <a href="{{ url_for('textetikett', g=e.name) }}" class="vorlage-text">
+      <b>{{ e.name }}</b>
+      <span class="leise">{{ e.text|replace('\n', ' · ') }}</span></a>
+    <form method="post" action="{{ url_for('textetikett_vorlage_drucken') }}">
+      <input type="hidden" name="name" value="{{ e.name }}">
+      <button class="vorlage-druck" aria-label="{{ e.name }} drucken">Drucken</button></form>
+  </div>{% endfor %}
+</div>{% endif %}
 <div class="karte etikett-buehne" aria-label="Vorschau">
   <canvas id="vorschau" width="384" height="240" role="img" aria-label="Vorschau des Etiketts"></canvas>
   <p class="leise info" id="info" aria-live="polite"></p>
@@ -44,13 +68,29 @@ textarea.textfeld { font-size:1.25rem; font-weight:600; line-height:1.3; min-hei
 
   <p class="leise">Ohne QR-Code und ohne Nummer. Wird nicht eingebucht.</p>
   <button class="gross" id="knopf">Drucken</button>
+  <details class="speichern"{{ ' open' if geladen }}>
+    <summary>{{ 'Vorlage ändern' if geladen else 'Als Vorlage speichern' }}</summary>
+    {% if geladen %}<input type="hidden" name="alter_name" value="{{ geladen.name }}">{% endif %}
+    <label>Name<input name="name" id="vorlagenname" maxlength="40" value="{{ geladen.name if geladen else '' }}"
+      placeholder="z. B. Meine Anschrift" autocomplete="off"></label>
+    <button class="neben" style="width:100%;margin-top:8px" formaction="{{ url_for('textetikett_speichern') }}" formnovalidate>{{ 'Änderungen speichern' if geladen else 'Speichern' }}</button>
+    {% if geladen %}<button class="neben gefahr" style="width:100%;margin-top:8px" form="vorlage_weg">Vorlage „{{ geladen.name }}“ löschen</button>{% endif %}
+    <p class="leise">Gespeicherte Etiketten stehen oben und lassen sich mit einem Tipp drucken – auch per Sprache: „Drucke {{ geladen.name if geladen else 'meine Anschrift' }}“.</p>
+  </details>
 </form>
+{% if geladen %}<form method="post" action="{{ url_for('textetikett_vorlage_loeschen') }}" id="vorlage_weg">
+  <input type="hidden" name="name" value="{{ geladen.name }}"></form>{% endif %}
 {% if letzte %}<h2>Zuletzt</h2>
-<div class="karte" style="padding:4px 14px">{% for e in letzte %}
-  <a href="{{ url_for('textetikett', v=loop.index0) }}" style="display:flex;justify-content:space-between;gap:8px;padding:12px 0;{{ 'border-top:1px solid var(--linie);' if not loop.first }}text-decoration:none;color:inherit">
-    <span style="min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ e.text|replace('\n', ' · ') }}</b>
-    <span class="leise">{{ {'keins': 'ohne Datum', 'heute': 'mit Datum heute', 'tag': 'mit festem Datum'}.get(e.datum_art, '') }} · {{ e.format|replace('x', ' × ') }} mm{{ ' · groß' if e.schrift == 'maximal' }}</span></span>
-    <span class="leise" style="align-self:center">›</span></a>{% endfor %}
+<div class="karte vorlagen">{% for e in letzte %}
+  <div class="vorlage">
+    <a href="{{ url_for('textetikett', v=loop.index0) }}" class="vorlage-text">
+      <b>{{ e.text|replace('\n', ' · ') }}</b>
+      <span class="leise">{{ {'keins': 'ohne Datum', 'heute': 'mit Datum heute', 'tag': 'mit festem Datum'}.get(e.datum_art, '') }} · {{ e.format|replace('x', ' × ') }} mm{{ ' · groß' if e.schrift == 'maximal' }}</span></a>
+    {% if e.text in gespeicherte_texte %}<span class="leise vorlage-stern" title="Gespeichert">★</span>
+    {% else %}<form method="post" action="{{ url_for('textetikett_speichern') }}">
+      <input type="hidden" name="v" value="{{ loop.index0 }}">
+      <button class="vorlage-druck" aria-label="Speichern">☆ Speichern</button></form>{% endif %}
+  </div>{% endfor %}
 </div>{% endif %}
 <p class="leise" style="text-align:center;margin-top:18px;font-size:.8rem">Schrift: Poppins Bold (SIL Open Font License)</p>
 <script>
@@ -101,7 +141,13 @@ textarea.textfeld { font-size:1.25rem; font-weight:600; line-height:1.3; min-hei
   function spaeter() { clearTimeout(zeit); zeit = setTimeout(holen, 140); }
   f.addEventListener("input", spaeter);
   f.addEventListener("change", spaeter);
-  f.addEventListener("submit", function () { knopf.disabled = true; knopf.textContent = "Druckt …"; });
+  f.addEventListener("submit", function (e) {
+    if (!e.submitter || e.submitter === knopf) { knopf.disabled = true; knopf.textContent = "Druckt …"; }
+  });
+  var nameFeld = document.getElementById("vorlagenname");
+  nameFeld.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); nameFeld.closest("details").querySelector("button[formaction]").click(); }
+  });
   holen();
 })();
 </script>

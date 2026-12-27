@@ -152,3 +152,34 @@ def test_ha_skript_und_werkzeug():
     assert druck["action"] == "niimbot.print" and druck["data"]["payload"] == "{{ l.payload }}"
     verkauf = (PAKETE / "wildkammer_verkauf.yaml").read_text(encoding="utf-8")
     assert "wildkammer_textetikett:" in verkauf and "Wildkammer Textetikett drucken" in verkauf
+
+
+def test_vorlagen_speichern_drucken_loeschen(c):
+    gedruckt = []
+    c.application.config["TEXT_DRUCKEN"] = lambda l: gedruckt.append(l) or True
+    anschrift = "Max Mustermann\nMusterweg 7\n12345 Musterdorf"
+    c.post("/text", data={"text": anschrift, "datum_art": "keins", "format": "50x30", "anzahl": "1"})
+    # Aus „Zuletzt“ speichern: Name = erste Zeile
+    r = c.post("/text/speichern", data={"v": "0"})
+    assert "Max+Mustermann" in r.headers["Location"] or "Max%20Mustermann" in r.headers["Location"]
+    html = c.get("/text").get_data(as_text=True)
+    assert "Gespeichert" in html and "★" in html
+    # Umbenennen über das Formular einer geladenen Vorlage
+    c.post("/text/speichern", data={"text": anschrift, "datum_art": "keins", "format": "50x30", "schrift": "normal",
+                                    "name": "Meine Anschrift", "alter_name": "Max Mustermann"})
+    vk = c.application.config["VERKAUF"]
+    assert [e["name"] for e in te.gespeichert(vk)] == ["Meine Anschrift"]
+    html = c.get("/text?g=Meine+Anschrift").get_data(as_text=True)
+    assert "Vorlage „Meine Anschrift“ löschen" in html and "Musterweg 7" in html
+    # Mit einem Tipp drucken
+    n = len(gedruckt)
+    r = c.post("/text/vorlage/drucken", data={"name": "Meine Anschrift"})
+    assert r.status_code == 303 and len(gedruckt) == n + 1 and gedruckt[-1]["zeilen"][1] == "Musterweg 7"
+    # Per Sprache über den Namen (auch Teil des Namens)
+    r = api(c, "textetikett", vorlage="anschrift", anzahl="2")
+    assert r["ok"] and r["gedruckt"] == 2 and gedruckt[-1]["zeilen"][0] == "Max Mustermann"
+    r = api(c, "textetikett", vorlage="Oma")
+    assert not r["ok"] and r["fehler"] == "vorlage_unbekannt" and r["vorlagen"] == ["Meine Anschrift"]
+    # Löschen
+    c.post("/text/vorlage/loeschen", data={"name": "Meine Anschrift"})
+    assert te.gespeichert(vk) == []

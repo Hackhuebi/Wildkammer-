@@ -7,6 +7,7 @@ import os
 import re
 import tempfile
 from collections import defaultdict
+from datetime import datetime
 from urllib.parse import urlparse
 
 from flask import Flask, Response, abort, jsonify, make_response, redirect, render_template_string, request, url_for
@@ -17,6 +18,7 @@ import zugang
 from verkauf import ist_rohware
 import etikett_hand
 import textetikett
+import haltbar
 import teile
 import zahlen
 from db import Datenbank, Fehler, code
@@ -114,6 +116,13 @@ details summary { min-height:44px; display:flex; align-items:center; }
 ol.schritte { margin:0; padding-left:1.3em; } ol.schritte li { margin:10px 0; line-height:1.45; }
 ul.beispiele { margin:0; padding-left:1.1em; } ul.beispiele li { margin:6px 0; }
 .mono { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:.92em; }
+.haltbar { margin:6px 0 12px; padding:10px 12px; border-radius:12px; background:var(--flaeche2); }
+.haltbar.warn { background:var(--warn-hell); }
+.haltbar.warn b { color:var(--warn); }
+.haltbar summary { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 10px; cursor:pointer; list-style:none; }
+.haltbar summary::-webkit-details-marker { display:none; }
+.haltbar .schnell { display:flex; flex-wrap:wrap; gap:6px; }
+.haltbar .schnell button { flex:1 1 0; min-width:0; min-height:44px; padding:6px 4px; font-size:1.05rem; }
 .modus-ok { border-left:5px solid var(--akzent); } .modus-warn { border-left:5px solid var(--warn); }
 .modus-gross { font-size:1.6rem; font-weight:800; margin:0; letter-spacing:-.01em; }
 .modus-ok .modus-gross { color:var(--akzent); } .modus-warn .modus-gross { color:var(--warn); }
@@ -165,6 +174,7 @@ SYMBOLE = {
     "mikro": _symbol('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>'),
     "glocke": _symbol('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
     "preise": _symbol('<path d="M3.5 12.5 11 5h7.5v7.5L11 20z"/><circle cx="15" cy="9" r="1.4"/>'),
+    "uhr": _symbol('<circle cx="12" cy="13" r="8"/><path d="M12 9v4.5l3 2M9.5 2.5h5"/>'),
     "text": _symbol('<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M8.5 9.5h7M12 9.5v5.5"/>'),
     "bild": _symbol('<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 17"/>'),
     "sicherung": _symbol('<path d="M12 3.5 5 6v5.5c0 4.2 3 7.6 7 9 4-1.4 7-4.8 7-9V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>'),
@@ -173,7 +183,7 @@ SYMBOLE = {
 # Welcher Reiter unten leuchtet: nach dem ersten Pfadteil.
 BEREICH = {"": "heute", "heute": "heute", "fleisch": "fleisch", "s": "fleisch", "wurst": "wurst", "w": "wurst", "preise": "mehr",
            "bestellungen": "bestellungen", "packliste": "bestellungen",
-           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "zugang": "mehr", "bilder": "mehr", "text": "mehr", "wiegen": "fleisch", "mehr": "mehr"}
+           "kunden": "mehr", "auswertung": "mehr", "teilstuecke": "mehr", "etikett": "fleisch", "scan": "mehr", "sicherung": "mehr", "zugang": "mehr", "bilder": "mehr", "text": "mehr", "haltbarkeit": "mehr", "wiegen": "fleisch", "mehr": "mehr"}
 
 RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -255,7 +265,8 @@ BESTAND = RAHMEN + """
       href="{{ url_for('tuete_loeschen', nummer=p.id) }}">{{ eimer|safe }}</a>{% endif %}</td>
     <td><a href="{{ url_for('tuete', nummer=p.id) }}">{{ code(p.id) }}</a></td>
     <td>{{ p.art }}</td><td>{{ p.teil }}</td>
-    <td>{{ de(p.datum) }}{% if p.status == 'lager' and p.datum <= alt_grenze %} <span class="marke warn">über 1 Jahr</span>{% endif %}</td>
+    <td>{{ de(p.datum) }}{% set h = haltbar_mark.get(p.id) %}{% if h %} <span class="marke {{ 'warn' if h[0] == 'abgelaufen' }}"
+      title="verbrauchen bis {{ de(h[1]) }}">{{ 'fällig' if h[0] == 'abgelaufen' else 'bald fällig' }}</span>{% endif %}</td>
     <td class="r">{{ p.gewicht_g ~ ' g' if p.gewicht_g else '–' }}</td><td>{{ p.stueck_id }}</td><td>{{ namen[p.status] }}</td></tr>{% endfor %}
 </table>{% else %}<p class="leise">In dieser Auswahl gibt es keine Tüten.</p>{% endif %}</div>
 """ + ENDE
@@ -284,6 +295,23 @@ TUETE = RAHMEN + """
   <p class="etikett">{{ p.art }} – {% if p.stueckzahl %}{{ p.stueckzahl }}x {% endif %}{{ p.teil }}</p>
   {% if rohware %}<p class="leise">Rohware für die Wurst – nicht verkäuflich.{% if not p.gewicht_g %} Bitte wiegen und Gewicht eintragen.{% endif %}</p>{% endif %}
   <p>{% if p.datum_art == 'monat' %}Eingepackt {{ p.datum[5:7] }}/{{ p.datum[:4] }}{% elif p.datum_art == 'keins' %}Etikett ohne Datum (angelegt {{ de(p.datum) }}){% else %}Eingepackt am {{ de(p.datum) }}{% endif %}{% if p.gewicht_g %} · {{ p.gewicht_g }} g{% endif %}</p>
+  {% if haltbar_info and p.status in ('lager', 'entwurf') %}
+  <details class="haltbar{{ ' warn' if haltbar_info.tage <= 0 }}">
+    <summary><span>{% if haltbar_info.tage < 0 %}<b>Seit {{ -haltbar_info.tage }} {{ 'Tag' if haltbar_info.tage == -1 else 'Tagen' }} fällig</b>
+      {% elif haltbar_info.tage == 0 %}<b>Heute fällig</b>{% else %}Verbrauchen bis{% endif %}
+      {{ de(haltbar_info.bis) }}</span>
+      <span class="leise">{{ {'tuete': 'eigenes Datum', 'teil': haltbar_info.monate ~ ' Monate (' ~ p.teil ~ ')', 'allgemein': haltbar_info.monate ~ ' Monate'}[haltbar_info.herkunft] }} · ändern</span></summary>
+    <form method="post" action="{{ url_for('tuete_haltbar', nummer=p.id) }}" style="margin-top:10px">
+      <p class="leise" style="margin:0 0 6px">Monate ab Einpackdatum:</p>
+      <div class="schnell" role="group" aria-label="Monate ab Einpackdatum">
+        {% for m in (3, 6, 9, 12) %}<button class="neben" name="plus" value="{{ m }}" type="submit" aria-label="{{ m }} Monate">{{ m }}</button>{% endfor %}
+      </div>
+      <p class="leise" style="margin:10px 0 6px">oder ein festes Datum:</p>
+      <div style="display:flex;gap:8px"><input name="bis" type="date" value="{{ p.verbrauchen_bis or haltbar_info.bis }}" style="flex:1">
+        <button class="neben">Speichern</button></div>
+      {% if p.verbrauchen_bis %}<button class="neben" name="standard" value="1" style="width:100%;margin-top:8px">Eigenes Datum entfernen</button>{% endif %}
+    </form>
+  </details>{% endif %}
   <p>{% if p.preis_cent is not none %}Preis auf dem Etikett: <b>{{ '%.2f'|format(p.preis_cent / 100)|replace('.', ',') }} €</b>{% else %}<span class="leise">Etikett ohne Preis</span>{% endif %}</p>
   {% if p.status == 'entwurf' %}
   <p><b>Nicht eingebucht.</b> Der Drucker hat beim Druck einen Fehler gemeldet. Wenn du dieses Etikett in der Hand hast,
@@ -506,6 +534,7 @@ def erstelle_app(pfad, uhr=None):
   <li><a href="{{ url_for('scan') }}">{{ symbole.scannen|safe }}Scannen</a></li>
   <li><a href="{{ url_for('auswertung') }}">{{ symbole.auswertung|safe }}Auswertung</a></li>
   <li><a href="{{ url_for('erinnerung_seite') }}">{{ symbole.glocke|safe }}Zahlungen &amp; Erinnerung</a></li>
+  <li><a href="{{ url_for('haltbarkeit') }}">{{ symbole.uhr|safe }}Haltbarkeit im Frost</a></li>
   <li><a href="{{ url_for('teilstuecke') }}">{{ symbole.fleisch|safe }}Teilstücke</a></li>
   <li><a href="{{ url_for('textetikett') }}">{{ symbole.text|safe }}Text-Etikett</a></li>
   <li><a href="{{ url_for('bilder_seite') }}">{{ symbole.bild|safe }}Bilder &amp; Aufkleber</a></li>
@@ -857,7 +886,8 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         kg = f"{sum(gewogen) / 1000:.1f}".replace(".", ",")
         return render_template_string(
             BESTAND, titel="Wildkammer", meldung=request.args.get("m"), f=f, zeilen=zeilen, wahl=_filterwahl(), aktiv=d.aktiv(),
-            kg=kg, gewogen=len(gewogen), spalten=spalten, entwuerfe=d.entwuerfe(), alt_grenze=d.alt_grenze(),
+            kg=kg, gewogen=len(gewogen), spalten=spalten, entwuerfe=d.entwuerfe(),
+            haltbar_mark=haltbar.Haltbarkeit(app.config["VERKAUF"]).markierung(zeilen, d.uhr().date()) if app.config.get("VERKAUF") else {},
             rohware=app.config["VERKAUF"].rohware() if app.config.get("VERKAUF") else [],
             matrix=[(t, dict(w)) for t, w in sorted(je.items())], **kontext,
         )
@@ -906,11 +936,33 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         antwort = make_response(render_template_string(
             TUETE, titel=code(nummer), p=p, meldung=request.args.get("m"), rohware=ist_rohware(p["art"], p["teil"]),
             zurueck=_sicher_zurueck(request.args.get("zurueck")), weiter_scannen=request.args.get("m") == "Ausgelagert.",
-            auto=auto, modus_min=-(-rest // 60) if rest else 0, **kontext
+            auto=auto, modus_min=-(-rest // 60) if rest else 0,
+            haltbar_info=haltbar.Haltbarkeit(app.config["VERKAUF"]).info(p, d.uhr().date()) if app.config.get("VERKAUF") else None,
+            **kontext
         ))
         if auto == "aus":
             _modus_setzen(antwort)   # jede Tüte verlängert den Modus
         return antwort
+
+    @app.post("/s/<int:nummer>/haltbar")
+    def tuete_haltbar(nummer):
+        p = d.paket(nummer) or abort(404)
+        f = request.form
+        if f.get("standard"):
+            d.verbrauchen_bis_setzen(nummer, None)
+            meldung = "Eigenes Datum entfernt – es gilt wieder die allgemeine Haltbarkeit."
+        else:
+            if f.get("plus", "").isdigit():
+                bis = haltbar.plus_monate(p["datum"], int(f["plus"])).isoformat()
+            else:
+                bis = f.get("bis", "")
+            try:
+                datetime.strptime(bis, "%Y-%m-%d")
+            except ValueError:
+                return redirect(url_for("tuete", nummer=nummer, m="Bitte ein gültiges Datum wählen."), 303)
+            d.verbrauchen_bis_setzen(nummer, bis)
+            meldung = f"Verbrauchen bis {datetime.strptime(bis, '%Y-%m-%d'):%d.%m.%Y} gespeichert."
+        return redirect(url_for("tuete", nummer=nummer, m=meldung), 303)
 
     @app.post("/auslagermodus")
     def auslagermodus():
@@ -1224,7 +1276,8 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
     TEXT_FEHLER = {"text_fehlt": "Bitte einen Text eingeben.",
                    "passt_nicht": "Passt nicht aufs Etikett – kürzer fassen oder 50 × 50 mm nehmen.",
                    "tag_ungueltig": "Bitte einen gültigen Tag wählen.", "format_ungueltig": "Unbekannte Etikettgröße.",
-                   "anzahl_ungueltig": f"Anzahl 1 bis {textetikett.ANZAHL_MAX}."}
+                   "anzahl_ungueltig": f"Anzahl 1 bis {textetikett.ANZAHL_MAX}.",
+                   "zu_viele_vorlagen": f"Höchstens {textetikett.VORLAGEN_MAX} Vorlagen – erst eine löschen."}
 
     def _text_werte(x):
         art = str(x.get("datum_art") or "keins")
@@ -1262,10 +1315,15 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         heute = d.uhr().date().isoformat()
         letzte = _text_letzte(vk)
         w = dict(text="", datum_art="keins", tag=heute, format="50x30", anzahl=1, hochzaehlen=False, schrift="normal")
-        meldung, fehler = request.args.get("m"), False
-        v = request.args.get("v")
-        if v is not None and v.isdigit() and int(v) < len(letzte):
-            w.update({k: letzte[int(v)].get(k, w[k]) for k in ("text", "datum_art", "tag", "format", "schrift")})
+        meldung, fehler = request.args.get("m"), bool(request.args.get("f"))
+        vorlagen = textetikett.gespeichert(vk)
+        v, g, geladen = request.args.get("v"), request.args.get("g"), None
+        quelle = (letzte[int(v)] if v is not None and v.isdigit() and int(v) < len(letzte) else None)
+        if g is not None:
+            geladen = next((e for e in vorlagen if e.get("name") == g), None)
+            quelle = geladen or quelle
+        if quelle:
+            w.update({k: quelle.get(k) or w[k] for k in ("text", "datum_art", "tag", "format", "schrift")})
             if w["datum_art"] != "tag":
                 w["tag"] = heute
         if request.method == "POST":
@@ -1286,8 +1344,51 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
                   encoding="utf-8") as f:
             vorlage = RAHMEN + f.read() + verkauf_web.SKRIPT + ENDE
         vorlage = vorlage.replace("<style>{{ stil|safe }}", "<style>{{ stil|safe }}" + verkauf_web.STIL_EXTRA)
+        gespeicherte_namen = {e.get("text") for e in vorlagen}
         return render_template_string(vorlage, titel="Text-Etikett", w=w, letzte=letzte, meldung=meldung, fehler=fehler,
+                                      vorlagen=vorlagen, geladen=geladen, gespeicherte_texte=gespeicherte_namen,
                                       text_max=textetikett.TEXT_MAX, anzahl_max=textetikett.ANZAHL_MAX, **kontext)
+
+    @app.post("/text/speichern")
+    def textetikett_speichern():
+        vk = app.config["VERKAUF"]
+        f = request.form
+        if f.get("v", "").isdigit() and int(f["v"]) < len(_text_letzte(vk)):
+            w = _text_letzte(vk)[int(f["v"])]
+        else:
+            w = _text_werte(f)
+        try:
+            name = textetikett.speichern(vk, w, f.get("name", ""))
+            alt = f.get("alter_name", "")
+            if alt and alt.casefold() != name.casefold():
+                textetikett.vorlage_loeschen(vk, alt)    # umbenannt
+        except Fehler as fe:
+            return redirect(url_for("textetikett", m=TEXT_FEHLER.get(fe.kennwort, "Nicht gespeichert."), f=1), 303)
+        return redirect(url_for("textetikett", m=f"Gespeichert als „{name}“.", g=name), 303)
+
+    @app.post("/text/vorlage/drucken")
+    def textetikett_vorlage_drucken():
+        vk = app.config["VERKAUF"]
+        heute = d.uhr().date().isoformat()
+        e = next((x for x in textetikett.gespeichert(vk) if x.get("name") == request.form.get("name")), None)
+        if not e:
+            return redirect(url_for("textetikett", m="Vorlage nicht gefunden.", f=1), 303)
+        anzahl = max(1, min(_ganz(request.form.get("anzahl")) or 1, textetikett.ANZAHL_MAX))
+        try:
+            erg = textetikett.drucken(app.config.get("TEXT_DRUCKEN", druck.text_drucken), e["text"], e.get("datum_art") or "keins",
+                                      e.get("tag") or heute, heute, e.get("format") or "50x30", anzahl, False,
+                                      e.get("schrift") == "maximal")
+        except Fehler as fe:
+            return redirect(url_for("textetikett", m=TEXT_FEHLER.get(fe.kennwort, fe.kennwort), f=1), 303)
+        if erg["gedruckt"]:
+            _text_merken(vk, e)
+        return redirect(url_for("textetikett", m=textetikett.antwort(erg), f=None if erg["gedruckt"] == anzahl else 1), 303)
+
+    @app.post("/text/vorlage/loeschen")
+    def textetikett_vorlage_loeschen():
+        name = request.form.get("name", "")
+        textetikett.vorlage_loeschen(app.config["VERKAUF"], name)
+        return redirect(url_for("textetikett", m=f"Vorlage „{name}“ gelöscht."), 303)
 
     @app.get("/sprache/ki")
     def sprache_ki():

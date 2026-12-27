@@ -1,5 +1,17 @@
 # Änderungen
 
+## 2.45.0 – 27.12.2026
+- Text-Etiketten speichern: Unter „Zuletzt“ auf „☆ Speichern“ tippen oder im Formular „Als Vorlage speichern“ mit eigenem Namen. Gespeicherte Etiketten stehen oben auf der Seite und lassen sich mit einem Tipp drucken. Antippen lädt sie zum Ändern, Umbenennen oder Löschen.
+- Per Sprache: „Drucke meine Anschrift“ druckt das gespeicherte Etikett mit diesem Namen.
+- Neu: Mehr → Haltbarkeit im Frost.
+  - Allgemein einstellen, nach wie vielen Monaten eine Tüte verbraucht sein sollte (Standard 12, wie bisher).
+  - Für einzelne Teilstücke abweichend, z. B. Hack 4 Monate.
+  - Liste der fälligen und bald fälligen Tüten.
+- Jede Tüte kann ein eigenes Datum „Verbrauchen bis“ bekommen. Auf der Tütenseite antippen und 3, 6, 9 oder 12 Monate ab Einpackdatum oder einen festen Tag wählen. Das eigene Datum geht vor Teilstück und allgemeiner Einstellung.
+- Auf „Heute“ und in der Fleischliste steht jetzt „fällig“ bzw. „bald fällig“ statt fest „über 1 Jahr“.
+- Nachricht aufs Handy, wenn Tüten fällig werden: einmal am Tag zur Uhrzeit der Zahlungserinnerung, je Tüte nur einmal. Lässt sich abschalten.
+- Datenbank-Stand 2 (zwei neue Spalten an den Tüten). Vor der Umstellung wird automatisch gesichert.
+
 ## 2.44.4 – 27.12.2026
 - Text-Etiketten, die per Sprache oder über Claude gedruckt werden, stehen jetzt auch auf der Seite Text-Etikett unter „Zuletzt“ und lassen sich dort nachdrucken.
 
