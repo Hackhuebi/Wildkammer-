@@ -82,9 +82,9 @@ button.klein { padding:6px 12px; min-height:36px; font-size:.9rem; }
 .ok { color:var(--gut); font-weight:700; }
 .reiter { display:flex; gap:8px; overflow-x:auto; margin:0 -16px 12px; padding:2px 16px; scrollbar-width:none; }
 .reiter::-webkit-scrollbar { display:none; }
-.reiter a { flex:none; padding:8px 14px; border-radius:20px; text-decoration:none; font-weight:600; font-size:.92rem;
-  background:var(--flaeche); color:var(--text); border:1px solid var(--linie); }
-.reiter a.an { background:var(--knopf); color:var(--knopf-text); border-color:var(--knopf); }
+.reiter a { flex:none; min-height:38px; display:inline-flex; align-items:center; padding:0 16px; border-radius:999px; text-decoration:none; font-weight:600; font-size:.92rem;
+  background:transparent; color:var(--text); border:1px solid var(--linie); }
+.reiter a.an { background:var(--text); color:var(--grund); border-color:var(--text); }
 .posten { margin:0; padding-left:18px; }
 td.zahl, th.zahl { text-align:right; }
 td.umbruch { white-space:normal; min-width:110px; }
@@ -100,10 +100,12 @@ details.karte summary { cursor:pointer; }
 .stepper input { width:52px; height:44px; padding:0; text-align:center; font-size:1.1rem; font-weight:700;
   -moz-appearance:textfield; appearance:textfield; }
 .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance:none; margin:0; }
-button.st { width:44px; height:44px; padding:0; border-radius:10px; font-size:1.5rem; font-weight:700; line-height:1;
-  display:inline-flex; align-items:center; justify-content:center; touch-action:manipulation; }
-button.st.minus { background:var(--warn); border-color:var(--warn); color:var(--warn-text); }
-button.st.plus { background:var(--gut); border-color:var(--gut); color:#fff; }
+.stepper { background:var(--flaeche2); border-radius:14px; padding:2px; gap:0; }
+.stepper input { background:transparent; border:0; font-family:var(--titel); }
+button.st { width:44px; height:44px; padding:0; border-radius:12px; font-size:1.4rem; font-weight:600; line-height:1;
+  display:inline-flex; align-items:center; justify-content:center; touch-action:manipulation; background:transparent; border-color:transparent; }
+button.st.minus { color:var(--text); }
+button.st.plus { color:var(--akzent); }
 button.st:disabled { opacity:.25; }
 .feld { display:flex; flex-direction:column; gap:3px; font-size:.85rem; color:var(--leise); }
 .modus { display:flex; gap:0; margin:0 0 12px; border:1px solid var(--linie); border-radius:12px; overflow:hidden; }
@@ -112,8 +114,9 @@ button.st:disabled { opacity:.25; }
 .modus input { position:absolute; opacity:0; width:1px; height:1px; }
 .modus label:has(input:checked).rot { background:var(--warn); color:var(--warn-text); }
 .modus label:has(input:checked).gruen { background:var(--knopf); color:var(--knopf-text); }
+.modus { border-radius:16px; background:var(--flaeche); }
 tr.gruppe th { padding-top:18px; font-size:.8rem; color:var(--text); }
-.karte.notiz { border-left:4px solid var(--hinweis); }
+.karte.notiz { background:var(--gelb-hell); border-color:transparent; }
 span.posten { display:block; font-size:.86rem; line-height:1.35; margin:2px 0; white-space:normal; }
 tr.summe td { border-top:2px solid var(--linie); }
 tr.weniger td { background:color-mix(in srgb, var(--warn) 10%, transparent); }

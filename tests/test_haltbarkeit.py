@@ -107,7 +107,7 @@ def test_uebersicht_kacheln_und_api(c, uhr):
     vk.d.verbrauchen_bis_setzen(a, "2026-11-01")                     # schon fällig
     vk.d.verbrauchen_bis_setzen(b, "2026-11-15")                     # in 7 Tagen
     html = c.get("/fleisch").get_data(as_text=True)
-    assert "haltbar-kacheln" in html and "<b>1</b><span>fällig</span>" in html and "<b>1</b><span>in Ordnung</span>" in html
+    assert "haltbar-balken" in html and "<b>1</b> <span class=\"leise\">fällig</span>" in html and "<b>1</b> <span class=\"leise\">in Ordnung</span>" in html
     seite = c.get("/haltbarkeit").get_data(as_text=True)
     assert "Fällig (1)" in seite and "In den nächsten 14 Tagen (1)" in seite and "Später (1)" in seite
     assert "in 7 Tagen" in seite and "seit 7 Tagen" in seite

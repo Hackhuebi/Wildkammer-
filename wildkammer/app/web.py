@@ -35,29 +35,33 @@ VERSION = _version()
 
 STIL = """
 :root { color-scheme: light dark;
-  --grund:#f7f7f5; --flaeche:#ffffff; --flaeche2:#f4f4f2; --text:#212121; --leise:#737373; --linie:#e4e4e0;
-  --akzent:#2f6b4f; --akzent-hell:#eef4f0; --akzent-text:#fff; --knopf:#2f6b4f; --knopf-text:#fff; --warn:#db4437; --warn-hell:#fdecea; --warn-text:#fff;
-  --gut:#43a047; --hinweis:#ffa600;
-  --schatten:0 1px 2px rgba(30,30,20,.06), 0 4px 14px rgba(30,30,20,.05); --rund:12px; --leiste:64px; }
+  --grund:#f4f5f0; --flaeche:#ffffff; --flaeche2:#ecefe6; --text:#1b1f18; --leise:#5f675a; --linie:#dfe3d7;
+  --akzent:#4d7a2a; --akzent-hell:#e7f0dc; --akzent-text:#fff; --knopf:#4d7a2a; --knopf-text:#fff; --warn:#c2462a; --warn-hell:#fbe6df; --warn-text:#fff;
+  --gut:#4d7a2a; --hinweis:#b9801a; --gelb-hell:#f8ecd2;
+  --schatten:0 1px 2px rgba(30,30,20,.05), 0 6px 18px rgba(30,30,20,.06); --rund:20px; --leiste:68px;
+  --titel:"Bricolage", "Inter", -apple-system, "Segoe UI", system-ui, sans-serif; }
 @media (prefers-color-scheme: dark) { :root {
-  --grund:#111312; --flaeche:#1b1d1c; --flaeche2:#252826; --text:#e6e6e3; --leise:#a0a39f; --linie:#2e322f;
-  --akzent:#8fc9a8; --akzent-hell:#1f2e26; --akzent-text:#0e1a14; --knopf:#3a7d5c; --knopf-text:#fff; --warn:#ef5350; --warn-hell:#3a1d1c; --warn-text:#fff;
-  --gut:#66bb6a; --hinweis:#ffa600;
+  --grund:#111310; --flaeche:#1a1d19; --flaeche2:#232721; --text:#eceee8; --leise:#a3ab9e; --linie:#2a2f28;
+  --akzent:#a7c77f; --akzent-hell:rgba(167,199,127,.16); --akzent-text:#10140d; --knopf:#a7c77f; --knopf-text:#10140d;
+  --warn:#f4917a; --warn-hell:rgba(240,122,90,.16); --warn-text:#1a0e0a;
+  --gut:#a7c77f; --hinweis:#e8b04b; --gelb-hell:rgba(232,176,75,.16);
   --schatten:none; } }
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html { -webkit-text-size-adjust:100%; }
 body { margin:0; background:var(--grund); color:var(--text);
-  font:16px/1.45 Roboto, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
-main { max-width:760px; margin:0 auto; padding:8px 16px calc(var(--leiste) + 28px + env(safe-area-inset-bottom)); }
+  font:16px/1.45 "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
+  font-feature-settings:"tnum" 0; }
+main { max-width:760px; margin:0 auto; padding:8px 18px calc(var(--leiste) + 40px + env(safe-area-inset-bottom)); }
 header.kopf { position:sticky; top:0; z-index:5; margin:0 -16px 8px; padding:14px 16px 10px;
   background:color-mix(in srgb, var(--grund) 88%, transparent); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
-header.kopf h1 { font-size:1.9rem; line-height:1.15; letter-spacing:-.02em; margin:0; font-weight:800; }
+header.kopf h1 { font-family:var(--titel); font-size:2.15rem; line-height:1.05; letter-spacing:-.02em; margin:0; font-weight:700; }
 a { color:var(--akzent); text-underline-offset:3px; }
-h2 { font-size:.82rem; text-transform:uppercase; letter-spacing:.06em; color:var(--leise); font-weight:700; margin:26px 4px 8px; }
+h2 { font-family:var(--titel); font-size:1.28rem; letter-spacing:-.01em; color:var(--text); font-weight:700; margin:28px 2px 10px; }
+h3.gruppe, .gruppe-titel { font-size:.8rem; text-transform:uppercase; letter-spacing:.05em; color:var(--leise); font-weight:600; margin:20px 4px 8px; }
 .karte { background:var(--flaeche); border:1px solid var(--linie); border-radius:var(--rund); padding:16px; box-shadow:var(--schatten); }
 .karte + .karte { margin-top:10px; }
 .zahlen { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:18px 24px; }
-.zahlen .zahl b { display:block; font-size:1.75rem; line-height:1.15; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
+.zahlen .zahl b { display:block; font-family:var(--titel); font-size:1.9rem; line-height:1.1; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
 .leise { color:var(--leise); font-size:.88rem; }
 .rollbar { overflow-x:auto; -webkit-overflow-scrolling:touch; }
 .karte.rollbar { padding:4px 12px; }
@@ -70,19 +74,18 @@ form.filter { display:flex; gap:10px; flex-wrap:wrap; align-items:end; }
 label { display:flex; flex-direction:column; gap:4px; font-size:.82rem; font-weight:600; color:var(--leise); }
 /* 16px verhindert, dass das iPhone beim Antippen eines Feldes hineinzoomt. */
 select,input,textarea { font:16px/1.3 inherit; font-family:inherit; font-weight:400; padding:10px 12px; min-height:44px;
-  border:1px solid var(--linie); border-radius:10px; background:var(--flaeche2); color:var(--text); min-width:0; }
+  border:1px solid var(--linie); border-radius:12px; background:var(--flaeche2); color:var(--text); min-width:0; }
 select:focus,input:focus,textarea:focus { outline:2px solid var(--akzent); outline-offset:0; border-color:transparent; }
-button, a.knopf { font:inherit; font-weight:650; min-height:44px; padding:10px 16px; border-radius:12px; cursor:pointer;
+button, a.knopf { font:inherit; font-weight:600; min-height:44px; padding:10px 16px; border-radius:16px; cursor:pointer;
   border:1px solid var(--knopf); background:var(--knopf); color:var(--knopf-text); touch-action:manipulation;
   transition:transform .08s ease, opacity .08s ease; }
 button:active, a.knopf:active { transform:scale(.97); opacity:.85; }
 button:disabled { opacity:.4; }
-button.neben { background:var(--akzent-hell); border-color:transparent; color:var(--akzent); }
-button.gross { width:100%; padding:15px; font-size:1.08rem; }
-.meldung { padding:12px 14px; border-radius:12px; margin:4px 0 14px; background:var(--akzent-hell); color:var(--text);
-  border-left:4px solid var(--akzent); }
-.meldung.fehler { background:var(--warn-hell); border-left-color:var(--warn); }
-.etikett { font-size:1.6rem; font-weight:800; letter-spacing:-.01em; margin:0; }
+button.neben { background:var(--flaeche2); border-color:var(--linie); color:var(--text); }
+button.gross { width:100%; min-height:56px; padding:15px; font-size:1.08rem; border-radius:18px; }
+.meldung { padding:13px 16px; border-radius:16px; margin:4px 0 14px; background:var(--akzent-hell); color:var(--text); font-weight:500; }
+.meldung.fehler { background:var(--warn-hell); }
+.etikett { font-family:var(--titel); font-size:1.75rem; font-weight:700; letter-spacing:-.02em; margin:0; }
 .zurueck { display:inline-flex; align-items:center; gap:6px; font-weight:650; text-decoration:none;
   padding:8px 0; margin-bottom:4px; }
 .zurueck svg, .eimer svg { width:20px; height:20px; display:block; }
@@ -90,16 +93,19 @@ button.gross { width:100%; padding:15px; font-size:1.08rem; }
 button.gefahr { background:var(--warn); border-color:var(--warn); color:var(--warn-text); }
 .zeile { display:flex; gap:10px; margin-top:16px; flex-wrap:wrap; }
 .zeile > * { flex:1; min-width:130px; }
-a.knopf { display:flex; align-items:center; justify-content:center; text-decoration:none; padding:15px;
-  font-size:1.08rem; background:var(--flaeche); color:var(--akzent); }
+a.knopf { display:flex; align-items:center; justify-content:center; text-decoration:none; padding:15px; min-height:56px;
+  font-size:1.08rem; background:var(--flaeche); border-color:var(--linie); color:var(--text); border-radius:18px; }
 td.aktion { width:1%; text-align:center; padding-right:2px; }
 /* Leiste unten wie bei iPhone-Apps */
-nav.leiste { position:fixed; left:0; right:0; bottom:0; z-index:10; display:flex; justify-content:center;
-  background:color-mix(in srgb, var(--flaeche) 90%, transparent); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
-  border-top:1px solid var(--linie); padding:6px 4px calc(6px + env(safe-area-inset-bottom)); }
-nav.leiste a { flex:1; max-width:120px; display:flex; flex-direction:column; align-items:center; gap:2px;
-  min-height:50px; justify-content:center; text-decoration:none; color:var(--leise); font-size:.68rem; font-weight:600; border-radius:10px; }
-nav.leiste a svg { width:25px; height:25px; }
+nav.leiste { position:fixed; left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom)); z-index:10; display:flex; justify-content:center;
+  max-width:560px; margin:0 auto; height:var(--leiste); padding:0 4px; border-radius:24px; border:1px solid var(--linie);
+  background:color-mix(in srgb, var(--flaeche) 92%, transparent); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
+  box-shadow:0 10px 30px rgba(0,0,0,.28); }
+nav.leiste a { flex:1; max-width:120px; display:flex; flex-direction:column; align-items:center; gap:3px; position:relative;
+  justify-content:center; text-decoration:none; color:var(--leise); font-size:.69rem; font-weight:600; border-radius:18px; }
+nav.leiste a svg { width:24px; height:24px; }
+nav.leiste .zaehler { position:absolute; top:6px; left:calc(50% + 6px); min-width:18px; height:18px; padding:0 5px; border-radius:9px;
+  background:#f07a5a; color:#1a0e0a; font-size:.68rem; font-weight:700; display:flex; align-items:center; justify-content:center; }
 nav.leiste a.an { color:var(--akzent); }
 nav.leiste a:active { background:var(--flaeche2); }
 input[type=checkbox], input[type=radio] { width:22px; height:22px; min-height:0; padding:0; accent-color:var(--akzent); flex:none; }
@@ -107,15 +113,22 @@ td a, .umbruch a { text-decoration:none; font-weight:650; }
 details summary { min-height:44px; display:flex; align-items:center; }
 /* Auswahl zum Antippen: Radioknöpfe als Chips, funktioniert auch ohne JavaScript. */
 .wahl { display:flex; flex-wrap:wrap; gap:8px; margin:6px 0 10px; }
-.wahl label { position:relative; flex-direction:row; display:inline-flex; align-items:center; min-height:40px; padding:0 14px; border-radius:20px;
-  border:1px solid var(--linie); background:var(--flaeche2); color:var(--text); font-size:.95rem; font-weight:550; cursor:pointer;
+.wahl label { position:relative; flex-direction:row; display:inline-flex; align-items:center; min-height:40px; padding:0 16px; border-radius:999px;
+  border:1px solid var(--linie); background:transparent; color:var(--text); font-size:.95rem; font-weight:600; cursor:pointer;
   -webkit-tap-highlight-color:transparent; }
 .wahl input { position:absolute; opacity:0; width:1px; height:1px; pointer-events:none; }
-.wahl label:has(input:checked) { background:var(--akzent); border-color:var(--akzent); color:var(--akzent-text); font-weight:700; }
+.wahl label:has(input:checked) { background:var(--text); border-color:var(--text); color:var(--grund); font-weight:700; }
 .wahl label:has(input:focus-visible) { outline:2px solid var(--akzent); outline-offset:2px; }
 ol.schritte { margin:0; padding-left:1.3em; } ol.schritte li { margin:10px 0; line-height:1.45; }
 ul.beispiele { margin:0; padding-left:1.1em; } ul.beispiele li { margin:6px 0; }
 .mono { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:.92em; }
+.haltbar-balken { display:block; text-decoration:none; color:inherit; }
+.haltbar-balken .kopfzeile { display:flex; justify-content:space-between; align-items:baseline; }
+.haltbar-balken .balken { display:flex; gap:3px; height:12px; border-radius:6px; overflow:hidden; margin:12px 0; }
+.haltbar-balken .balken span { min-width:6px; }
+.haltbar-balken .legende { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:.88rem; }
+.haltbar-balken .legende span { display:flex; align-items:center; gap:6px; }
+.haltbar-balken .legende i { width:8px; height:8px; border-radius:4px; display:inline-block; }
 .haltbar-kacheln { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; text-decoration:none; color:inherit; padding:12px; }
 .haltbar-kacheln .kachel { display:flex; flex-direction:column; align-items:center; gap:2px; padding:10px 4px; border-radius:12px;
   background:var(--flaeche2); text-align:center; }
@@ -132,7 +145,7 @@ ul.beispiele { margin:0; padding-left:1.1em; } ul.beispiele li { margin:6px 0; }
 .haltbar summary::-webkit-details-marker { display:none; }
 .haltbar .schnell { display:flex; flex-wrap:wrap; gap:6px; }
 .haltbar .schnell button { flex:1 1 0; min-width:0; min-height:44px; padding:6px 4px; font-size:1.05rem; }
-.modus-ok { border-left:5px solid var(--akzent); } .modus-warn { border-left:5px solid var(--warn); }
+.modus-ok { background:var(--akzent-hell); border-color:transparent; } .modus-warn { background:var(--warn-hell); border-color:transparent; }
 .modus-gross { font-size:1.6rem; font-weight:800; margin:0; letter-spacing:-.01em; }
 .modus-ok .modus-gross { color:var(--akzent); } .modus-warn .modus-gross { color:var(--warn); }
 .modus-leiste { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 12px; padding:10px 14px;
@@ -140,13 +153,25 @@ ul.beispiele { margin:0; padding-left:1.1em; } ul.beispiele li { margin:6px 0; }
 .modus-leiste button { min-height:36px; padding:6px 16px; }
 .feldname { font-size:.82rem; font-weight:600; color:var(--leise); margin:14px 0 0; }
 .preiszeile { margin:6px 0 0 32px; font-size:.9rem; }
-.marke { display:inline-block; padding:2px 8px; border-radius:20px; font-size:.75rem; font-weight:700;
+.marke { display:inline-block; padding:2px 9px; border-radius:999px; font-size:.75rem; font-weight:600;
   background:var(--akzent-hell); color:var(--akzent); vertical-align:middle; }
 .marke.warn { background:var(--warn-hell); color:var(--warn); }
 ul.menue { list-style:none; margin:0; padding:0; }
 ul.menue li + li { border-top:1px solid var(--linie); }
 ul.menue a { display:flex; align-items:center; gap:14px; padding:14px 4px; text-decoration:none; color:var(--text); font-weight:600; }
 ul.menue a svg { width:24px; height:24px; color:var(--akzent); flex:none; }
+/* Zahl vorne in Listen (Hinweise auf „Heute“): großes Kästchen wie im Entwurf A */
+ul.menue a > .marke:first-child { flex:none; width:40px; height:40px; padding:0; border-radius:12px; display:flex; align-items:center;
+  justify-content:center; font-family:var(--titel); font-size:1.15rem; font-weight:700; background:var(--flaeche2); color:var(--text); }
+ul.menue a > .marke.warn:first-child { background:var(--warn-hell); color:var(--warn); }
+.schnellwahl { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin:4px 0 6px; }
+.schnellwahl a { min-height:92px; padding:14px 12px; border-radius:18px; display:flex; flex-direction:column; justify-content:space-between;
+  text-decoration:none; font-weight:600; font-size:.9rem; line-height:1.2; background:var(--flaeche); border:1px solid var(--linie); color:var(--text); }
+.schnellwahl a svg { width:24px; height:24px; color:var(--akzent); }
+.schnellwahl a.haupt { background:var(--knopf); border-color:var(--knopf); color:var(--knopf-text); }
+.schnellwahl a.haupt svg { color:currentColor; }
+.schnellwahl a:active { transform:scale(.97); }
+ul.menue a > b.gross, .gross-zahl { font-family:var(--titel); font-size:1.4rem; font-weight:700; font-variant-numeric:tabular-nums; }
 ul.menue a::after { content:"›"; margin-left:auto; color:var(--leise); font-size:1.4rem; line-height:1; }
 /* Beträge rechtsbündig untereinander, Pfeil dahinter */
 ul.menue a > .rechts { margin-left:auto; flex:none; text-align:right; }
@@ -196,8 +221,11 @@ BEREICH = {"": "heute", "heute": "heute", "fleisch": "fleisch", "s": "fleisch", 
 
 RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f7f7f5" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f5f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111310" media="(prefers-color-scheme: dark)">
+<link rel="preload" href="{{ url_for('static', filename='inter.woff') }}" as="font" type="font/woff" crossorigin>
+<style>@font-face{font-family:"Inter";font-weight:400 700;font-display:swap;src:url("{{ url_for('static', filename='inter.woff') }}") format("woff")}
+@font-face{font-family:"Bricolage";font-weight:500 800;font-display:swap;src:url("{{ url_for('static', filename='bricolage.woff') }}") format("woff")}</style>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no">
 <title>{{ titel }}</title>
 <style>{{ stil|safe }}</style></head><body><main>
@@ -205,7 +233,7 @@ RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 <header class="kopf"><h1>{{ 'Fleisch' if titel == 'Wildkammer' else titel }}</h1></header>
 <nav class="leiste" aria-label="Hauptmenü">
 {% for ziel, schluessel, name in [('heute','heute','Heute'),('bestand','fleisch','Fleisch'),('wurst','wurst','Laden'),('bestellungen','bestellungen','Bestellungen'),('mehr','mehr','Mehr')] %}
-<a href="{{ url_for(ziel) }}" class="{{ 'an' if bereich == schluessel }}" {{ 'aria-current=page' if bereich == schluessel }}>{{ symbole[schluessel]|safe }}{{ name }}</a>{% endfor %}
+<a href="{{ url_for(ziel) }}" class="{{ 'an' if bereich == schluessel }}" {{ 'aria-current=page' if bereich == schluessel }}>{{ symbole[schluessel]|safe }}{{ name }}{% if schluessel == 'bestellungen' %}{% set n = offene_zahl() %}{% if n %}<span class="zaehler" aria-label="{{ n }} offen">{{ n }}</span>{% endif %}{% endif %}</a>{% endfor %}
 </nav>
 {% if meldung %}<div class="meldung {{ 'fehler' if fehler }}" role="status">{{ meldung }}</div>{% endif %}
 """
@@ -236,11 +264,15 @@ BESTAND = RAHMEN + """
     <span class="leise">{{ 'aktive Wildart, Stück ' ~ aktiv.id if aktiv else 'keine Wildart aktiv' }}</span></div>
 </div>
 <a class="knopf" href="{{ url_for('etikett_von_hand') }}" style="margin:12px 0">Etikett von Hand</a>
-{% if haltbar_zahl %}<a class="karte haltbar-kacheln" href="{{ url_for('haltbarkeit') }}" aria-label="Haltbarkeit: Übersicht öffnen">
-  <span class="kachel {{ 'rot' if haltbar_zahl.faellig }}"><b>{{ haltbar_zahl.faellig }}</b><span>fällig</span></span>
-  <span class="kachel {{ 'gelb' if haltbar_zahl.bald }}"><b>{{ haltbar_zahl.bald }}</b><span>in 14 Tagen</span></span>
-  <span class="kachel gruen"><b>{{ haltbar_zahl.ok }}</b><span>in Ordnung</span></span>
-  <span class="leise kachel-pfeil">Haltbarkeit ›</span>
+{% if haltbar_zahl %}<a class="karte haltbar-balken" href="{{ url_for('haltbarkeit') }}">
+  <span class="kopfzeile"><b>Haltbarkeit</b><span class="leise">Übersicht ›</span></span>
+  <span class="balken" role="img" aria-label="{{ haltbar_zahl.faellig }} fällig, {{ haltbar_zahl.bald }} in 14 Tagen, {{ haltbar_zahl.ok }} in Ordnung">
+    {% if haltbar_zahl.faellig %}<span style="flex:{{ haltbar_zahl.faellig }};background:#f07a5a"></span>{% endif %}
+    {% if haltbar_zahl.bald %}<span style="flex:{{ haltbar_zahl.bald }};background:#e8b04b"></span>{% endif %}
+    {% if haltbar_zahl.ok %}<span style="flex:{{ haltbar_zahl.ok }};background:#5d7a45"></span>{% endif %}</span>
+  <span class="legende"><span><i style="background:#f07a5a"></i><b>{{ haltbar_zahl.faellig }}</b> <span class="leise">fällig</span></span>
+    <span><i style="background:#e8b04b"></i><b>{{ haltbar_zahl.bald }}</b> <span class="leise">in 14 Tagen</span></span>
+    <span><i style="background:#5d7a45"></i><b>{{ haltbar_zahl.ok }}</b> <span class="leise">in Ordnung</span></span></span>
 </a>{% endif %}
 {% if rohware %}<h2>Rohware für die Wurst</h2>
 <div class="karte" style="padding:4px 14px"><ul class="menue">{% for g in rohware %}
@@ -537,8 +569,16 @@ def erstelle_app(pfad, uhr=None):
         teil = (pfad or "/").strip("/").split("/")[0].split(".")[0]
         return BEREICH.get(teil, "")
 
+    def offene_zahl():
+        """Offene Bestellungen für den Zähler unten an „Bestellungen“."""
+        vk = app.config.get("VERKAUF")
+        try:
+            return len(vk.bestellungen("offen")) if vk else 0
+        except Exception:
+            return 0
+
     kontext = dict(stil=STIL, code=code, de=de, namen=NAMEN, pfeil=PFEIL, eimer=EIMER,
-                   bereich_von=bereich_von, symbole=SYMBOLE)
+                   bereich_von=bereich_von, symbole=SYMBOLE, offene_zahl=offene_zahl)
 
     @app.get("/mehr")
     def mehr():

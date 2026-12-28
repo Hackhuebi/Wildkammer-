@@ -30,6 +30,12 @@ def registrieren(g):
         jetzt = d.uhr()
         tage = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
         bausteine = {
+            "schnell": """<div class="schnellwahl">
+  <a href="{{ url_for('etikett_von_hand') }}" class="haupt">{{ symbole.fleisch|safe }}<span>Etikett<br>drucken</span></a>
+  <a href="{{ url_for('scan') }}">{{ symbole.scannen|safe }}<span>Tüte<br>scannen</span></a>
+  <a href="{{ url_for('bestellung_neu') }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Neue<br>Bestellung</span></a>
+</div>
+""",
             "packliste": """{% if pliste %}<h2>Packliste</h2>
 <a href="{{ url_for('packliste') }}" class="karte" style="display:block;text-decoration:none;color:inherit">
   <table class="knapp">
@@ -102,7 +108,7 @@ def registrieren(g):
                      im_lager=im_lager, entwuerfe=d.entwuerfe(), alte=haltbar_lage[0], bald=haltbar_lage[1], vorbestellt=vk.bestellungen("vorbestellt"), lieferbar=vk.lieferbare_vorbestellungen(),
                      datum_text=f"{tage[jetzt.weekday()]}, {jetzt:%d.%m.%Y}")
 
-    STARTSEITE = [("packliste", "Packliste"), ("hinweise", "Hinweise"), ("zahlen", "Kennzahlen"),
+    STARTSEITE = [("schnell", "Schnellwahl (Etikett, Scannen, Bestellung)"), ("packliste", "Packliste"), ("hinweise", "Hinweise"), ("zahlen", "Kennzahlen"),
                   ("zuliefern", "Zu liefern"), ("kassieren", "Noch zu kassieren"), ("neu", "Knopf „Neue Bestellung“"),
                   ("notizen", "Notizen")]
 
@@ -110,7 +116,8 @@ def registrieren(g):
         """(sichtbare Bausteine in Reihenfolge, ausgeblendete)"""
         alle = [k for k, _ in STARTSEITE]
         reihe = [k for k in vk.einstellung("heute_reihenfolge").split(",") if k in alle]
-        reihe += [k for k in alle if k not in reihe]
+        neu = [k for k in alle if k not in reihe]
+        reihe = (["schnell"] if "schnell" in neu else []) + reihe + [k for k in neu if k != "schnell"]
         aus = {k for k in vk.einstellung("heute_aus").split(",") if k in alle}
         return [k for k in reihe if k not in aus], aus, reihe
 

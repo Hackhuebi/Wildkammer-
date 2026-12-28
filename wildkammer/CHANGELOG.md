@@ -1,5 +1,16 @@
 # Änderungen
 
+## 2.47.0 – 28.12.2026
+- Neuer Look (Entwurf A „Graugrün & Moos“):
+  - dunkles Graugrün mit Moosgrün als Akzent
+  - Überschriften und große Zahlen in Bricolage Grotesque, Text in Inter; beide Schriften sind in der App eingebaut und funktionieren ohne Internet
+  - rundere Karten und Knöpfe
+- Die Leiste unten schwebt jetzt als abgerundete Leiste. Bei „Bestellungen“ zeigt ein Zähler die offenen Bestellungen.
+- Heute: oben drei Schnellknöpfe (Etikett drucken, Tüte scannen, Neue Bestellung). Unter „Startseite anpassen“ lassen sie sich verschieben oder ausblenden. Die Zahlen bei den Hinweisen stehen in großen Kästchen.
+- Fleisch: Haltbarkeit als farbiger Balken (fällig, in 14 Tagen, in Ordnung).
+- Laden: Die −/+-Knöpfe sitzen zusammen in einem Feld. Minus ist nicht mehr rot, Plus ist grün.
+- Auswahl-Chips: Die gewählte Option ist hell hinterlegt.
+
 ## 2.46.1 – 27.12.2026
 - Haltbarkeit je Wildart, z. B. Wildlachs 3 Monate. Reihenfolge: eigenes Datum der Tüte → Teilstück → Wildart → allgemein.
 - In den Einstellungen stehen jetzt alle Wildarten und Teilstücke, die im Lager liegen, auch frei getippte wie „Lachs“.
