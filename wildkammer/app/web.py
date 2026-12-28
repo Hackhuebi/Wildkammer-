@@ -224,8 +224,9 @@ RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 <meta name="theme-color" content="#f4f5f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#111310" media="(prefers-color-scheme: dark)">
 <link rel="preload" href="{{ url_for('static', filename='inter.woff') }}" as="font" type="font/woff" crossorigin>
-<style>@font-face{font-family:"Inter";font-weight:400 700;font-display:swap;src:url("{{ url_for('static', filename='inter.woff') }}") format("woff")}
-@font-face{font-family:"Bricolage";font-weight:500 800;font-display:swap;src:url("{{ url_for('static', filename='bricolage.woff') }}") format("woff")}</style>
+<link rel="preload" href="{{ url_for('static', filename='bricolage.woff') }}" as="font" type="font/woff" crossorigin>
+<style>@font-face{font-family:"Inter";font-weight:400 700;font-display:optional;src:url("{{ url_for('static', filename='inter.woff') }}") format("woff")}
+@font-face{font-family:"Bricolage";font-weight:500 800;font-display:optional;src:url("{{ url_for('static', filename='bricolage.woff') }}") format("woff")}</style>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="format-detection" content="telephone=no">
 <title>{{ titel }}</title>
 <style>{{ stil|safe }}</style></head><body><main>
@@ -239,6 +240,18 @@ RAHMEN = """<!doctype html><html lang="de"><head><meta charset="utf-8">
 """
 # Rückfragen stehen als Text in data-frage, nicht im JavaScript: So bricht kein Apostroph im Namen den Knopf.
 ENDE = """</main><script>
+/* iPhone (Home-Assistant-App): Ändert sich die Seitenhöhe nach dem Laden, z. B. durch nachgeladene Schriften,
+   merkt der eingebettete Rahmen das nicht und lässt sich nicht scrollen. Danach einmal neu vermessen lassen. */
+(function () {
+  function neuVermessen() {
+    var h = document.documentElement;
+    h.style.minHeight = (h.scrollHeight + 1) + "px";
+    requestAnimationFrame(function () { h.style.minHeight = ""; });
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(neuVermessen);
+  window.addEventListener("load", neuVermessen);
+  window.addEventListener("pageshow", function (e) { if (e.persisted) neuVermessen(); });
+})();
 document.addEventListener("submit", function (e) {
   var k = e.submitter, f = (k && k.dataset.frage) || e.target.dataset.frage;
   if (f && !confirm(f)) e.preventDefault();

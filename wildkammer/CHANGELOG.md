@@ -1,5 +1,8 @@
 # Änderungen
 
+## 2.47.2 – 28.12.2026
+- Behoben: Beim Öffnen der App ließ sich die erste Seite auf dem iPhone nicht scrollen, erst nach einem Wechsel des Reiters. Die Schriften verschieben die Seite nach dem Laden nicht mehr, und die Seite wird nach dem Laden noch einmal vermessen.
+
 ## 2.47.1 – 28.12.2026
 - Die Leiste unten sitzt wieder fest am unteren Rand und ist deckend. Sie schwebte zu hoch, und der Seiteninhalt schien durch.
 - Auch die Überschrift oben ist jetzt deckend. Beim Scrollen scheint nichts mehr durch.
