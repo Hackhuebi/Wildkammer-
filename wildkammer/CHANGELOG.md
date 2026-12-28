@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.47.1 – 28.12.2026
+- Die Leiste unten sitzt wieder fest am unteren Rand und ist deckend. Sie schwebte zu hoch, und der Seiteninhalt schien durch.
+- Auch die Überschrift oben ist jetzt deckend. Beim Scrollen scheint nichts mehr durch.
+
 ## 2.47.0 – 28.12.2026
 - Neuer Look (Entwurf A „Graugrün & Moos“):
   - dunkles Graugrün mit Moosgrün als Akzent

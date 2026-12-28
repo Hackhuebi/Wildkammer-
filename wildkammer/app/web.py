@@ -38,7 +38,7 @@ STIL = """
   --grund:#f4f5f0; --flaeche:#ffffff; --flaeche2:#ecefe6; --text:#1b1f18; --leise:#5f675a; --linie:#dfe3d7;
   --akzent:#4d7a2a; --akzent-hell:#e7f0dc; --akzent-text:#fff; --knopf:#4d7a2a; --knopf-text:#fff; --warn:#c2462a; --warn-hell:#fbe6df; --warn-text:#fff;
   --gut:#4d7a2a; --hinweis:#b9801a; --gelb-hell:#f8ecd2;
-  --schatten:0 1px 2px rgba(30,30,20,.05), 0 6px 18px rgba(30,30,20,.06); --rund:20px; --leiste:68px;
+  --schatten:0 1px 2px rgba(30,30,20,.05), 0 6px 18px rgba(30,30,20,.06); --rund:20px; --leiste:64px;
   --titel:"Bricolage", "Inter", -apple-system, "Segoe UI", system-ui, sans-serif; }
 @media (prefers-color-scheme: dark) { :root {
   --grund:#111310; --flaeche:#1a1d19; --flaeche2:#232721; --text:#eceee8; --leise:#a3ab9e; --linie:#2a2f28;
@@ -51,9 +51,9 @@ html { -webkit-text-size-adjust:100%; }
 body { margin:0; background:var(--grund); color:var(--text);
   font:16px/1.45 "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, system-ui, sans-serif;
   font-feature-settings:"tnum" 0; }
-main { max-width:760px; margin:0 auto; padding:8px 18px calc(var(--leiste) + 40px + env(safe-area-inset-bottom)); }
+main { max-width:760px; margin:0 auto; padding:8px 18px calc(var(--leiste) + 24px + env(safe-area-inset-bottom)); }
 header.kopf { position:sticky; top:0; z-index:5; margin:0 -16px 8px; padding:14px 16px 10px;
-  background:color-mix(in srgb, var(--grund) 88%, transparent); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
+  background:var(--grund); }
 header.kopf h1 { font-family:var(--titel); font-size:2.15rem; line-height:1.05; letter-spacing:-.02em; margin:0; font-weight:700; }
 a { color:var(--akzent); text-underline-offset:3px; }
 h2 { font-family:var(--titel); font-size:1.28rem; letter-spacing:-.01em; color:var(--text); font-weight:700; margin:28px 2px 10px; }
@@ -97,12 +97,12 @@ a.knopf { display:flex; align-items:center; justify-content:center; text-decorat
   font-size:1.08rem; background:var(--flaeche); border-color:var(--linie); color:var(--text); border-radius:18px; }
 td.aktion { width:1%; text-align:center; padding-right:2px; }
 /* Leiste unten wie bei iPhone-Apps */
-nav.leiste { position:fixed; left:12px; right:12px; bottom:calc(10px + env(safe-area-inset-bottom)); z-index:10; display:flex; justify-content:center;
-  max-width:560px; margin:0 auto; height:var(--leiste); padding:0 4px; border-radius:24px; border:1px solid var(--linie);
-  background:color-mix(in srgb, var(--flaeche) 92%, transparent); -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px);
-  box-shadow:0 10px 30px rgba(0,0,0,.28); }
-nav.leiste a { flex:1; max-width:120px; display:flex; flex-direction:column; align-items:center; gap:3px; position:relative;
-  justify-content:center; text-decoration:none; color:var(--leise); font-size:.69rem; font-weight:600; border-radius:18px; }
+/* Leiste unten: fest am unteren Rand, deckend – nichts scheint durch. */
+nav.leiste { position:fixed; left:0; right:0; bottom:0; z-index:10; display:flex; justify-content:center;
+  background:var(--flaeche); border-top:1px solid var(--linie);
+  padding:6px 4px calc(6px + env(safe-area-inset-bottom)); }
+nav.leiste a { flex:1; max-width:120px; min-height:52px; display:flex; flex-direction:column; align-items:center; gap:3px; position:relative;
+  justify-content:center; text-decoration:none; color:var(--leise); font-size:.69rem; font-weight:600; border-radius:14px; }
 nav.leiste a svg { width:24px; height:24px; }
 nav.leiste .zaehler { position:absolute; top:6px; left:calc(50% + 6px); min-width:18px; height:18px; padding:0 5px; border-radius:9px;
   background:#f07a5a; color:#1a0e0a; font-size:.68rem; font-weight:700; display:flex; align-items:center; justify-content:center; }
