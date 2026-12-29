@@ -358,3 +358,20 @@ def test_fleischetikett_preis_automatisch(c):
     assert r["ok"] and r["preis"] == "ohne Preis", r
     # Ausdrücklich ohne Preis
     assert api(c, "fleischetikett", wildart="Reh", teil="Gulasch", gramm="550", preis="nein")["preis"] == "ohne Preis"
+
+
+def test_doppelt_abgeschickt_wird_nur_einmal_gedruckt(c):
+    gedruckt = []
+    c.application.config["DRUCKEN"] = lambda e: gedruckt.append(e) or True
+    daten = {"art_wahl": "Reh", "teil_wahl": "Keule", "datum_art": "heute", "anzahl": "1", "_einmal": "abc-123"}
+    r1 = c.post("/etikett", data=daten)
+    r2 = c.post("/etikett", data=daten, headers={"Referer": "http://localhost/etikett?v=0"})
+    assert len(gedruckt) == 1
+    assert r1.status_code == 303 and "gedruckt" in r1.headers["Location"]
+    assert r2.status_code == 303 and "Doppelt+getippt" in r2.headers["Location"]
+    # Neue Seite = neue Kennung: bewusstes Nachdrucken geht
+    c.post("/etikett", data=dict(daten, _einmal="xyz-456"))
+    assert len(gedruckt) == 2
+    # Ohne Kennung (alte Seite, Home Assistant) wie bisher
+    c.post("/etikett", data={k: v for k, v in daten.items() if k != "_einmal"})
+    assert len(gedruckt) == 3

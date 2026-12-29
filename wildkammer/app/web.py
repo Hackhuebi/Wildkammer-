@@ -4,11 +4,13 @@ import hmac
 import json
 import io
 import os
+import time
+import threading
 import re
 import tempfile
 from collections import defaultdict
 from datetime import datetime
-from urllib.parse import urlparse
+from urllib.parse import parse_qsl, urlencode, urlparse
 
 from flask import Flask, Response, abort, jsonify, make_response, redirect, render_template_string, request, url_for
 
@@ -164,6 +166,16 @@ ul.menue a svg { width:24px; height:24px; color:var(--akzent); flex:none; }
 ul.menue a > .marke:first-child { flex:none; width:40px; height:40px; padding:0; border-radius:12px; display:flex; align-items:center;
   justify-content:center; font-family:var(--titel); font-size:1.15rem; font-weight:700; background:var(--flaeche2); color:var(--text); }
 ul.menue a > .marke.warn:first-child { background:var(--warn-hell); color:var(--warn); }
+button.laeuft { opacity:.75; cursor:progress; }
+.kreisel { display:inline-block; width:1em; height:1em; margin-right:.5em; vertical-align:-.15em; border-radius:50%;
+  border:2.5px solid currentColor; border-right-color:transparent; animation:kreisel .7s linear infinite; }
+@keyframes kreisel { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .kreisel { animation-duration:2s; } }
+.toast { position:fixed; left:16px; right:16px; bottom:calc(var(--leiste) + 18px + env(safe-area-inset-bottom)); z-index:20;
+  max-width:520px; margin:0 auto; padding:14px 16px; border-radius:16px; background:var(--knopf); color:var(--knopf-text);
+  font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,.35); transition:opacity .5s, transform .5s; }
+.toast.weg { opacity:0; transform:translateY(10px); }
+button:active:not(:disabled), a.knopf:active { transform:scale(.97); }
 .schnellwahl { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px; margin:4px 0 6px; }
 .schnellwahl a { min-height:92px; padding:14px 12px; border-radius:18px; display:flex; flex-direction:column; justify-content:space-between;
   text-decoration:none; font-weight:600; font-size:.9rem; line-height:1.2; background:var(--flaeche); border:1px solid var(--linie); color:var(--text); }
@@ -256,6 +268,64 @@ document.addEventListener("submit", function (e) {
   var k = e.submitter, f = (k && k.dataset.frage) || e.target.dataset.frage;
   if (f && !confirm(f)) e.preventDefault();
 }, true);
+/* Sofortige Rückmeldung beim Abschicken: Knopf gesperrt mit „Druckt …“/„Speichert …“, kurzes Vibrieren,
+   und ein zweites Tippen schickt nichts mehr ab (der Server prüft das zusätzlich über _einmal). */
+(function () {
+  function kennung() {
+    return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2);
+  }
+  function versehen() {
+    document.querySelectorAll('form[method="post"], form[method="POST"]').forEach(function (f) {
+      if (f.dataset.einmal === "aus") return;
+      var feld = f.querySelector('input[name="_einmal"]');
+      if (!feld) { feld = document.createElement("input"); feld.type = "hidden"; feld.name = "_einmal"; f.appendChild(feld); }
+      feld.value = kennung();
+      delete f.dataset.laeuft;
+      f.querySelectorAll("button.laeuft").forEach(function (b) {
+        b.classList.remove("laeuft"); b.disabled = false; if (b.dataset.text) b.innerHTML = b.dataset.text;
+      });
+    });
+  }
+  var schalter = document.createElement("label"), kasten = document.createElement("input");
+  kasten.type = "checkbox"; kasten.setAttribute("switch", ""); schalter.appendChild(kasten);
+  schalter.style.cssText = "position:fixed;left:-99px;width:1px;height:1px;overflow:hidden;opacity:0";
+  schalter.setAttribute("aria-hidden", "true");
+  function ruckeln() {
+    try { if (navigator.vibrate) { navigator.vibrate(18); return; } } catch (x) {}
+    try { if (!schalter.isConnected) document.body.appendChild(schalter); schalter.click(); } catch (x) {}   /* iPhone */
+  }
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (e.defaultPrevented || f.dataset.einmal === "aus" || !/post/i.test(f.method)) return;
+    if (f.dataset.laeuft || (e.submitter && e.submitter.dataset.warte)) { e.preventDefault(); return; }
+    f.dataset.laeuft = "1";
+    ruckeln();
+    var k = e.submitter;
+    if (k && k.tagName === "BUTTON") {
+      var wort = /druck/i.test(k.textContent) ? "Druckt …" : /speicher|buch|lager|ausliefer|bezahl/i.test(k.textContent) ? "Einen Moment …" : "";
+      if (k.name) { var h = document.createElement("input"); h.type = "hidden"; h.name = k.name; h.value = k.value; f.appendChild(h); }
+      k.dataset.text = k.innerHTML;
+      setTimeout(function () {
+        k.classList.add("laeuft"); k.disabled = true;
+        if (wort) k.innerHTML = '<span class="kreisel" aria-hidden="true"></span>' + wort;
+      }, 0);
+    }
+  });
+  versehen();
+  window.addEventListener("pageshow", function (e) { if (e.persisted) versehen(); });
+  /* Erfolgsmeldung zusätzlich unten einblenden – oben sieht man sie nach langem Scrollen sonst nicht */
+  var m = document.querySelector(".meldung:not(.fehler)");
+  if (m && m.textContent.trim()) {
+    var t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status");
+    t.textContent = "✓ " + m.textContent.trim(); document.body.appendChild(t);
+    /* Kurz nach einer erledigten Aktion: Knöpfe 1,5 s sperren, damit ein nachgeschobenes Tippen nicht gleich nochmal druckt */
+    var kn = document.querySelectorAll("form button");
+    kn.forEach(function (b) { b.dataset.warte = "1"; b.style.pointerEvents = "none"; });
+    setTimeout(function () { kn.forEach(function (b) { delete b.dataset.warte; b.style.pointerEvents = ""; }); }, 1500);
+    setTimeout(function () { t.classList.add("weg"); }, 4500);
+    setTimeout(function () { t.remove(); }, 5200);
+  }
+})();
 </script></body></html>"""
 
 BESTAND = RAHMEN + """
@@ -748,6 +818,27 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             return
         if request.method == "POST" and herkunft and urlparse(herkunft).netloc != request.host:
             abort(403)
+
+    _einmal = {}          # Formular-Kennung → Zeitpunkt; doppelt abgeschickte Formulare werden nicht nochmal ausgeführt
+    _einmal_sperre = threading.Lock()
+
+    @app.before_request
+    def doppelt_verhindern():
+        kennung = request.form.get("_einmal", "") if request.method == "POST" and request.mimetype != "application/json" else ""
+        if not kennung:
+            return
+        jetzt = time.monotonic()
+        with _einmal_sperre:
+            for k in [k for k, t in _einmal.items() if jetzt - t > 600]:
+                del _einmal[k]
+            schon = kennung in _einmal
+            _einmal[kennung] = jetzt
+        if schon:
+            ziel = request.referrer or request.path
+            teile_ = urlparse(ziel)
+            frage = [(k, v) for k, v in parse_qsl(teile_.query) if k not in ("m", "f")]
+            frage += [("m", "Doppelt getippt – das wurde nur einmal ausgeführt.")]
+            return redirect(teile_._replace(query=urlencode(frage)).geturl(), 303)
 
     @app.errorhandler(Fehler)
     def fachfehler(f):

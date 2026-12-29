@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.47.3 – 28.12.2026
+- Sofortige Rückmeldung beim Drucken und Speichern:
+  - Der Knopf zeigt gleich „Druckt …“ mit Kreisel und ist gesperrt, solange es läuft.
+  - Unter Android vibriert das Telefon kurz, auf dem iPhone soweit es die App zulässt.
+  - Ist der Druck fertig, erscheint unten eine grüne Bestätigung, z. B. „✓ 1 Etikett Reh – Keule gedruckt“.
+- Kein doppelter Druck mehr durch mehrfaches Tippen:
+  - Jedes Formular wird nur einmal ausgeführt, das prüft auch der Server.
+  - Nach einem Druck sind die Knöpfe 1,5 Sekunden gesperrt, damit ein nachgeschobenes Tippen nicht gleich das nächste Etikett druckt.
+- Knöpfe geben beim Antippen sichtbar nach.
+
 ## 2.47.2 – 28.12.2026
 - Behoben: Beim Öffnen der App ließ sich die erste Seite auf dem iPhone nicht scrollen, erst nach einem Wechsel des Reiters. Die Schriften verschieben die Seite nach dem Laden nicht mehr, und die Seite wird nach dem Laden noch einmal vermessen.
 
