@@ -46,7 +46,7 @@ def test_eingespielt_wird_nur_die_erzeugte_datei(tmp_path, monkeypatch):
     assert e.einspielen(ha_api, lambda *a: None, erzeugt={"wildkammer_teile.yaml": "x: 1\n"}, nur_erzeugt=True) == "neu"
     assert (ha / "packages" / "wildkammer_teile.yaml").read_text() == "x: 1\n"
     assert (ha / "packages" / "wildetikett.yaml").read_text() == "bleibt\n"
-    assert aufrufe[-1] == "/services/homeassistant/reload_all"
+    assert aufrufe[-2:] == ["/services/homeassistant/reload_all", "/services/persistent_notification/dismiss"]
     assert e.einspielen(ha_api, lambda *a: None, erzeugt={"wildkammer_teile.yaml": "x: 1\n"}, nur_erzeugt=True) == "gleich"
 
 

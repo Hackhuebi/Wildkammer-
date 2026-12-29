@@ -27,11 +27,12 @@ def test_kopiert_sichert_und_laedt_neu(tmp_path, monkeypatch):
     assert (ha / "packages" / "ecp202.yaml").read_text() == "fremd: 1\n"  # fremde Pakete bleiben
     sicherungen = list((ha / "wildkammer-sicherung").iterdir())
     assert len(sicherungen) == 1 and sicherungen[0].read_text() == "alt: 1\n" and sicherungen[0].suffix == ".bak"
-    assert aufrufe == ["/config/core/check_config", "/services/homeassistant/reload_all"]
-    assert meldungen == ["Wildkammer aktualisiert"]
+    assert aufrufe == ["/config/core/check_config", "/services/homeassistant/reload_all",
+                       "/services/persistent_notification/dismiss"]
+    assert meldungen == []          # Erfolg: keine Meldung in Home Assistant
     # Zweiter Start ohne Änderung: nichts passiert
     assert e.einspielen(ha_api, lambda t, x: meldungen.append(t)) == "gleich"
-    assert len(aufrufe) == 2
+    assert len(aufrufe) == 3
 
 
 def test_fehlerhafte_konfiguration_wird_zurueckgenommen(tmp_path, monkeypatch):

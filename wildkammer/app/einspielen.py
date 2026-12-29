@@ -85,9 +85,11 @@ def einspielen(ha=_ha, melden=_melden, version="", erzeugt=None, nur_erzeugt=Fal
         return "zurueck"
     try:
         ha("/services/homeassistant/reload_all")
-        melden("Wildkammer aktualisiert",
-               f"Version {version}: {namen} eingespielt und neu geladen. Falls ein Sprachbefehl oder Druck "
-               "nicht geht: Home Assistant einmal neu starten. Sicherung der alten Dateien: wildkammer-sicherung.")
+        # Erfolg braucht keine Meldung. Eine alte Meldung von früher wegräumen.
+        try:
+            ha("/services/persistent_notification/dismiss", {"notification_id": "wildkammer_update"})
+        except Exception:
+            pass
     except Exception as fehler:
         print("Wildkammer: Neu laden fehlgeschlagen:", fehler)
         melden("Wildkammer aktualisiert", f"Version {version}: {namen} eingespielt. Bitte Home Assistant neu starten.")

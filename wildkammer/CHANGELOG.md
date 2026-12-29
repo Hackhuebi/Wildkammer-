@@ -1,5 +1,8 @@
 # Änderungen
 
+## 2.48.2 – 29.12.2026
+- Nach einem erfolgreichen Update erscheint keine Meldung „Wildkammer aktualisiert“ mehr in Home Assistant. Eine alte Meldung wird weggeräumt. Gemeldet wird nur noch, wenn etwas schiefgeht.
+
 ## 2.48.1 – 29.12.2026
 - Neu: Die Anleitung steht in Home Assistant unter Wildkammer → Dokumentation, auf dem Stand aller Neuerungen (Kategorien, Haltbarkeit, Text-Etikett, Auslager-Modus, neuer Look …).
 - Die Anleitungen im Repository sind ergänzt.
