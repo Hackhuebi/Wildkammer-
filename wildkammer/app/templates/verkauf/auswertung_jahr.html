@@ -34,7 +34,7 @@ Umsatz nach Bestelldatum, Einnahmen nach Tag der Zahlung, ohne Stornos und Vorbe
 <div class="karte rollbar"><table class="knapp">
 <tr><th>Wildart</th><th class="zahl">erfasst</th><th class="zahl">verkauft</th><th class="zahl">Umsatz</th></tr>
 {% for w in a.fleisch %}<tr><td>{{ w.wildart }}</td>
-<td class="zahl">{{ kg(w.erfasst_g) or (w.erfasst_tueten ~ ' Tüten' if w.erfasst_tueten else '–') }}{% if w.stuecke %}<br><span class="leise">{{ w.stuecke }} {{ 'Stück' }}</span>{% endif %}</td>
+<td class="zahl">{{ kg(w.erfasst_g) or (w.erfasst_tueten ~ ' Tüten' if w.erfasst_tueten else '–') }}</td>
 <td class="zahl">{{ kg(w.g) or (w.tueten ~ ' Tüten' if w.tueten else '–') }}{% if w.tueten %}<br><span class="leise">{{ w.tueten }} {{ 'Tüte' if w.tueten == 1 else 'Tüten' }}</span>{% endif %}</td>
 <td class="zahl">{{ euro(w.cent) if w.tueten else '–' }}{% if w.kilopreis_cent %}<br><span class="leise">Ø {{ euro(w.kilopreis_cent) }}/kg</span>{% endif %}</td></tr>{% endfor %}
 <tr class="summe"><td><strong>Summe</strong></td><td></td><td></td><td class="zahl"><strong>{{ euro(a.fleisch_cent) }}</strong></td></tr>

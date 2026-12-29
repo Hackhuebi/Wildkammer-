@@ -13,9 +13,6 @@ wildetikett:
       method: POST
       content_type: application/json
       payload: '{"art": "{{ art }}"}'
-    wild_neues_stueck:
-      url: http://192.168.178.60:8099/api/neues-stueck
-      method: POST
     wild_anlegen:
       url: http://192.168.178.60:8099/api/anlegen
       method: POST
@@ -351,12 +348,6 @@ wildetikett:
           data:
             nummer: "{{ antwort.content.nummer }}"
 
-    wild_neues_stueck:
-      alias: "Etikett neues Stück"
-      mode: queued
-      sequence:
-        - action: rest_command.wild_neues_stueck
-
     wild_storno:
       alias: "Etikett Storno"
       mode: queued
@@ -435,17 +426,6 @@ wildetikett:
         - action: rest_command.wild_art
           data:
             art: "{{ art }}"
-          response_variable: antwort
-        - variables:
-            ergebnis: "{{ antwort.content }}"
-        - stop: "Fertig"
-          response_variable: ergebnis
-
-    wild_sprache_neues_stueck:
-      alias: "Wild-Sprache: Neues Stück"
-      mode: queued
-      sequence:
-        - action: rest_command.wild_neues_stueck
           response_variable: antwort
         - variables:
             ergebnis: "{{ antwort.content }}"
@@ -1215,7 +1195,7 @@ wildetikett:
         - set_conversation_response: "{{ r.text if r.ok else 'Das hat nicht geklappt.' }}"
 
     - id: wild_sprache_befehle
-      alias: "Wild-Sprache: Storno, nochmal, neues Stück"
+      alias: "Wild-Sprache: Storno, nochmal"
       mode: queued
       triggers:
         - trigger: conversation
@@ -1228,10 +1208,6 @@ wildetikett:
           command:
             - "(nochmal|noch mal|wiederholen)"
             - "nochmal drucken"
-        - trigger: conversation
-          id: neues_stueck
-          command:
-            - "(neues|nächstes) (stück|tier)"
       actions:
         - choose:
             - conditions: "{{ trigger.id == 'storno' }}"
@@ -1248,12 +1224,6 @@ wildetikett:
                     {% if r.ok %}{{ r.teil }} nochmal.
                     {%- elif r.fehler == 'druck' %}Der Drucker hat nicht gedruckt.
                     {%- else %}Dafür gibt es gerade kein passendes Etikett.{% endif %}
-            - conditions: "{{ trigger.id == 'neues_stueck' }}"
-              sequence:
-                - action: script.wild_sprache_neues_stueck
-                  response_variable: r
-                - set_conversation_response: >-
-                    {{ 'Stück ' ~ r.stueck ~ ', ' ~ r.art ~ '.' if r.ok else 'Erst die Wildart sagen.' }}
 
     - id: wild_sprache_aufkleber
       alias: "Wild-Sprache: Tütenaufkleber"

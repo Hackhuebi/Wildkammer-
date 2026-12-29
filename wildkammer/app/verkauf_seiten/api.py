@@ -351,7 +351,7 @@ def registrieren(g):
             "noch_offen": euro(k["offen_cent"]),
             "bestellungen": f"{k['bestellungen']}{pro(k['bestellungen_aenderung'])}",
             "kunden": f"{k['kunden']}{pro(k['kunden_aenderung'])}",
-            "fleisch": [f"{w['wildart']}: {w['stuecke']} Stück erfasst ({gewicht_text(w['erfasst_g']) or '0 g'}), "
+            "fleisch": [f"{w['wildart']}: erfasst {gewicht_text(w['erfasst_g']) or '0 g'}, "
                         f"verkauft {w['tueten']} Tüten / {gewicht_text(w['g']) or '0 g'} für {euro(w['cent'])}"
                         + (f", Ø {euro(w['kilopreis_cent'])}/kg" if w["kilopreis_cent"] else "") for w in a["fleisch"]],
             "wurst_und_honig": [f"{r['name']}: hergestellt {r['hergestellt']}, verkauft {r['menge']} für {euro(r['cent'])}"

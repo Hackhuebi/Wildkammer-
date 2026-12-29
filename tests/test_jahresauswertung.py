@@ -81,6 +81,6 @@ def test_seite_und_api(c, uhr):
     assert c.get("/auswertung/jahr?jahr=1800").status_code == 303
     r = api(c, "jahresauswertung", jahr="2026.0", jagdjahr="nein")
     assert r["ok"] and r["umsatz"].startswith("94,00 €") and "zu 2025" in r["umsatz"], r
-    assert any(x.startswith("Reh: 1 Stück erfasst (800 g)") for x in r["fleisch"]), r
+    assert any(x.startswith("Reh: erfasst 800 g") for x in r["fleisch"]), r
     assert not api(c, "jahresauswertung", jahr="abc")["ok"]
     assert api(c, "jahresauswertung", jagdjahr="ja")["zeitraum"].startswith("Jagdjahr 2026/27")

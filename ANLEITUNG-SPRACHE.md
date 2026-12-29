@@ -22,7 +22,7 @@ Damit sagst du nur noch „Braten 800 Gramm“. Am iPhone testest du das, bevor 
 Öffne in der Home-Assistant-App oder im Browser das Assist-Symbol und **tippe** die Sätze. So siehst du, ob die Befehle stimmen, unabhängig von der Spracherkennung:
 
 1. `Braten`: Antwort „Erst die Wildart sagen.“, kein Etikett
-2. `Reh`: Antwort „Reh, Stück …“
+2. `Reh`: Antwort „Reh.“
 3. `Braten 800 Gramm`: Etikett mit `800 g`
 4. `Hack`: Etikett ohne Gewicht
 5. `Keule 1,5 Kilo`: Etikett mit `1,5 kg`
@@ -53,7 +53,6 @@ Zähl mit: Wie oft stimmen Teilstück und Gewicht bei zehn Versuchen? Notiere fa
 | Drei mal Gulasch / Dreimal Gulasch 500 Gramm | Mehrere Etiketten, je mit diesem Gewicht |
 | Nochmal | Druckt das letzte Etikett erneut |
 | Storno | Nimmt die zuletzt gedruckte Tüte heraus |
-| Neues Stück | Nächstes Tier derselben Wildart |
 | Wie viel Hack habe ich noch / Bestand Hack | Sagt den Bestand an |
 
 ## Wörter ändern

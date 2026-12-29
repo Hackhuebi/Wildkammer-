@@ -353,7 +353,7 @@ BESTAND = RAHMEN + """
   <div class="zahl"><b>{{ zeilen|length }}</b><span class="leise">Tüten in dieser Auswahl</span></div>
   <div class="zahl"><b>{{ kg }}</b><span class="leise">kg, davon {{ gewogen }} von {{ zeilen|length }} Tüten gewogen</span></div>
   <div class="zahl"><b>{{ aktiv.art if aktiv else '–' }}</b>
-    <span class="leise">{{ 'aktive Wildart, Stück ' ~ aktiv.id if aktiv else 'keine Wildart aktiv' }}</span></div>
+    <span class="leise">{{ 'aktive Wildart' if aktiv else 'keine Wildart aktiv' }}</span></div>
 </div>
 <a class="knopf" href="{{ url_for('etikett_von_hand') }}" style="margin:12px 0">Etikett von Hand</a>
 {% if kacheln %}<div class="kategorien" role="navigation" aria-label="Kategorien">
@@ -413,14 +413,14 @@ BESTAND = RAHMEN + """
 </table></div>{% endif %}
 <h2>Einzelne Tüten, älteste zuerst</h2><div class="karte rollbar">
 {% if zeilen %}<table>
-  <tr><th></th><th>Nummer</th><th>Wildart</th><th>Teilstück</th><th>Datum</th><th class="r">Gewicht</th><th>Stück</th><th>Status</th></tr>
+  <tr><th></th><th>Nummer</th><th>Wildart</th><th>Teilstück</th><th>Datum</th><th class="r">Gewicht</th><th>Status</th></tr>
   {% for p in zeilen %}<tr><td class="aktion">{% if p.status != 'storniert' %}<a class="eimer" title="Löschen" aria-label="{{ code(p.id) }} löschen"
       href="{{ url_for('tuete_loeschen', nummer=p.id) }}">{{ eimer|safe }}</a>{% endif %}</td>
     <td><a href="{{ url_for('tuete', nummer=p.id) }}">{{ code(p.id) }}</a></td>
     <td>{{ p.art }}</td><td>{{ p.teil }}</td>
     <td>{{ de(p.datum) }}{% set h = haltbar_mark.get(p.id) %}{% if h %} <span class="marke {{ 'warn' if h[0] == 'abgelaufen' }}"
       title="verbrauchen bis {{ de(h[1]) }}">{{ 'fällig' if h[0] == 'abgelaufen' else 'bald fällig' }}</span>{% endif %}</td>
-    <td class="r">{{ p.gewicht_g ~ ' g' if p.gewicht_g else '–' }}</td><td>{{ p.stueck_id }}</td><td>{{ namen[p.status] }}</td></tr>{% endfor %}
+    <td class="r">{{ p.gewicht_g ~ ' g' if p.gewicht_g else '–' }}</td><td>{{ namen[p.status] }}</td></tr>{% endfor %}
 </table>{% else %}<p class="leise">In dieser Auswahl gibt es keine Tüten.</p>{% endif %}</div>
 """ + ENDE
 
@@ -444,7 +444,7 @@ TUETE = RAHMEN + """
 </form>
 {% endif %}
 <div class="karte">
-  <p class="leise">{{ code(p.id) }} · Stück {{ p.stueck_id }} · {{ namen[p.status] }}</p>
+  <p class="leise">{{ code(p.id) }} · {{ namen[p.status] }}</p>
   <p class="etikett">{{ p.art }} – {% if p.stueckzahl %}{{ p.stueckzahl }}x {% endif %}{{ p.teil }}</p>
   {% if rohware %}<p class="leise">Rohware für die Wurst – nicht verkäuflich.{% if not p.gewicht_g %} Bitte wiegen und Gewicht eintragen.{% endif %}</p>{% endif %}
   <p>{% if p.datum_art == 'monat' %}Eingepackt {{ p.datum[5:7] }}/{{ p.datum[:4] }}{% elif p.datum_art == 'keins' %}Etikett ohne Datum (angelegt {{ de(p.datum) }}){% else %}Eingepackt am {{ de(p.datum) }}{% endif %}{% if p.gewicht_g %} · {{ p.gewicht_g }} g{% endif %}</p>
@@ -1475,11 +1475,11 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         f = filter_werte()
         puffer = io.StringIO()
         s = csv.writer(puffer, delimiter=";")
-        s.writerow(["Nummer", "Wildart", "Teilstück", "Datum", "Gewicht (g)", "Stück", "Status", "Ausgelagert"])
+        s.writerow(["Nummer", "Wildart", "Teilstück", "Datum", "Gewicht (g)", "Status", "Ausgelagert"])
         for p in d.liste(**f):
             s.writerow([
                 code(p["id"]), p["art"], p["teil"], de(p["datum"]), p["gewicht_g"] or "",
-                p["stueck_id"], NAMEN[p["status"]], (p["ausgelagert"] or "")[:16].replace("T", " "),
+                NAMEN[p["status"]], (p["ausgelagert"] or "")[:16].replace("T", " "),
             ])
         # Das BOM lässt Excel die Umlaute richtig lesen.
         return Response(

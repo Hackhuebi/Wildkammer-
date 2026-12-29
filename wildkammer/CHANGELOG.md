@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.48.3 – 29.12.2026
+- Die Stück-Nummer ist überall ausgeblendet: keine Spalte „Stück“ mehr in der Tütenliste und im CSV-Export, kein „Stück …“ mehr bei der Tüte, bei der aktiven Wildart und in der Jahresauswertung.
+- Der Sprachbefehl „Neues Stück“ ist entfernt. Intern bleibt die Zuordnung bestehen, an den Daten ändert sich nichts.
+
 ## 2.48.2 – 29.12.2026
 - Nach einem erfolgreichen Update erscheint keine Meldung „Wildkammer aktualisiert“ mehr in Home Assistant. Eine alte Meldung wird weggeräumt. Gemeldet wird nur noch, wenn etwas schiefgeht.
 
