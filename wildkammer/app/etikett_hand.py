@@ -16,6 +16,7 @@ WILDART_SYNONYME = {
     "rotwild": "Rotwild", "hirsch": "Rotwild", "rothirsch": "Rotwild",
     "damwild": "Damwild", "damhirsch": "Damwild",
     "gemischt": "Gemischt", "gemischtes": "Gemischt", "mischung": "Gemischt",
+    "zubereitet": "Zubereitet", "gericht": "Zubereitet", "fertiggericht": "Zubereitet", "fertiges gericht": "Zubereitet",
 }
 DATUM_ARTEN = ("heute", "monat", "tag", "keins")
 

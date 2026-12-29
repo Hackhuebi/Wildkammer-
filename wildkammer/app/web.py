@@ -20,6 +20,7 @@ import zugang
 from verkauf import ist_rohware
 import etikett_hand
 import textetikett
+import kategorien
 import haltbar
 import teile
 import zahlen
@@ -124,6 +125,14 @@ details summary { min-height:44px; display:flex; align-items:center; }
 ol.schritte { margin:0; padding-left:1.3em; } ol.schritte li { margin:10px 0; line-height:1.45; }
 ul.beispiele { margin:0; padding-left:1.1em; } ul.beispiele li { margin:6px 0; }
 .mono { font-family:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:.92em; }
+.kategorien { display:grid; grid-template-columns:repeat(auto-fill, minmax(104px, 1fr)); gap:8px; margin:4px 0 6px; }
+.kategorien .kat { display:flex; flex-direction:column; gap:1px; min-height:76px; padding:10px 10px 10px 12px; border-radius:16px; box-sizing:border-box;
+  text-decoration:none; color:var(--text); background:var(--flaeche); border:1px solid var(--linie); }
+.kategorien .kat b { font-family:var(--titel); font-size:1.55rem; line-height:1.05; font-variant-numeric:tabular-nums; }
+.kategorien .kat span { font-weight:600; font-size:.9rem; line-height:1.2; hyphens:auto; -webkit-hyphens:auto; overflow-wrap:anywhere; }
+.kategorien .kat small { font-size:.78rem; color:var(--leise); }
+.kategorien .kat.an { background:var(--knopf); border-color:var(--knopf); color:var(--knopf-text); }
+.kategorien .kat.an small { color:inherit; opacity:.8; }
 .haltbar-balken { display:block; text-decoration:none; color:inherit; }
 .haltbar-balken .kopfzeile { display:flex; justify-content:space-between; align-items:baseline; }
 .haltbar-balken .balken { display:flex; gap:3px; height:12px; border-radius:6px; overflow:hidden; margin:12px 0; }
@@ -347,6 +356,19 @@ BESTAND = RAHMEN + """
     <span class="leise">{{ 'aktive Wildart, Stück ' ~ aktiv.id if aktiv else 'keine Wildart aktiv' }}</span></div>
 </div>
 <a class="knopf" href="{{ url_for('etikett_von_hand') }}" style="margin:12px 0">Etikett von Hand</a>
+{% if kacheln %}<div class="kategorien" role="navigation" aria-label="Kategorien">
+  <a href="{{ url_for('bestand', status=f.status) }}" class="kat {{ 'an' if not gruppe }}" {{ 'aria-current=page' if not gruppe }}>
+    <b>{{ kacheln|sum(attribute='anzahl') }}</b><span>Alle</span></a>
+  {% for k in kacheln %}<a href="{{ url_for('bestand', gruppe=k.name, status=f.status) }}" class="kat {{ 'an' if gruppe == k.name }}" {{ 'aria-current=page' if gruppe == k.name }}>
+    <b>{{ k.anzahl }}</b><span>{{ k.name }}</span>{% if k.gramm %}<small>{{ ('%.1f' % (k.gramm / 1000)).replace('.', ',') }} kg</small>{% endif %}</a>{% endfor %}
+</div>
+<p class="leise" style="margin:-2px 4px 10px;text-align:right"><a href="{{ url_for('kategorien_seite') }}">Kategorien bearbeiten</a></p>{% endif %}
+{% if gruppe %}<h2>{{ gruppe }}{% if f.teil %} · {{ f.teil }}{% endif %}</h2>
+{% if teilgruppen and not f.teil %}<div class="karte" style="padding:4px 14px"><ul class="menue">{% for t in teilgruppen %}
+  <li><a href="{{ url_for('bestand', gruppe=gruppe, teil=t.teil, status=f.status) }}"><span style="flex:1">{{ t.teil }}<br>
+    <span class="leise" style="font-weight:400">{% if t.arten|length > 1 or t.arten[0][0] != gruppe %}{% for a, n in t.arten %}{{ a }} {{ n }}{{ ' · ' if not loop.last }}{% endfor %} · {% endif %}{{ ('%.1f' % (t.gramm / 1000)).replace('.', ',') }} kg{% if t.ohne %} · {{ t.ohne }} ohne Gewicht{% endif %}</span></span>
+    <b class="gross">{{ t.anzahl }}</b></a></li>{% endfor %}
+</ul></div>{% elif f.teil %}<p class="leise" style="margin:-4px 4px 8px"><a href="{{ url_for('bestand', gruppe=gruppe, status=f.status) }}">Alle Teilstücke von {{ gruppe }}</a></p>{% endif %}{% endif %}
 {% if haltbar_zahl %}<a class="karte haltbar-balken" href="{{ url_for('haltbarkeit') }}">
   <span class="kopfzeile"><b>Haltbarkeit</b><span class="leise">Übersicht ›</span></span>
   <span class="balken" role="img" aria-label="{{ haltbar_zahl.faellig }} fällig, {{ haltbar_zahl.bald }} in 14 Tagen, {{ haltbar_zahl.ok }} in Ordnung">
@@ -366,6 +388,7 @@ BESTAND = RAHMEN + """
 <p class="leise">Nicht verkäuflich. Antippen, um fehlende Gewichte nachzutragen.</p>{% endif %}
 <h2>Auswahl</h2>
 <form class="filter karte" method="get">
+  {% if gruppe %}<input type="hidden" name="gruppe" value="{{ gruppe }}">{% endif %}
   <label>Status<select name="status">
     {% for w, n in [('lager','Im Lager'),('raus','Ausgelagert'),('storniert','Gelöscht'),('','Alle')] %}
     <option value="{{ w }}" {{ 'selected' if f.status == w }}>{{ n }}</option>{% endfor %}</select></label>
@@ -383,7 +406,7 @@ BESTAND = RAHMEN + """
   <button>Anzeigen</button>
   <a href="{{ url_for('export', **request.args) }}">Als CSV für Excel</a>
 </form>
-{% if matrix %}<h2>Übersicht in Tüten</h2><div class="karte rollbar"><table>
+{% if matrix and not gruppe %}<h2>Übersicht in Tüten</h2><div class="karte rollbar"><table>
   <tr><th>Teilstück</th>{% for a in spalten %}<th class="r">{{ a }}</th>{% endfor %}<th class="r">Summe</th></tr>
   {% for t, werte in matrix %}<tr><td>{{ t }}</td>{% for a in spalten %}
     <td class="r">{{ werte.get(a, '') }}</td>{% endfor %}<td class="r"><b>{{ werte.values()|sum }}</b></td></tr>{% endfor %}
@@ -673,6 +696,7 @@ def erstelle_app(pfad, uhr=None):
   <li><a href="{{ url_for('auswertung') }}">{{ symbole.auswertung|safe }}Auswertung</a></li>
   <li><a href="{{ url_for('erinnerung_seite') }}">{{ symbole.glocke|safe }}Zahlungen &amp; Erinnerung</a></li>
   <li><a href="{{ url_for('haltbarkeit') }}">{{ symbole.uhr|safe }}Haltbarkeit im Frost</a></li>
+  <li><a href="{{ url_for('kategorien_seite') }}">{{ symbole.fleisch|safe }}Fleisch-Kategorien</a></li>
   <li><a href="{{ url_for('teilstuecke') }}">{{ symbole.fleisch|safe }}Teilstücke</a></li>
   <li><a href="{{ url_for('textetikett') }}">{{ symbole.text|safe }}Text-Etikett</a></li>
   <li><a href="{{ url_for('bilder_seite') }}">{{ symbole.bild|safe }}Bilder &amp; Aufkleber</a></li>
@@ -1037,6 +1061,30 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
     def bestand():
         f = filter_werte()
         zeilen = d.liste(**f)
+        vk = app.config.get("VERKAUF")
+        kat = kategorien.Kategorien(vk) if vk else None
+        gruppe = (request.args.get("gruppe") or "").strip()
+        kacheln, teilgruppen = [], []
+        if kat:
+            liste = kat.liste()
+            kacheln = kat.uebersicht(d.liste(**dict(f, art="", teil="")))
+            if gruppe:
+                zeilen = [p for p in zeilen if kat.von(p["art"], liste) == gruppe]
+                je_teil = {}
+                for p in zeilen:
+                    t = je_teil.setdefault(p["teil"], {"teil": p["teil"], "anzahl": 0, "gramm": 0, "ohne": 0, "arten": defaultdict(int)})
+                    t["anzahl"] += 1
+                    t["gramm"] += p["gewicht_g"] or 0
+                    t["ohne"] += 0 if p["gewicht_g"] else 1
+                    t["arten"][p["art"]] += 1
+                teilgruppen = sorted(je_teil.values(), key=lambda t: (-t["anzahl"], t["teil"].casefold()))
+                for t in teilgruppen:
+                    # „Schwarzwild Bache“ in der Kategorie Schwarzwild nur als „Bache“ zeigen
+                    kurz = defaultdict(int)
+                    for a, n in t["arten"].items():
+                        rest = a[len(gruppe):].strip() if a.casefold().startswith(gruppe.casefold() + " ") else a
+                        kurz[rest] += n
+                    t["arten"] = sorted(kurz.items(), key=lambda x: -x[1])
         gewogen = [p["gewicht_g"] for p in zeilen if p["gewicht_g"]]
         je = defaultdict(lambda: defaultdict(int))
         for p in zeilen:
@@ -1049,7 +1097,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             haltbar_mark=haltbar.Haltbarkeit(app.config["VERKAUF"]).markierung(zeilen, d.uhr().date()) if app.config.get("VERKAUF") else {},
             haltbar_zahl=_haltbar_zahlen(),
             rohware=app.config["VERKAUF"].rohware() if app.config.get("VERKAUF") else [],
-            matrix=[(t, dict(w)) for t, w in sorted(je.items())], **kontext,
+            matrix=[(t, dict(w)) for t, w in sorted(je.items())], kacheln=kacheln, gruppe=gruppe, teilgruppen=teilgruppen, **kontext,
         )
 
     def _haltbar_zahlen():
@@ -1064,7 +1112,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         wahl = d.auswahl()
         vk = app.config.get("VERKAUF")
         eigene = [x["name"] for x in vk.teilstuecke()] if vk else []
-        wahl["arten"] = list(dict.fromkeys(["Schwarzwild", "Reh", "Rotwild", "Damwild", "Gemischt"] + wahl["arten"]))
+        wahl["arten"] = list(dict.fromkeys(["Schwarzwild", "Reh", "Rotwild", "Damwild", "Gemischt", "Zubereitet"] + wahl["arten"]))
         wahl["teile"] = sorted(dict.fromkeys(wahl["teile"] + teile.STANDARD + eigene), key=str.casefold)
         return wahl
 
@@ -1349,7 +1397,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         # Häufig genutzte Teilstücke zuerst, danach die übrigen in gewohnter Reihenfolge
         alle_teile = list(dict.fromkeys(teile.STANDARD + eigene + list(haeufig["teile"])))
         teilliste = sorted(alle_teile, key=lambda t: (-haeufig["teile"].get(t, 0), alle_teile.index(t)))
-        arten = list(dict.fromkeys(["Schwarzwild", "Reh", "Rotwild", "Damwild", "Gemischt"]
+        arten = list(dict.fromkeys(["Schwarzwild", "Reh", "Rotwild", "Damwild", "Gemischt", "Zubereitet"]
                                    + [a for a, _ in sorted(haeufig["arten"].items(), key=lambda x: -x[1])]))
         kilopreise = {f"{p['art']}|{p['teil']}": p["preis_kg_cent"] for p in vk.fleischpreise()} if vk else {}
         return render_template_string(HAND, titel="Etikett von Hand", w=w, fehler=bool(fehler or nicht),
@@ -1558,6 +1606,81 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         name = request.form.get("name", "")
         textetikett.vorlage_loeschen(app.config["VERKAUF"], name)
         return redirect(url_for("textetikett", m=f"Vorlage „{name}“ gelöscht."), 303)
+
+    # ---------- Fleisch-Kategorien bearbeiten ----------
+    KATEGORIEN_SEITE = """
+<a class="zurueck" href="{{ url_for('bestand') }}">{{ pfeil|safe }} Zum Fleisch</a>
+<p class="leise" style="margin:0 4px 12px">Jede Kategorie ist eine Kachel im Fleisch-Tab. Unter „Gehört dazu“ stehen die Wildarten,
+  die darin landen – getrennt durch Komma. „Schwarzwild Bache“ passt zu „Bache“ und zu „Schwarzwild“.</p>
+<form method="post" data-einmal="aus">
+{% for k in liste %}<div class="karte katbearb">
+  <div style="display:flex;gap:8px;align-items:flex-end">
+    <label style="flex:1">Name<input name="name_{{ loop.index0 }}" value="{{ k.name }}" maxlength="24" autocomplete="off"></label>
+    <button class="neben" name="tun" value="hoch:{{ loop.index0 }}" aria-label="{{ k.name }} nach oben" {{ 'disabled' if loop.first }}>↑</button>
+    <button class="neben" name="tun" value="runter:{{ loop.index0 }}" aria-label="{{ k.name }} nach unten" {{ 'disabled' if loop.last }}>↓</button>
+  </div>
+  <label>Gehört dazu<input name="dazu_{{ loop.index0 }}" value="{{ k.dazu|join(', ') }}" autocomplete="off" placeholder="z. B. Frischling, Bache, Keiler"></label>
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px">
+    <span class="leise">{{ zahlen.get(k.name, 0) }} {{ 'Tüte' if zahlen.get(k.name, 0) == 1 else 'Tüten' }} im Lager</span>
+    <button class="neben" style="color:var(--warn)" name="tun" value="weg:{{ loop.index0 }}">Entfernen</button>
+  </div>
+</div>{% endfor %}
+<div class="karte katbearb">
+  <label>Neue Kategorie<input name="name_neu" maxlength="24" autocomplete="off" placeholder="z. B. Wildgeflügel"></label>
+  <label>Gehört dazu<input name="dazu_neu" autocomplete="off" placeholder="z. B. Ente, Fasan, Gans"></label>
+</div>
+<button class="gross" name="tun" value="speichern">Speichern</button>
+{% if ohne %}<h2>Eigene Kacheln ohne Kategorie</h2>
+<div class="karte"><p class="leise" style="margin-top:0">Diese Wildarten passen zu keiner Kategorie und bekommen deshalb automatisch eine eigene Kachel.
+  Du kannst sie oben einer Kategorie zuordnen oder hier eine eigene anlegen.</p>
+  <div class="zeile" style="flex-wrap:wrap;gap:8px">{% for a in ohne %}<button class="neben" name="tun" value="anlegen:{{ a }}">+ {{ a }}</button>{% endfor %}</div>
+</div>{% endif %}
+<p style="text-align:center;margin-top:22px"><button class="neben" name="tun" value="standard" data-frage="Alle Kategorien auf den Anfang zurücksetzen?">Auf Standard zurücksetzen</button></p>
+</form>
+<style>.katbearb label { margin-top:8px; } .katbearb button[name=tun] { min-width:44px; }</style>
+"""
+
+    @app.route("/fleisch/kategorien", methods=["GET", "POST"])
+    def kategorien_seite():
+        vk = app.config["VERKAUF"]
+        kat = kategorien.Kategorien(vk)
+        if request.method == "POST":
+            f = request.form
+            liste = []
+            i = 0
+            while f"name_{i}" in f:
+                liste.append({"name": f.get(f"name_{i}", ""), "dazu": f.get(f"dazu_{i}", "").split(",")})
+                i += 1
+            if f.get("name_neu", "").strip():
+                liste.append({"name": f["name_neu"], "dazu": f.get("dazu_neu", "").split(",")})
+            tun = f.get("tun", "speichern")
+            befehl, _, wert = tun.partition(":")
+            meldung = "Gespeichert."
+            if befehl in ("hoch", "runter", "weg") and wert.isdigit() and int(wert) < len(liste):
+                j = int(wert)
+                if befehl == "hoch" and j > 0:
+                    liste[j - 1], liste[j] = liste[j], liste[j - 1]
+                elif befehl == "runter" and j < len(liste) - 1:
+                    liste[j + 1], liste[j] = liste[j], liste[j + 1]
+                elif befehl == "weg":
+                    meldung = f"„{liste[j]['name'].strip()}“ entfernt. Ihre Tüten bekommen jetzt eigene Kacheln."
+                    liste.pop(j)
+            elif befehl == "anlegen" and wert:
+                liste.append({"name": wert.split()[0], "dazu": [wert]})
+                meldung = f"Kategorie „{wert.split()[0]}“ angelegt."
+            if befehl == "standard":
+                kat.zuruecksetzen()
+                return redirect(url_for("kategorien_seite", m="Kategorien zurückgesetzt."), 303)
+            try:
+                kat.speichern(liste)
+            except Fehler as fe:
+                return redirect(url_for("kategorien_seite", m=f"Die Kategorie „{fe.info.get('name')}“ gibt es zweimal.", f=1), 303)
+            return redirect(url_for("kategorien_seite", m=meldung), 303)
+        lager = d.liste(status="lager")
+        zahlen = {k["name"]: k["anzahl"] for k in kat.uebersicht(lager)}
+        return render_template_string(RAHMEN + KATEGORIEN_SEITE + ENDE, titel="Fleisch-Kategorien", liste=kat.liste(),
+                                      zahlen=zahlen, ohne=kat.ohne({p["art"] for p in lager}),
+                                      meldung=request.args.get("m"), fehler=request.args.get("f") == "1", **kontext)
 
     @app.get("/sprache/ki")
     def sprache_ki():

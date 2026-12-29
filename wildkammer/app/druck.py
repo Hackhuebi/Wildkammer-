@@ -20,6 +20,8 @@ def wurst_drucken(etikett, ha=None, **k):
 
 def text_drucken(layout, ha=None, **k):
     """Text-Etikett (ohne QR-Code, ohne Buchung) über wildkammer_text_rendern. layout kommt aus textetikett.layout."""
+    if (layout.get("kopien") or 1) > 1:
+        k.setdefault("versuche", 1)      # mit Kopien nur ein Versuch – sonst druckt die Wildkammer einzeln
     return drucken(layout, ha, skript="wildkammer_text_rendern", feld="t", **k)
 
 

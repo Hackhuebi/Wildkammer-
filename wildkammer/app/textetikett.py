@@ -207,6 +207,13 @@ def drucken(drucker, text, art="keins", tag="", heute=None, format_="50x30", anz
         pruefen(t, format_, bool(dt))
     g = min(beste_groesse(t, format_, bool(dt), maximal) for t in texte)
     gedruckt = 0
+    if anzahl > 1 and len(set(texte)) == 1:
+        # Gleiche Etiketten in einem Druckauftrag (Kopien): kein neuer Verbindungsaufbau je Etikett
+        lay = layout(texte[0], dt, format_, g, ausrichtung=ausrichtung)
+        lay["kopien"] = anzahl
+        if drucker(lay):
+            return {"gedruckt": anzahl, "anzahl": anzahl, "texte": texte, "groesse": g, "pt": pt(g), "datum": dt,
+                    "kopien": True}
     for t in texte:
         if not drucker(layout(t, dt, format_, g, ausrichtung=ausrichtung)):
             break

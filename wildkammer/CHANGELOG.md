@@ -1,5 +1,18 @@
 # Änderungen
 
+## 2.48.0 – 29.12.2026
+- Fleisch-Kategorien: Im Fleisch-Tab steht oben je Kategorie eine Kachel mit Anzahl und kg, z. B. Schwarzwild, Reh, Zubereitet.
+  - Antippen zeigt alles aus dieser Kategorie, nach Teilstück zusammengefasst, z. B. „Keule · Bache 1 · Frischling 1 · 2,1 kg“. Ein Teilstück antippen zeigt die einzelnen Tüten.
+  - Schwarzwild umfasst auch Frischling, Bache, Keiler, Überläufer und Wildschwein. Reh umfasst auch Bock, Ricke und Kitz.
+  - Wildarten ohne Kategorie, etwa Wildlachs oder Gamswild, bekommen automatisch eine eigene Kachel.
+- Neue Wildart „Zubereitet“ für eingefrorene fertige Gerichte, als Auswahl bei „Etikett von Hand“ und per Sprache („Zubereitet“, „Fertiggericht“).
+- Kategorien bearbeiten (Fleisch → „Kategorien bearbeiten“ oder Mehr → Fleisch-Kategorien):
+  - umbenennen
+  - festlegen, was dazugehört
+  - Reihenfolge ändern
+  - neue anlegen, entfernen, auf Standard zurücksetzen
+- Mehrere gleiche Text-Etiketten gehen als ein Druckauftrag mit Kopien raus und sind dadurch deutlich schneller. Kann die Niimbot-Integration keine Kopien, druckt die Wildkammer einzeln wie bisher.
+
 ## 2.47.3 – 28.12.2026
 - Sofortige Rückmeldung beim Drucken und Speichern:
   - Der Knopf zeigt gleich „Druckt …“ mit Kreisel und ist gesperrt, solange es läuft.

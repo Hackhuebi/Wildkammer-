@@ -128,14 +128,28 @@ wildetikett:
         # t kommt als Objekt (aus der Wildkammer) oder als JSON-Text (z. B. über den Claude-Connector)
         - variables:
             l: "{{ t if t is mapping else (t | from_json) }}"
-        - action: niimbot.print
-          target:
-            device_id: 9cea996fbc0962ebe6d27af33baf87e9
-          data:
-            width: "{{ l.breite | int(384) }}"
-            height: "{{ l.hoehe | int(240) }}"
-            density: 3
-            payload: "{{ l.payload }}"
+        # Mehrere gleiche Etiketten: ein Druckauftrag mit Kopien – spart den Bluetooth-Verbindungsaufbau je Etikett.
+        # Kann die Niimbot-Integration noch keine Kopien, schlägt das fehl und die Wildkammer druckt einzeln.
+        - if: "{{ (l.kopien | default(1) | int(1)) > 1 }}"
+          then:
+            - action: niimbot.print
+              target:
+                device_id: 9cea996fbc0962ebe6d27af33baf87e9
+              data:
+                width: "{{ l.breite | int(384) }}"
+                height: "{{ l.hoehe | int(240) }}"
+                density: 3
+                copies: "{{ l.kopien | int(1) }}"
+                payload: "{{ l.payload }}"
+          else:
+            - action: niimbot.print
+              target:
+                device_id: 9cea996fbc0962ebe6d27af33baf87e9
+              data:
+                width: "{{ l.breite | int(384) }}"
+                height: "{{ l.hoehe | int(240) }}"
+                density: 3
+                payload: "{{ l.payload }}"
         - variables:
             fertig:
               gedruckt: true

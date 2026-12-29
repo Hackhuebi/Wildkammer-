@@ -148,7 +148,7 @@ def test_ha_skript_und_werkzeug():
     paket = yaml.safe_load((PAKETE / "wildetikett.yaml").read_text(encoding="utf-8"))
     skript = paket["wildetikett"]["script"]["wildkammer_text_rendern"]
     assert "from_json" in skript["sequence"][0]["variables"]["l"]
-    druck = skript["sequence"][1]
+    druck = skript["sequence"][1]["else"][0]
     assert druck["action"] == "niimbot.print" and druck["data"]["payload"] == "{{ l.payload }}"
     verkauf = (PAKETE / "wildkammer_verkauf.yaml").read_text(encoding="utf-8")
     assert "wildkammer_textetikett:" in verkauf and "Wildkammer Textetikett drucken" in verkauf
@@ -207,3 +207,26 @@ def test_linksbuendig(c):
     assert r["ok"] and r["gespeichert"] == "Anschrift" and len(gedruckt) == n
     api(c, "textetikett", vorlage="Anschrift")
     assert gedruckt[-1]["payload"][0]["anchor"] == "ls" and gedruckt[-1]["zeilen"] == ["Max", "Musterweg 7"]
+
+
+def test_gleiche_etiketten_als_kopien(c):
+    auftraege = []
+    c.application.config["TEXT_DRUCKEN"] = lambda l: auftraege.append(l) or True
+    api(c, "textetikett", text="Für Oma", anzahl="5")
+    assert len(auftraege) == 1 and auftraege[0]["kopien"] == 5
+    # Fortlaufende Zahlen: einzeln
+    auftraege.clear()
+    api(c, "textetikett", text="Kiste 1", anzahl="3", hochzaehlen="ja")
+    assert len(auftraege) == 3 and not any(a.get("kopien") for a in auftraege)
+    # Kann der Drucker keine Kopien: Rückfall auf Einzeldruck
+    auftraege.clear()
+    c.application.config["TEXT_DRUCKEN"] = lambda l: auftraege.append(l) or not l.get("kopien")
+    r = api(c, "textetikett", text="Für Oma", anzahl="3")
+    assert r["gedruckt"] == 3 and len(auftraege) == 4 and auftraege[0]["kopien"] == 3
+
+
+def test_skript_kann_kopien():
+    paket = yaml.safe_load((PAKETE / "wildetikett.yaml").read_text(encoding="utf-8"))
+    schritt = paket["wildetikett"]["script"]["wildkammer_text_rendern"]["sequence"][1]
+    assert "kopien" in schritt["if"] and schritt["then"][0]["data"]["copies"] == "{{ l.kopien | int(1) }}"
+    assert "copies" not in schritt["else"][0]["data"]
