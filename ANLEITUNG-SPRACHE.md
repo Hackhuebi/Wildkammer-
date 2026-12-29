@@ -59,3 +59,16 @@ Zähl mit: Wie oft stimmen Teilstück und Gewicht bei zehn Versuchen? Notiere fa
 ## Wörter ändern
 
 Satzmuster stehen in `wildetikett.yaml` unter `automation:`. Für ein neues Teilstück kopierst du dort die Blöcke eines vorhandenen Teilstücks, sowohl in `wild_sprache_etikett` als auch in `wild_sprache_bestand`. Danach lädst du die Automatisierungen neu.
+
+## Mit dem KI-Assistenten (ab 2.40.0)
+Einrichtung: in der App unter Mehr → Sprachassistent mit KI. „Wildkammer KI“ als bevorzugten Assistenten wählen, „Befehle bevorzugt lokal verarbeiten“ eingeschaltet lassen. Einfache Befehle bleiben dann lokal und kostenlos, nur Sonderfälle gehen an Claude.
+
+Beispiele:
+- „Drucke ein Etikett für gemischtes Rehwild-Gulasch mit Preis“: fragt nach, wenn Gewicht oder Kilopreis fehlen
+- „Drucke ein Etikett mit Gefroren am und Datum“: Text-Etikett ohne QR-Code (ab 2.44.0)
+- „Drucke drei Etiketten Charge 7 bis 9“: fortlaufende Zahlen
+- „Drucke meine Anschrift“: gespeichertes Text-Etikett (ab 2.45.0)
+- „Was ist fällig?“: Tüten über der Haltbarkeit und bald fällige (ab 2.46.0)
+- „Drucke ein Etikett Zubereitet Wildgulasch“: fertiges Gericht (ab 2.48.0)
+
+Jedes neue Werkzeug einmal freigeben: Einstellungen → Sprachassistenten → Freigeben, z. B. „Wildkammer Textetikett drucken“ und „Wildkammer Haltbarkeit“.

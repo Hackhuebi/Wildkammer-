@@ -38,3 +38,7 @@ Ein Test prüft, dass die Datei aktuell ist und jede Aktion in der API existiert
 - Gerechnet wird mit den Maßen von Poppins Bold (`ppb.ttf`, Standardschrift der Niimbot-Integration) aus
   `schrift_poppins.py`. Neu erzeugen: `python werkzeuge/schrift_tabelle.py <pfad/zu/ppb.ttf>` (braucht Pillow).
 - Die Vorschau im Browser zeichnet mit `static/poppins-bold.ttf` (SIL OFL, siehe `static/poppins-OFL.txt`).
+
+## Anleitung pflegen
+- Jede neue Funktion gehört in `wildkammer/DOCS.md` (Bedienung, aktueller Stand) und als Abschnitt „(ab x.y)“ in `ANLEITUNG-VERKAUF.md`.
+- `DOCS.md` trägt oben „Stand: x.y“. Ein Test prüft, dass das zur Version in `config.yaml` passt.

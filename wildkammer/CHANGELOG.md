@@ -1,5 +1,9 @@
 # Änderungen
 
+## 2.48.1 – 29.12.2026
+- Neu: Die Anleitung steht in Home Assistant unter Wildkammer → Dokumentation, auf dem Stand aller Neuerungen (Kategorien, Haltbarkeit, Text-Etikett, Auslager-Modus, neuer Look …).
+- Die Anleitungen im Repository sind ergänzt.
+
 ## 2.48.0 – 29.12.2026
 - Fleisch-Kategorien: Im Fleisch-Tab steht oben je Kategorie eine Kachel mit Anzahl und kg, z. B. Schwarzwild, Reh, Zubereitet.
   - Antippen zeigt alles aus dieser Kategorie, nach Teilstück zusammengefasst, z. B. „Keule · Bache 1 · Frischling 1 · 2,1 kg“. Ein Teilstück antippen zeigt die einzelnen Tüten.

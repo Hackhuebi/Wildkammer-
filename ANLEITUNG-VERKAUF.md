@@ -1,4 +1,7 @@
-# Wildkammer 2.0: Wurst, Kunden, Bestellungen und Claude
+# Wildkammer: Einrichtung, Wurst, Kunden, Bestellungen und Claude
+
+> Die Bedienung nach aktuellem Stand steht in `wildkammer/DOCS.md` (in Home Assistant unter Wildkammer → Dokumentation).
+> Diese Datei beschreibt die Einrichtung und, Version für Version, was dazugekommen ist.
 
 Was neu ist:
 
@@ -208,6 +211,45 @@ Mehr → Teilstücke zeigt alle Teilstücke; „bearbeiten“ für weitere Aussp
 Mehr → Teilstücke → bearbeiten → „Stückzahl aufs Etikett“ geht jetzt auch bei festen Teilstücken (Rücken, Keule …).
 Dann: „4 mal Rücken“ oder „Etikett 4 mal Rücken“ = ein Etikett „4x Rücken“; „drucke 4 Etiketten Rücken“ = vier Etiketten.
 Bestellung → PayPal: Betrag lässt sich ändern, Link und Nachricht passen sich an. Auch bei Vorbestellungen (Anzahlung).
+
+## Logos und App-Symbol (ab 2.33.0)
+Unter Bilder & Aufkleber liegen die Logos „Hübis Wildprodukte“ (modern und klassisch, 50×30 und 50×50). Das Etikettformat ergibt sich aus der Bildgröße.
+
+## Vorbestellungen ändern und zusammenfassen (ab 2.35.0)
+Vorbestellungen lassen sich ändern (Wurst, Honig, Fleischwünsche). Der Reiter „Vorbestellt“ zeigt alles zusammen mit Mengen, freiem Bestand und Summe.
+
+## Jahresauswertung (ab 2.37.0)
+Auswertung → Jahresauswertung: Kalender- oder Jagdjahr, Vergleich zum Vorjahr, Fleisch je Wildart und Teilstück, Wurst und Honig, beste Kunden.
+
+## Sicherungen (ab 2.38.0)
+Sicherungen in mehreren Ständen unter /share/wildkammer/sicherungen, vor jedem Home-Assistant-Backup eine frische Kopie. Mehr → Sicherung zeigt den Stand.
+
+## Etikett von Hand mit Auswahl (ab 2.39.0)
+Wildart und Teilstück zum Antippen, freie Eingabe bleibt. Der Preis wird vor dem Druck angezeigt.
+
+## Sprachassistent mit KI (ab 2.40.0)
+Mehr → Sprachassistent mit KI: Einrichtung und Anweisungstext. Werkzeuge u. a. „Fleischetikett drucken“, „Kilopreise“, „Textetikett drucken“, „Haltbarkeit“. Jedes neue Werkzeug einmal unter Einstellungen → Sprachassistenten → Freigeben freigeben.
+
+## Scannen und Auslager-Modus (ab 2.42.0, Auslager-Modus ab 2.43.0)
+Nach „Auslagern“ auf „Auslager-Modus an“ tippen. Danach wird jede mit der iPhone-Kamera gescannte Tüte beim Öffnen sofort ausgelagert, mit „Rückgängig“. Der Modus geht 15 Minuten nach dem letzten Scan von selbst aus.
+
+## Laden (ab 2.43.1)
+Der frühere Tab „Lager“ heißt „Laden“: Wurst, Honig und weitere gezählte Ware.
+
+## Text-Etikett (ab 2.44.0)
+Mehr → Text-Etikett: freier Text oder eine Zahl, ohne QR-Code.
+- Optional mit Datum, 50×30 oder 50×50 mm, normal 18 pt, mittig oder linksbündig.
+- Fortlaufende Zahlen möglich. Gleiche Etiketten gehen als ein Auftrag mit Kopien raus (ab 2.48.0).
+
+## Gespeicherte Text-Etiketten, Haltbarkeit (ab 2.45.0)
+- Text-Etiketten unter „Zuletzt“ mit ☆ speichern, dann oben mit einem Tipp drucken. Per Sprache: „Drucke meine Anschrift“.
+- Haltbarkeit im Frost: allgemein, je Wildart, je Teilstück und je Tüte („Verbrauchen bis“), mit Handy-Nachricht. Die Übersicht dazu gibt es ab 2.46.0.
+
+## Neuer Look (ab 2.47.0)
+Graugrün mit Moosgrün, eingebaute Schriften, Schnellknöpfe auf Heute, Zähler an „Bestellungen“. Knöpfe zeigen beim Drucken sofort „Druckt …“, doppeltes Tippen druckt nicht doppelt (ab 2.47.3).
+
+## Fleisch-Kategorien (ab 2.48.0)
+Kacheln im Fleisch-Tab je Kategorie, Schwarzwild mit Frischling, Bache, Keiler usw., eigene Wildarten automatisch, Wildart „Zubereitet“ für fertige Gerichte. Bearbeiten unter Mehr → Fleisch-Kategorien.
 
 ## Grenzen
 

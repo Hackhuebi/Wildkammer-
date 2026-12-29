@@ -13,4 +13,5 @@ Beim Start spielt das Add-on die Dateien aus `wildkammer/pakete` nach `/config/p
 sichert die alten Fassungen in `/config/wildkammer-sicherung`, lässt Home Assistant die Konfiguration
 prüfen und lädt neu. Bei einem Fehler bleibt die alte Fassung aktiv.
 
-Einrichtung, Sprachbefehle und Claude-Anbindung: siehe `ANLEITUNG-VERKAUF.md` und `ANLEITUNG-SPRACHE.md`.
+Bedienung: `wildkammer/DOCS.md` (in Home Assistant unter Wildkammer → Dokumentation).
+Einrichtung, Sprachbefehle und Claude-Anbindung: `ANLEITUNG-VERKAUF.md` und `ANLEITUNG-SPRACHE.md`.
