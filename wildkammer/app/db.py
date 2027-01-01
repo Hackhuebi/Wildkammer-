@@ -7,7 +7,8 @@ import migration
 
 ZONE = ZoneInfo("Europe/Berlin")
 SITZUNG_STUNDEN = 12
-STORNO_MINUTEN = 60
+STORNO_MINUTEN = 60          # alt: nur das gerade gedruckte Etikett
+STORNO_LETZTE_STUNDEN = 12   # „die letzten Etiketten“: gedruckt in diesen Stunden (ein Zerlegetag)
 
 
 
@@ -174,21 +175,52 @@ class Datenbank:
                 raise Fehler("nichts_vorhanden")
             return self._etikett(v, int(n))
 
-    def storno(self):
-        """Nimmt die zuletzt gedruckte Tüte heraus, aber nur kurz nach dem Druck."""
+    def _vergeben(self, v, nummer):
+        """Gehört die Tüte zu einer offenen Bestellung? Dann darf sie nicht per Storno verschwinden."""
+        if not v.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bestell_fleisch'").fetchone():
+            return False
+        return v.execute(
+            "SELECT 1 FROM bestell_fleisch bf JOIN bestellungen b ON b.id = bf.bestellung_id "
+            "WHERE bf.paket_id = ? AND b.status NOT IN ('storniert', 'zurueckgestellt')", (nummer,)
+        ).fetchone() is not None
+
+    def storno(self, nummer=None, anzahl=None):
+        """Nimmt Etiketten wieder heraus (Tüte gilt als nie eingebucht).
+        Ohne alles: nur das gerade gedruckte (bis 60 Minuten) – ein doppeltes „Storno“ trifft nichts Zweites.
+        Mit anzahl: die zuletzt gedruckten, die noch im Lager sind (aus den letzten Stunden).
+        Mit Nummer: genau diese Tüte, wenn sie im Lager liegt. Bestellte Tüten bleiben immer geschützt.
+        Liefert die Etiketten-Daten der ersten Tüte plus „nummern“ mit allen stornierten."""
         with self._verbindung() as v:
-            n = self._wert(v, "letztes")
-            p = v.execute("SELECT * FROM pakete WHERE id=?", (n or 0,)).fetchone()
-            grenze = self.uhr() - timedelta(minutes=STORNO_MINUTEN)
-            if (
-                not p
-                or p["status"] != "lager"
-                or datetime.fromisoformat(p["erstellt"]) < grenze
-            ):
-                raise Fehler("nichts_vorhanden")
-            v.execute("UPDATE pakete SET status='storniert' WHERE id=?", (p["id"],))
-            self._setze(v, "letztes", "")
-            return self._etikett(v, p["id"])
+            if not nummer and not anzahl:
+                n = self._wert(v, "letztes")
+                p = v.execute("SELECT * FROM pakete WHERE id=?", (n or 0,)).fetchone()
+                grenze = self.uhr() - timedelta(minutes=STORNO_MINUTEN)
+                if not p or p["status"] != "lager" or datetime.fromisoformat(p["erstellt"]) < grenze \
+                        or self._vergeben(v, p["id"]):
+                    raise Fehler("nichts_vorhanden")
+                nummer = p["id"]
+            anzahl = max(1, min(int(anzahl or 1), 20))
+            if nummer:
+                p = v.execute("SELECT * FROM pakete WHERE id=?", (nummer,)).fetchone()
+                if not p or p["status"] != "lager":
+                    raise Fehler("nicht_im_lager" if p else "nicht_gefunden")
+                if self._vergeben(v, nummer):
+                    raise Fehler("tuete_bestellt")
+                ids = [p["id"]]
+            else:
+                grenze = (self.uhr() - timedelta(hours=STORNO_LETZTE_STUNDEN)).isoformat()
+                ids = [z["id"] for z in v.execute(
+                    "SELECT id FROM pakete WHERE status='lager' AND erstellt >= ? ORDER BY id DESC LIMIT 50", (grenze,))
+                    if not self._vergeben(v, z["id"])][:anzahl]
+                if not ids:
+                    raise Fehler("nichts_vorhanden")
+            for i in ids:
+                v.execute("UPDATE pakete SET status='storniert' WHERE id=?", (i,))
+            if str(self._wert(v, "letztes") or "") in {str(i) for i in ids}:
+                self._setze(v, "letztes", "")
+            aus = self._etikett(v, ids[0])
+            aus["nummern"] = [code(i) for i in ids]
+            return aus
 
     def paket(self, nummer):
         with self._verbindung() as v:

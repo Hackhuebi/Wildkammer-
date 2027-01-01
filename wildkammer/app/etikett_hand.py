@@ -58,6 +58,33 @@ def teil_und_stueckzahl(text):
     return t, None
 
 
+def storno_auftrag(nummer=None, anzahl=None):
+    """Gesprochenes in (nummer, anzahl) übersetzen: „W-000123“, „W 123“, „123“ -> Nummer;
+    „das letzte“/leer -> None; „drei“/„3“ -> anzahl."""
+    roh = " ".join(str(nummer or "").split()).lower()
+    n = None
+    ziffern = re.sub(r"\D", "", roh)
+    if ziffern and "letzt" not in roh:
+        n = int(ziffern)
+        if not 0 < n < 10 ** 9:
+            raise Fehler("tuete_unbekannt")
+    a = (str(anzahl or "").strip().lower().split() or [""])[0]
+    a = _zahl(a) if a in _ZAHLWOERTER or a.isdigit() else None
+    return n, (max(1, min(a, 20)) if a else None)
+
+
+def stornieren(d, nummer=None, anzahl=None):
+    """Storno per Sprache oder KI, mit Satz zum Vorlesen."""
+    n, a = storno_auftrag(nummer, anzahl)
+    r = d.storno(n, a)
+    k = len(r["nummern"])
+    r["sagen"] = (f"{r['nummern'][0]} storniert. Etikett wegwerfen." if k == 1 else
+                  f"{k} Etiketten storniert: {', '.join(r['nummern'])}. Etiketten wegwerfen.")
+    if a and k < a:
+        r["sagen"] += f" Mehr als {k} frisch gedruckte gab es nicht."
+    return r
+
+
 def ganz(wert):
     try:
         return int(str(wert).strip().replace(",", ".").split(".")[0])

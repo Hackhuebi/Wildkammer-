@@ -432,6 +432,8 @@ def registrieren(g):
         "umsatz": umsatz_api,
         "jahresauswertung": jahresauswertung_api,
         "fleischetikett": fleischetikett_api,
+        "etikett_stornieren": lambda x: {k: v for k, v in etikett_hand.stornieren(d, x.get("nummer"), x.get("anzahl")).items()
+                                         if k in ("nummern", "sagen", "art", "teil")},
         "textetikett": textetikett_api,
         "haltbarkeit": haltbarkeit_api,
     }

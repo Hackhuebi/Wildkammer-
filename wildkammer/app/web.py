@@ -969,7 +969,9 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
 
     @app.post("/api/storno")
     def api_storno():
-        return jsonify(ok=True, **d.storno())
+        """Ohne Angaben: das zuletzt gedruckte Etikett. JSON {"nummer": "W-000123"} oder {"anzahl": 3}."""
+        x = request.get_json(silent=True) or {}
+        return jsonify(ok=True, **etikett_hand.stornieren(d, x.get("nummer"), x.get("anzahl")))
 
     @app.get("/api/bestand")
     def api_bestand():

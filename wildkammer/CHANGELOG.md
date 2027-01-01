@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2.51.0 – 01.01.2027
+- Sprache: Etiketten gezielt stornieren. „Storniere das letzte Etikett“, „Storniere die letzten drei Etiketten“ (gedruckt in den letzten 12 Stunden) und „Storniere Etikett 123“ bzw. „W-000123“.
+- Ein einfaches „Storno“ trifft weiterhin nur das gerade gedruckte Etikett; doppelt gesagt wird nichts Zweites storniert.
+- Tüten in einer offenen Bestellung werden nie per Storno entfernt.
+- Neues KI-Werkzeug „Wildkammer Etikett stornieren“ (in Home Assistant einmal freigeben). Das Werkzeug für Bestellungen sagt dem Assistenten jetzt ausdrücklich, dass es nicht für Etiketten gedacht ist.
+
 ## 2.50.0 – 01.01.2027
 - Neu: „Für mich“ (Eigenbedarf) im Laden-Tab. Wurst und Honig für dich zurücklegen: bleibt im Lager, ist aber nicht frei und nicht bestellbar. „Gegessen“ bucht aus, „In den Verkauf“ gibt wieder frei. Zuletzt selbst Verbrauchtes steht darunter.
 - Der Laden zeigt je Produkt „… für mich“, die Produktseite ebenso.

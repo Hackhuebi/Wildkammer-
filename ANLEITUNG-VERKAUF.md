@@ -257,6 +257,9 @@ Auf der Seite einer Tüte unter „Bezeichnung“ Wildart, Teilstück und Stück
 ## Für mich – Eigenbedarf (ab 2.50.0)
 Im Laden-Tab oben „Für mich“: Wurst und Honig für dich zurücklegen. Die Ware bleibt im Lager, ist aber nicht frei und taucht nicht in Bestellungen auf. „Gegessen“ bucht sie aus, „In den Verkauf“ gibt sie wieder frei. Eigenverbrauch-Entnahmen nehmen zuerst aus „Für mich“. Per Sprache mit dem Werkzeug „Wildkammer Eigenbedarf“ (einmal freigeben).
 
+## Etiketten per Sprache stornieren (ab 2.51.0)
+„Storniere das letzte Etikett“, „Storniere die letzten drei Etiketten“ (gedruckt in den letzten 12 Stunden) oder gezielt „Storniere Etikett 123“. Geht mit Assist und mit dem KI-Assistenten (Werkzeug „Wildkammer Etikett stornieren“ einmal freigeben). Tüten in einer offenen Bestellung bleiben geschützt.
+
 ## Grenzen
 
 - **Verhörer und Fehlzuordnungen:** Claude kann sich verhören oder einen Kunden falsch zuordnen. Die Rückmeldung nach jeder Buchung ist deine Kontrolle. Ein Fehler lässt sich stornieren, solange nichts geliefert ist.

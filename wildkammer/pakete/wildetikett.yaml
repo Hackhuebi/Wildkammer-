@@ -27,6 +27,8 @@ wildetikett:
     wild_storno:
       url: http://192.168.178.60:8099/api/storno
       method: POST
+      content_type: application/json
+      payload: '{"nummer": {{ nummer | default("") | string | to_json }}, "anzahl": {{ anzahl | default("") | string | to_json }}}'
     wild_eingabe:
       url: http://192.168.178.60:8099/api/eingabe
       method: POST
@@ -434,9 +436,18 @@ wildetikett:
 
     wild_sprache_storno:
       alias: "Wild-Sprache: Storno"
+      description: "Storniert das zuletzt gedruckte Etikett, die letzten anzahl Etiketten oder ein Etikett mit Nummer."
       mode: queued
+      fields:
+        nummer:
+          description: "Nummer vom Etikett, z. B. W-000123; leer = das zuletzt gedruckte"
+        anzahl:
+          description: "Wie viele der zuletzt gedruckten"
       sequence:
         - action: rest_command.wild_storno
+          data:
+            nummer: "{{ nummer | default('') }}"
+            anzahl: "{{ anzahl | default('') }}"
           response_variable: antwort
         - variables:
             ergebnis: "{{ antwort.content }}"
@@ -1203,6 +1214,20 @@ wildetikett:
           command:
             - "storno"
             - "(stornieren|das war falsch)"
+            - "(storniere|stornier|lösche|lösch) [das] (letzte|letztes) etikett"
+            - "[das] (letzte|letztes) etikett (stornieren|storno|löschen)"
+            - "etikett (stornieren|storno)"
+        - trigger: conversation
+          id: storno_mehr
+          command:
+            - "(storniere|stornier|lösche|lösch) [die] letzten {anzahl} etiketten"
+            - "(storniere|stornier|lösche|lösch) [die] letzten {anzahl}"
+            - "[die] letzten {anzahl} etiketten (stornieren|löschen)"
+        - trigger: conversation
+          id: storno_nummer
+          command:
+            - "(storniere|stornier|lösche|lösch) [das] etikett [nummer] {nummer}"
+            - "etikett [nummer] {nummer} (stornieren|löschen)"
         - trigger: conversation
           id: nochmal
           command:
@@ -1215,7 +1240,19 @@ wildetikett:
                 - action: script.wild_sprache_storno
                   response_variable: r
                 - set_conversation_response: >-
-                    {{ r.code ~ ' storniert. Etikett wegwerfen.' if r.ok else 'Dafür gibt es gerade kein passendes Etikett.' }}
+                    {{ r.sagen if r.ok else 'Dafür gibt es gerade kein passendes Etikett. Sag zum Beispiel: storniere Etikett und die Nummer.' }}
+            - conditions: "{{ trigger.id in ['storno_mehr', 'storno_nummer'] }}"
+              sequence:
+                - action: script.wild_sprache_storno
+                  data:
+                    anzahl: "{{ trigger.slots.anzahl | default('') }}"
+                    nummer: "{{ trigger.slots.nummer | default('') }}"
+                  response_variable: r
+                - set_conversation_response: >-
+                    {%- if r.ok %}{{ r.sagen }}
+                    {%- elif r.fehler == 'tuete_bestellt' %}Die Tüte gehört zu einer offenen Bestellung, die storniere ich nicht.
+                    {%- elif r.fehler in ['nicht_im_lager', 'nicht_gefunden', 'tuete_unbekannt'] %}Diese Tüte liegt nicht im Lager.
+                    {%- else %}Dafür gibt es gerade keine frisch gedruckten Etiketten.{% endif %}
             - conditions: "{{ trigger.id == 'nochmal' }}"
               sequence:
                 - action: script.wild_sprache_nochmal

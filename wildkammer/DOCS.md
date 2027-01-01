@@ -1,6 +1,6 @@
 # Wildkammer – Anleitung
 
-Stand: 2.50 · Diese Anleitung erscheint in Home Assistant unter Wildkammer → Dokumentation.
+Stand: 2.51 · Diese Anleitung erscheint in Home Assistant unter Wildkammer → Dokumentation.
 Was sich in jeder Version geändert hat, steht im Änderungsprotokoll.
 
 Die Wildkammer verwaltet Fleisch (Tüten mit Etikett und QR-Code), Wurst, Honig und weitere gezählte Ware,
@@ -114,11 +114,13 @@ Mit dem KI-Assistenten (Claude) gehen auch freie Sätze mit Rückfragen, z. B.:
 - „Drucke ein Etikett mit Gefroren am und Datum“ (Text-Etikett)
 - „Drucke meine Anschrift“ (gespeichertes Text-Etikett)
 - „Was ist fällig?“ (Haltbarkeit)
+- „Storniere das letzte Etikett“, „Storniere die letzten drei Etiketten“, „Storniere Etikett 123“. Ein einfaches
+  „Storno“ trifft nur das gerade gedruckte Etikett. Tüten in einer offenen Bestellung werden nie storniert.
 - „Drucke ein Etikett Filet mal 2“ → ein Etikett „2x Filet“ (zwei Stück in einer Tüte). Zwei Etiketten gibt es mit
   „Drucke zwei Etiketten Filet“.
 
 Neue Werkzeuge musst du in Home Assistant einmal unter Einstellungen → Sprachassistenten → Freigeben freigeben,
-z. B. „Wildkammer Textetikett drucken“, „Wildkammer Haltbarkeit“ und „Wildkammer Eigenbedarf“. Ohne Freigabe sagt der Assistent, dass er es
+z. B. „Wildkammer Textetikett drucken“, „Wildkammer Haltbarkeit“, „Wildkammer Eigenbedarf“ und „Wildkammer Etikett stornieren“. Ohne Freigabe sagt der Assistent, dass er es
 nicht kann. Mehr dazu in ANLEITUNG-SPRACHE.md im Repository.
 
 ## Drucker (Niimbot B1)

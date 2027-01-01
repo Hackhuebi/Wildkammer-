@@ -370,3 +370,43 @@ def test_auslager_modus(tmp_path):
     c.post("/auslagermodus", data={"an": "0"})
     c.get(f"/s/{k}")
     assert d.paket(k)["status"] == "lager"
+
+
+def test_storno_letzte_mehrere_und_nummer(c, uhr):
+    c.post("/api/wildart", json={"art": "Reh"})
+    a, b, k = drucken(c, "Hack"), drucken(c, "Keule"), drucken(c, "Rücken")
+    # die letzten zwei (gesprochen „zwei“), Reihenfolge neu -> alt
+    r = c.post("/api/storno", json={"anzahl": "zwei etiketten"}).get_json()
+    assert r["ok"] and r["nummern"] == [k["code"], b["code"]] and "2 Etiketten storniert" in r["sagen"], r
+    # einfaches Storno danach trifft nichts Zweites
+    assert c.post("/api/storno").get_json()["fehler"] == "nichts_vorhanden"
+    # gezielt per Nummer, auch gesprochen „W 1“
+    r = c.post("/api/storno", json={"nummer": "W " + str(int(a["code"][2:]))}).get_json()
+    assert r["ok"] and r["nummern"] == [a["code"]] and r["sagen"] == f"{a['code']} storniert. Etikett wegwerfen."
+    assert c.get("/api/bestand").get_json()["anzahl"] == 0
+    assert c.post("/api/storno", json={"nummer": a["code"]}).get_json()["fehler"] == "nicht_im_lager"
+    # „das letzte“ als Nummer gesprochen = normales Storno
+    neu = drucken(c, "Filet")
+    assert c.post("/api/storno", json={"nummer": "das letzte"}).get_json()["nummern"] == [neu["code"]]
+    # Ältere als 12 Stunden zählen nicht als „die letzten“
+    drucken(c, "Keule")
+    uhr.t += timedelta(hours=13)
+    assert c.post("/api/storno", json={"anzahl": 3}).get_json()["fehler"] == "nichts_vorhanden"
+
+
+def test_storno_per_ki_werkzeug_und_bestellte_tuete(c):
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_verkauf import api
+    c.post("/api/wildart", json={"art": "Reh"})
+    t = drucken(c, "Keule")
+    nr = int(t["code"][2:])
+    kid = api(c, "kunde_anlegen", name="Test Kunde")["kunde_id"]
+    assert api(c, "bestellung_anlegen", kunde_id=kid, positionen=[{"wildart": "Reh", "teil": "Keule", "menge": 1}])["ok"]
+    r = api(c, "etikett_stornieren", nummer=str(nr))
+    assert not r["ok"] and r["fehler"] == "tuete_bestellt"
+    assert api(c, "etikett_stornieren")["fehler"] == "nichts_vorhanden"      # bestellt: auch nicht als „letztes“
+    t2 = drucken(c, "Rücken")
+    r = api(c, "etikett_stornieren")
+    assert r["ok"] and r["nummern"] == [t2["code"]] and "storniert" in r["sagen"]

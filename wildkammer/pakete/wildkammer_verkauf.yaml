@@ -306,7 +306,7 @@ wildkammer_verkauf:
         response_variable: ergebnis
     wildkammer_stornieren:
       alias: Wildkammer Bestellung stornieren
-      description: Storniert eine noch nicht ausgelieferte Bestellung und gibt die Ware wieder frei. Nur nach ausdrücklicher Bestätigung des Nutzers.
+      description: Storniert eine noch nicht ausgelieferte BESTELLUNG eines Kunden und gibt die Ware wieder frei. Nur nach ausdrücklicher Bestätigung des Nutzers. Nicht für Etiketten oder Tüten – dafür Wildkammer Etikett stornieren.
       mode: queued
       max: 20
       fields:
@@ -324,6 +324,36 @@ wildkammer_verkauf:
         data:
           aktion: stornieren
           daten: '{{ {''bestellung_id'': bestellung_id | default('''')} }}'
+        response_variable: antwort
+      - variables:
+          ergebnis: '{{ antwort.content }}'
+      - stop: Fertig
+        response_variable: ergebnis
+    wildkammer_etikett_stornieren:
+      alias: Wildkammer Etikett stornieren
+      description: 'Nimmt gedruckte Fleischetiketten (Tüten, Nummer W-…) wieder aus dem Lager, z. B. wenn zu viele oder falsche gedruckt wurden: „storniere das letzte Etikett“, „storniere die letzten drei“, „storniere Etikett W-000123“. Ohne nummer: die zuletzt gedruckten (anzahl, nur von heute). Mit nummer: genau diese Tüte; ist sie nicht gerade eben gedruckt worden, vorher kurz bestätigen lassen. Tüten in einer offenen Bestellung werden nicht storniert (Fehler tuete_bestellt). Nicht für Bestellungen. Den Text aus „sagen“ vorlesen.'
+      mode: queued
+      max: 20
+      fields:
+        nummer:
+          name: nummer
+          description: Nummer vom Etikett, z. B. W-000123 oder 123; leer für das zuletzt gedruckte
+          required: false
+          selector: *id001
+        anzahl:
+          name: anzahl
+          description: Wie viele der zuletzt gedruckten, Standard 1
+          required: false
+          selector:
+            number:
+              min: 1
+              max: 20
+              mode: box
+      sequence:
+      - action: rest_command.wildkammer_verkauf
+        data:
+          aktion: etikett_stornieren
+          daten: '{{ {''nummer'': nummer | default(''''), ''anzahl'': anzahl | default('''')} }}'
         response_variable: antwort
       - variables:
           ergebnis: '{{ antwort.content }}'

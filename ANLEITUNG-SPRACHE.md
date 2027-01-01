@@ -52,7 +52,9 @@ Zähl mit: Wie oft stimmen Teilstück und Gewicht bei zehn Versuchen? Notiere fa
 | Keule 1,5 Kilo / Keule anderthalb Kilo / Keule 1 Kilo 200 | Etikett mit Gewicht |
 | Drei mal Gulasch / Dreimal Gulasch 500 Gramm | Mehrere Etiketten, je mit diesem Gewicht |
 | Nochmal | Druckt das letzte Etikett erneut |
-| Storno | Nimmt die zuletzt gedruckte Tüte heraus |
+| Storno / Storniere das letzte Etikett | Nimmt die gerade gedruckte Tüte heraus (bis 60 Minuten), zweimal gesagt trifft nichts Zweites |
+| Storniere die letzten drei Etiketten | Nimmt die drei zuletzt gedruckten Tüten von heute heraus (bis 12 Stunden) |
+| Storniere Etikett 123 | Nimmt genau die Tüte W-000123 heraus, wenn sie im Lager liegt |
 | Wie viel Hack habe ich noch / Bestand Hack | Sagt den Bestand an |
 
 ## Wörter ändern
@@ -70,5 +72,6 @@ Beispiele:
 - „Was ist fällig?“: Tüten über der Haltbarkeit und bald fällige (ab 2.46.0)
 - „Drucke ein Etikett Zubereitet Wildgulasch“: fertiges Gericht (ab 2.48.0)
 - „Leg zwei Salami für mich zurück“ / „Was liegt für mich?“: Eigenbedarf (ab 2.50.0)
+- „Storniere die letzten zwei Etiketten“ / „Storniere Etikett W-000123“ (ab 2.51.0)
 
-Jedes neue Werkzeug einmal freigeben: Einstellungen → Sprachassistenten → Freigeben, z. B. „Wildkammer Textetikett drucken“, „Wildkammer Haltbarkeit“ und „Wildkammer Eigenbedarf“.
+Jedes neue Werkzeug einmal freigeben: Einstellungen → Sprachassistenten → Freigeben, z. B. „Wildkammer Textetikett drucken“, „Wildkammer Haltbarkeit“, „Wildkammer Eigenbedarf“ und „Wildkammer Etikett stornieren“.

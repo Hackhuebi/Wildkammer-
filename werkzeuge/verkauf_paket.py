@@ -106,9 +106,15 @@ WERKZEUGE = [
         Feld('bestellung_id', 'Bestellnummer', True, zahl(1, 100000)),
              ]),
     Werkzeug('stornieren', 'stornieren', 'Wildkammer Bestellung stornieren',
-             'Storniert eine noch nicht ausgelieferte Bestellung und gibt die Ware wieder frei. Nur nach ausdrücklicher Bestätigung des Nutzers.',
+             'Storniert eine noch nicht ausgelieferte BESTELLUNG eines Kunden und gibt die Ware wieder frei. Nur nach ausdrücklicher Bestätigung des Nutzers. Nicht für Etiketten oder Tüten – dafür Wildkammer Etikett stornieren.',
              [
         Feld('bestellung_id', 'Bestellnummer', True, zahl(1, 100000)),
+             ]),
+    Werkzeug('etikett_stornieren', 'etikett_stornieren', 'Wildkammer Etikett stornieren',
+             'Nimmt gedruckte Fleischetiketten (Tüten, Nummer W-…) wieder aus dem Lager, z. B. wenn zu viele oder falsche gedruckt wurden: „storniere das letzte Etikett“, „storniere die letzten drei“, „storniere Etikett W-000123“. Ohne nummer: die zuletzt gedruckten (anzahl, nur von heute). Mit nummer: genau diese Tüte; ist sie nicht gerade eben gedruckt worden, vorher kurz bestätigen lassen. Tüten in einer offenen Bestellung werden nicht storniert (Fehler tuete_bestellt). Nicht für Bestellungen. Den Text aus „sagen“ vorlesen.',
+             [
+        Feld('nummer', 'Nummer vom Etikett, z. B. W-000123 oder 123; leer für das zuletzt gedruckte', False, TEXT),
+        Feld('anzahl', 'Wie viele der zuletzt gedruckten, Standard 1', False, zahl(1, 20)),
              ]),
     Werkzeug('etikett_nachdrucken', 'nachdrucken', 'Wildkammer Etikett nachdrucken',
              'Druckt das Etikett einer vorhandenen Fleischtüte (W-Nummer) oder Wurst-/Honigpackung (P-Nummer) noch einmal, z. B. wenn es beschädigt ist. Gleiche Nummer, gleicher QR-Code, am Bestand ändert sich nichts.',
