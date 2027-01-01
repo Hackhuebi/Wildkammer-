@@ -3,6 +3,7 @@
 <div class="karte zahlen">
   <div class="zahl"><b>{{ p.frei }}</b><span class="leise">frei</span></div>
   <div class="zahl"><b>{{ p.reserviert }}</b><span class="leise">reserviert</span></div>
+  {% if p.eigen %}<div class="zahl"><b>{{ p.eigen }}</b><span class="leise">für mich</span></div>{% endif %}
   <div class="zahl"><b>{{ p.bestand }}</b><span class="leise">im Lager</span></div>
 </div>
 <h2>Produkt</h2>

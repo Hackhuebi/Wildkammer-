@@ -101,6 +101,9 @@ a.knopf { display:flex; align-items:center; justify-content:center; text-decorat
 td.aktion { width:1%; text-align:center; padding-right:2px; }
 /* Leiste unten wie bei iPhone-Apps */
 /* Leiste unten: fest am unteren Rand, deckend – nichts scheint durch. */
+.reiter a { gap:8px; }
+.reiter .marke-zahl { min-width:22px; height:22px; padding:0 7px; border-radius:11px; background:var(--akzent); color:var(--knopf-text);
+  font-size:13px; line-height:22px; text-align:center; }
 nav.leiste { position:fixed; left:0; right:0; bottom:0; z-index:10; display:flex; justify-content:center;
   background:var(--flaeche); border-top:1px solid var(--linie);
   padding:6px 4px calc(6px + env(safe-area-inset-bottom)); }

@@ -23,6 +23,14 @@ RESERVIERT_WURST = """
     WHERE bp.produkt_id = ? AND b.status NOT IN ('storniert', 'zurueckgestellt')
 """
 BESTAND_WURST = "SELECT COALESCE(SUM(menge), 0) FROM wurstbewegungen WHERE produkt_id = ?"
+# Nicht frei: bestellt (wie RESERVIERT_WURST) plus für den Eigenbedarf zurückgelegt.
+GEBUNDEN_WURST = """
+    SELECT (SELECT COALESCE(SUM(bp.menge - bp.ausgeliefert), 0) FROM bestellpositionen bp
+            JOIN bestellungen b ON b.id = bp.bestellung_id
+            WHERE bp.produkt_id = ?1 AND b.status NOT IN ('storniert', 'zurueckgestellt'))
+         + COALESCE((SELECT eigen FROM wurstprodukte WHERE id = ?1), 0)
+"""
+EIGEN_GRUENDE = ("eigenverbrauch", "eigenbedarf")
 # Tüten, die schon einer offenen Bestellung gehören.
 FLEISCH_VERGEBEN = """
     SELECT bf.paket_id FROM bestell_fleisch bf JOIN bestellungen b ON b.id = bf.bestellung_id
@@ -93,6 +101,11 @@ def _ganz(wert, feld="menge"):
     return int(zahl)
 
 
+def _eigen_grund(grund):
+    """Entnahme für sich selbst (Eigenverbrauch/Eigenbedarf) nimmt zuerst aus dem Eigenbedarf."""
+    return (grund or "").strip().lower().startswith(EIGEN_GRUENDE)
+
+
 def wurst_code(nummer):
     return f"P-{int(nummer):06d}"
 
@@ -118,7 +131,8 @@ class Verkauf:
                 p = dict(p)
                 p["bestand"] = v.execute(BESTAND_WURST, (p["id"],)).fetchone()[0]
                 p["reserviert"] = v.execute(RESERVIERT_WURST, (p["id"],)).fetchone()[0]
-                p["frei"] = p["bestand"] - p["reserviert"]
+                p["eigen"] = p.get("eigen") or 0
+                p["frei"] = p["bestand"] - p["reserviert"] - p["eigen"]
                 aus.append(p)
             return aus
 
@@ -190,16 +204,25 @@ class Verkauf:
         if art not in ("zugang", "korrektur", "entnahme"):
             raise Fehler("art_ungueltig")
         with self.d._verbindung() as v:
-            return self._buchen(v, pid, menge, art, grund)
+            return self._buchen(v, pid, menge, art, grund, eigen_zuerst=_eigen_grund(grund))
 
-    def _buchen(self, v, pid, menge, art, grund):
-        p = v.execute("SELECT name FROM wurstprodukte WHERE id = ?", (pid,)).fetchone()
+    def _buchen(self, v, pid, menge, art, grund, eigen_zuerst=False):
+        """Bucht eine Bewegung. Weniger Ware nimmt erst das Freie, dann den Eigenbedarf;
+        bei eigen_zuerst (Entnahme für Eigenverbrauch) erst den Eigenbedarf. Bestelltes bleibt geschützt."""
+        p = v.execute("SELECT name, eigen FROM wurstprodukte WHERE id = ?", (pid,)).fetchone()
         if not p:
             raise Fehler("produkt_unbekannt")
         bestand = v.execute(BESTAND_WURST, (pid,)).fetchone()[0]
         reserviert = v.execute(RESERVIERT_WURST, (pid,)).fetchone()[0]
-        if bestand + menge < reserviert:
-            raise Fehler("reservierung_unterschritten", ware=p["name"], frei=max(bestand - reserviert, 0),
+        eigen = p["eigen"] or 0
+        if menge < 0 and eigen:
+            frei = max(bestand - reserviert - eigen, 0)
+            aus_eigen = min(eigen, -menge) if eigen_zuerst else min(eigen, max(-menge - frei, 0))
+            if aus_eigen:
+                eigen -= aus_eigen
+                v.execute("UPDATE wurstprodukte SET eigen = ? WHERE id = ?", (eigen, pid))
+        if bestand + menge < reserviert + eigen:
+            raise Fehler("reservierung_unterschritten", ware=p["name"], frei=max(bestand - reserviert - eigen, 0),
                          reserviert=reserviert, bestand=bestand)
         v.execute(
             "INSERT INTO wurstbewegungen(produkt_id, menge, art, grund, erstellt) VALUES(?, ?, ?, ?, ?)",
@@ -219,7 +242,8 @@ class Verkauf:
         grund = (grund or "").strip() or "Eigenverbrauch"
         with self.d._verbindung() as v:
             for pid, m in posten.items():
-                self._buchen(v, pid, m, "zugang" if m > 0 else "entnahme", "" if m > 0 else grund)
+                self._buchen(v, pid, m, "zugang" if m > 0 else "entnahme", "" if m > 0 else grund,
+                             eigen_zuerst=_eigen_grund(grund))
         return (sum(m for m in posten.values() if m > 0), -sum(m for m in posten.values() if m < 0))
 
     def wurst_buchen_mehrere(self, posten, art, grund=""):
@@ -236,8 +260,53 @@ class Verkauf:
         grund = (grund or "").strip() or ("Eigenverbrauch" if art == "entnahme" else "")
         with self.d._verbindung() as v:
             for pid, m in posten.items():
-                self._buchen(v, pid, -m if art == "entnahme" else m, art, grund)
+                self._buchen(v, pid, -m if art == "entnahme" else m, art, grund,
+                             eigen_zuerst=art == "entnahme" and _eigen_grund(grund))
         return sum(posten.values())
+
+    # ---------------- Eigenbedarf ----------------
+    def eigenbedarf(self):
+        """Alles, was für Julius zurückgelegt ist (Wurst und Honig)."""
+        return [p for p in self.produkte(nur_aktiv=False) if p["eigen"] > 0]
+
+    def eigen_zuruecklegen(self, pid, menge):
+        """Freie Ware für den Eigenbedarf zurücklegen. Bestelltes kann nicht zurückgelegt werden."""
+        menge = _ganz(menge)
+        if not 0 < menge <= 10000:
+            raise Fehler("menge_ungueltig")
+        with self.d._verbindung() as v:
+            p = v.execute("SELECT name, eigen FROM wurstprodukte WHERE id = ?", (pid,)).fetchone()
+            if not p:
+                raise Fehler("produkt_unbekannt")
+            frei = v.execute(BESTAND_WURST, (pid,)).fetchone()[0] - v.execute(GEBUNDEN_WURST, (pid,)).fetchone()[0]
+            if frei < menge:
+                raise Fehler("bestand_nicht_ausreichend", ware=p["name"], frei=max(frei, 0), gewuenscht=menge)
+            v.execute("UPDATE wurstprodukte SET eigen = eigen + ? WHERE id = ?", (menge, pid))
+            return (p["eigen"] or 0) + menge
+
+    def eigen_freigeben(self, pid, menge):
+        """Zurückgelegte Ware wieder in den Verkauf geben (bleibt im Lager)."""
+        menge = _ganz(menge)
+        with self.d._verbindung() as v:
+            p = v.execute("SELECT name, eigen FROM wurstprodukte WHERE id = ?", (pid,)).fetchone()
+            if not p:
+                raise Fehler("produkt_unbekannt")
+            if not 0 < menge <= (p["eigen"] or 0):
+                raise Fehler("menge_ungueltig", ware=p["name"])
+            v.execute("UPDATE wurstprodukte SET eigen = eigen - ? WHERE id = ?", (menge, pid))
+            return p["eigen"] - menge
+
+    def eigen_verbraucht(self, pid, menge, grund="Eigenbedarf"):
+        """Zurückgelegte Ware ist gegessen oder verschenkt: verlässt das Lager und den Eigenbedarf."""
+        menge = _ganz(menge)
+        with self.d._verbindung() as v:
+            p = v.execute("SELECT name, eigen FROM wurstprodukte WHERE id = ?", (pid,)).fetchone()
+            if not p:
+                raise Fehler("produkt_unbekannt")
+            if not 0 < menge <= (p["eigen"] or 0):
+                raise Fehler("menge_ungueltig", ware=p["name"])
+            self._buchen(v, pid, -menge, "entnahme", grund or "Eigenbedarf", eigen_zuerst=True)
+            return p["eigen"] - menge
 
     def bewegungen(self, pid=None, anzahl=40):
         sql = ("SELECT w.*, p.name FROM wurstbewegungen w JOIN wurstprodukte p ON p.id = w.produkt_id"
@@ -305,7 +374,8 @@ class Verkauf:
                 raise Fehler("packung_unbekannt")
             if z["status"] != "lager":
                 raise Fehler("packung_schon_raus")
-            self._buchen(v, z["produkt_id"], -1, "entnahme", f"{grund} ({wurst_code(nummer)})")
+            self._buchen(v, z["produkt_id"], -1, "entnahme", f"{grund} ({wurst_code(nummer)})",
+                         eigen_zuerst=_eigen_grund(grund))
             v.execute("UPDATE wurstpakete SET status = 'raus', raus = ?, grund = ? WHERE id = ?",
                       (self._jetzt(), grund, nummer))
 
@@ -523,7 +593,7 @@ class Verkauf:
             gewaehlt = []
             for pid, menge in wurst.items():
                 p = v.execute("SELECT * FROM wurstprodukte WHERE id = ?", (pid,)).fetchone()
-                frei = v.execute(BESTAND_WURST, (pid,)).fetchone()[0] - v.execute(RESERVIERT_WURST, (pid,)).fetchone()[0]
+                frei = v.execute(BESTAND_WURST, (pid,)).fetchone()[0] - v.execute(GEBUNDEN_WURST, (pid,)).fetchone()[0]
                 if frei < menge:
                     raise Fehler("bestand_nicht_ausreichend", ware=p["name"], frei=max(frei, 0), gewuenscht=menge)
             for art, teil, menge in fleisch:
@@ -676,7 +746,7 @@ class Verkauf:
             raise Fehler("keine_vorbestellung", status=b["status"])
         for z in v.execute("SELECT * FROM bestellpositionen WHERE bestellung_id = ?", (oid,)).fetchall():
             frei = (v.execute(BESTAND_WURST, (z["produkt_id"],)).fetchone()[0]
-                    - v.execute(RESERVIERT_WURST, (z["produkt_id"],)).fetchone()[0])
+                    - v.execute(GEBUNDEN_WURST, (z["produkt_id"],)).fetchone()[0])
             if frei < z["menge"] - z["ausgeliefert"]:
                 raise Fehler("bestand_nicht_ausreichend", ware=z["produktname"], frei=max(frei, 0),
                              gewuenscht=z["menge"])
@@ -699,7 +769,7 @@ class Verkauf:
         """Würde die Vorbestellung jetzt komplett passen? Ändert nichts."""
         for z in v.execute("SELECT * FROM bestellpositionen WHERE bestellung_id = ?", (oid,)).fetchall():
             frei = (v.execute(BESTAND_WURST, (z["produkt_id"],)).fetchone()[0]
-                    - v.execute(RESERVIERT_WURST, (z["produkt_id"],)).fetchone()[0])
+                    - v.execute(GEBUNDEN_WURST, (z["produkt_id"],)).fetchone()[0])
             if frei < z["menge"] - z["ausgeliefert"]:
                 return False
         gewaehlt = []
@@ -1272,7 +1342,7 @@ class Verkauf:
                     raise Fehler("menge_ungueltig", ware=z["produktname"])
                 if menge > z["menge"] and not vor:
                     frei = (v.execute(BESTAND_WURST, (z["produkt_id"],)).fetchone()[0]
-                            - v.execute(RESERVIERT_WURST, (z["produkt_id"],)).fetchone()[0])
+                            - v.execute(GEBUNDEN_WURST, (z["produkt_id"],)).fetchone()[0])
                     if frei < menge - z["menge"]:
                         raise Fehler("bestand_nicht_ausreichend", ware=z["produktname"], frei=max(frei, 0))
                 if menge == 0:
@@ -1288,7 +1358,7 @@ class Verkauf:
                     raise Fehler("produkt_unbekannt")
                 if menge > 100:
                     raise Fehler("menge_ungueltig", ware=p["name"])
-                frei = v.execute(BESTAND_WURST, (pid,)).fetchone()[0] - v.execute(RESERVIERT_WURST, (pid,)).fetchone()[0]
+                frei = v.execute(BESTAND_WURST, (pid,)).fetchone()[0] - v.execute(GEBUNDEN_WURST, (pid,)).fetchone()[0]
                 if frei < menge and not vor:
                     raise Fehler("bestand_nicht_ausreichend", ware=p["name"], frei=max(frei, 0))
                 z = v.execute("SELECT id FROM bestellpositionen WHERE bestellung_id = ? AND produkt_id = ?",

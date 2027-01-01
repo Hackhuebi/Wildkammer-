@@ -30,6 +30,38 @@ def registrieren(g):
                      "bestellt": bestellt, "frei": gesamt - bestellt, "gruppen": gruppen}
         return seite(vorlage, "Laden", produkte=produkte, bewegungen=vk.bewegungen(anzahl=20), lagerwert=lagerwert)
 
+    @app.get("/wurst/fuer-mich")
+    def eigenbedarf():
+        vorlage = vorlage_datei("verkauf/eigenbedarf.html")
+        verbraucht = [b for b in vk.bewegungen(anzahl=200)
+                      if b["menge"] < 0 and b["art"] == "entnahme" and (b["grund"] or "").lower().startswith("eigen")][:12]
+        return seite(vorlage, "Für mich", liste=vk.eigenbedarf(), produkte=vk.produkte(), verbraucht=verbraucht)
+
+    @app.post("/wurst/fuer-mich")
+    def eigenbedarf_zuruecklegen():
+        f = request.form
+
+        def tun():
+            pid = int(f.get("pid") or 0) if (f.get("pid") or "").isdigit() else 0
+            n = int(f.get("menge")) if (f.get("menge") or "").isdigit() else 0
+            vk.eigen_zuruecklegen(pid, n)
+            return f"{n} × {vk.produkt(pid)['name']} für dich zurückgelegt."
+        return formular(("eigenbedarf", {}), tun)
+
+    @app.post("/wurst/fuer-mich/<int:pid>")
+    def eigenbedarf_aendern(pid):
+        f = request.form
+
+        def tun():
+            n = int(f.get("menge")) if (f.get("menge") or "").isdigit() else 0
+            name = (vk.produkt(pid) or {}).get("name", "")
+            if f.get("aktion") == "freigeben":
+                vk.eigen_freigeben(pid, n)
+                return f"{n} × {name} wieder im Verkauf."
+            vk.eigen_verbraucht(pid, n)
+            return f"{n} × {name} als selbst verbraucht ausgebucht."
+        return formular(("eigenbedarf", {}), tun)
+
     @app.post("/wurst/neu")
     def wurst_neu():
         f = request.form

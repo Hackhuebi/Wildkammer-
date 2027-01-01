@@ -1,0 +1,54 @@
+{% set fuer_mich = liste|sum(attribute='eigen') %}
+<div class="reiter" role="navigation" aria-label="Laden">
+  <a href="{{ url_for('wurst') }}">Zum Verkauf</a>
+  <a class="an" href="{{ url_for('eigenbedarf') }}" aria-current="page">Für mich{% if fuer_mich %} <span class="marke-zahl">{{ fuer_mich }}</span>{% endif %}</a>
+</div>
+<p class="leise" style="margin:0 4px 14px">Was hier liegt, bleibt im Lager, ist aber nicht mehr frei: Es taucht nicht in Bestellungen auf.</p>
+{% if liste %}
+{% for p in liste %}
+<form class="karte eigen" method="post" action="{{ url_for('eigenbedarf_aendern', pid=p.id) }}">
+  <div class="eigen-kopf">
+    <div class="umbruch"><b>{{ p.name }}</b><br><span class="leise">{{ p.einheit }} · im Lager {{ p.bestand }}, davon {{ [p.frei, 0]|max }} frei</span></div>
+    <div class="eigen-zahl"><b>{{ p.eigen }}</b><span class="leise">für mich</span></div>
+  </div>
+  <div class="eigen-knoepfe">
+    {% if p.eigen > 1 %}<label class="eigen-anzahl">Anzahl<input name="menge" type="number" inputmode="numeric" min="1" max="{{ p.eigen }}" value="1" data-stepper aria-label="Anzahl {{ p.name }}"></label>
+    {% else %}<input type="hidden" name="menge" value="1">{% endif %}
+    <button name="aktion" value="verbraucht">Gegessen</button>
+    <button name="aktion" value="freigeben" class="neben">In den Verkauf</button>
+  </div>
+</form>
+{% endfor %}
+{% else %}
+<div class="karte"><p style="margin:0">Noch nichts für dich zurückgelegt.</p>
+  <p class="leise" style="margin:6px 0 0">Unten Ware auswählen und zurücklegen. Sie bleibt im Lager, wird aber nicht mehr verkauft.</p></div>
+{% endif %}
+
+<h2>Zurücklegen</h2>
+{% set frei = produkte|selectattr('frei', 'gt', 0)|list %}
+{% if frei %}
+<form class="karte" method="post" action="{{ url_for('eigenbedarf_zuruecklegen') }}" style="display:grid;gap:12px">
+  <label>Ware<select name="pid" required>{% for p in frei %}{% if loop.first or p.kategorie != loop.previtem.kategorie %}
+    {% if not loop.first %}</optgroup>{% endif %}<optgroup label="{{ kategorien[p.kategorie] }}">{% endif %}
+    <option value="{{ p.id }}">{{ p.name }} ({{ p.frei }} frei)</option>{% if loop.last %}</optgroup>{% endif %}{% endfor %}</select></label>
+  <label>Anzahl<input name="menge" type="number" inputmode="numeric" min="1" max="10000" value="1" data-stepper></label>
+  <button class="gross">Für mich zurücklegen</button>
+</form>
+{% else %}<p class="leise">Gerade ist nichts frei, was du zurücklegen könntest.</p>{% endif %}
+
+{% if verbraucht %}
+<h2>Zuletzt selbst verbraucht</h2>
+<div class="karte rollbar"><table class="knapp">
+{% for b in verbraucht %}<tr><td class="umbruch">{{ b.name }}<br><span class="leise">{{ de(b.erstellt[:10]) }}{{ ' · ' ~ b.grund if b.grund }}</span></td>
+<td class="zahl">{{ -b.menge }}</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+<style>
+.eigen { display:grid; gap:12px; }
+.eigen-kopf { display:flex; gap:12px; align-items:flex-start; justify-content:space-between; }
+.eigen-zahl { text-align:right; flex:none; }
+.eigen-zahl b { display:block; font-family:var(--titel); font-size:30px; line-height:1; color:var(--akzent); }
+.eigen-knoepfe { display:grid; grid-template-columns:1fr 1fr; gap:8px; align-items:end; }
+.eigen-knoepfe .eigen-anzahl { grid-column:1 / -1; margin:0; }
+.eigen-knoepfe button { margin:0; width:100%; white-space:nowrap; }
+</style>

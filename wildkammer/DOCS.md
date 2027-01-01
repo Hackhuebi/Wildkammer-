@@ -1,6 +1,6 @@
 # Wildkammer – Anleitung
 
-Stand: 2.49 · Diese Anleitung erscheint in Home Assistant unter Wildkammer → Dokumentation.
+Stand: 2.50 · Diese Anleitung erscheint in Home Assistant unter Wildkammer → Dokumentation.
 Was sich in jeder Version geändert hat, steht im Änderungsprotokoll.
 
 Die Wildkammer verwaltet Fleisch (Tüten mit Etikett und QR-Code), Wurst, Honig und weitere gezählte Ware,
@@ -71,6 +71,16 @@ Wurst, Honig und weitere gezählte Ware wie Leberwurst im Glas. Diese Ware bekom
 - Ein Produkt antippen zeigt Preis, Etiketten und Bewegungen.
 - Unten legst du neue Produkte an. Sie erscheinen automatisch in ihrer Gruppe.
 
+### Für mich (Eigenbedarf)
+Oben im Laden-Tab umschalten zwischen „Zum Verkauf“ und „Für mich“. Was du für dich zurücklegst, bleibt im Lager,
+ist aber nicht mehr frei und lässt sich nicht bestellen.
+- **Zurücklegen**: Ware und Anzahl wählen. Es geht nur, was frei ist, Bestelltes bleibt geschützt.
+- **Gegessen**: bucht die Ware aus dem Lager und aus „Für mich“ aus.
+- **In den Verkauf**: gibt sie wieder frei, sie bleibt im Lager.
+- Eine Entnahme mit Grund „Eigenverbrauch“ (im Laden mit − oder beim Scannen einer Packung) nimmt zuerst aus „Für mich“.
+  Andere Gründe wie Geschenk nehmen zuerst aus der freien Ware.
+- Per Sprache: „Leg zwei Salami für mich zurück“, „Was liegt für mich?“, „Ich habe eine Salami gegessen“.
+
 ## Bestellungen
 - Neue Bestellung: Kunde suchen (oder anlegen), Wurst, Honig und Fleischtüten wählen.
 - **Ausgeliefert** bucht die Ware aus dem Lager. **Bezahlt** bucht die Zahlung.
@@ -108,7 +118,7 @@ Mit dem KI-Assistenten (Claude) gehen auch freie Sätze mit Rückfragen, z. B.:
   „Drucke zwei Etiketten Filet“.
 
 Neue Werkzeuge musst du in Home Assistant einmal unter Einstellungen → Sprachassistenten → Freigeben freigeben,
-z. B. „Wildkammer Textetikett drucken“ und „Wildkammer Haltbarkeit“. Ohne Freigabe sagt der Assistent, dass er es
+z. B. „Wildkammer Textetikett drucken“, „Wildkammer Haltbarkeit“ und „Wildkammer Eigenbedarf“. Ohne Freigabe sagt der Assistent, dass er es
 nicht kann. Mehr dazu in ANLEITUNG-SPRACHE.md im Repository.
 
 ## Drucker (Niimbot B1)

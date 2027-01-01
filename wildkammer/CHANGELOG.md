@@ -1,5 +1,12 @@
 # Änderungen
 
+## 2.50.0 – 01.01.2027
+- Neu: „Für mich“ (Eigenbedarf) im Laden-Tab. Wurst und Honig für dich zurücklegen: bleibt im Lager, ist aber nicht frei und nicht bestellbar. „Gegessen“ bucht aus, „In den Verkauf“ gibt wieder frei. Zuletzt selbst Verbrauchtes steht darunter.
+- Der Laden zeigt je Produkt „… für mich“, die Produktseite ebenso.
+- Entnahmen mit Grund „Eigenverbrauch“ (Laden, Scan, Sprache) nehmen zuerst aus „Für mich“.
+- Sprachwerkzeug „Wildkammer Eigenbedarf“ (zurücklegen, gegessen, freigeben, anzeigen). In Home Assistant einmal freigeben.
+- Datenbank-Stand 3 (neue Spalte für den Eigenbedarf, mit Sicherung vor der Umstellung).
+
 ## 2.49.1 – 01.01.2027
 - Wurstfleisch ist Rohware für die Wurst (wie Hack und Rippenfleisch), nicht verkäuflich.
 

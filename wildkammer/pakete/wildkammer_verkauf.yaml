@@ -505,6 +505,47 @@ wildkammer_verkauf:
           ergebnis: '{{ antwort.content }}'
       - stop: Fertig
         response_variable: ergebnis
+    wildkammer_eigenbedarf:
+      alias: Wildkammer Eigenbedarf
+      description: 'Wurst und Honig, die Julius für sich selbst behält („für mich“). Zurückgelegte Ware bleibt im Lager, ist aber nicht frei und kann nicht bestellt werden. aktion: zuruecklegen (aus freier Ware, z. B. „leg 2 Salami für mich zurück“), verbraucht (selbst gegessen, verlässt das Lager), freigeben (wieder in den Verkauf) oder anzeigen (was liegt für mich?). Den Text aus „sagen“ vorlesen.'
+      mode: queued
+      max: 20
+      fields:
+        aktion:
+          name: aktion
+          description: anzeigen, zuruecklegen, verbraucht oder freigeben; Standard anzeigen
+          required: false
+          selector:
+            select:
+              options:
+              - anzeigen
+              - zuruecklegen
+              - verbraucht
+              - freigeben
+        produkt:
+          name: produkt
+          description: Produkt, z. B. Salami oder Lindenhonig; leer bei anzeigen
+          required: false
+          selector: *id001
+        menge:
+          name: menge
+          description: Anzahl Packungen oder Gläser, Standard 1
+          required: false
+          selector:
+            number:
+              min: 1
+              max: 10000
+              mode: box
+      sequence:
+      - action: rest_command.wildkammer_verkauf
+        data:
+          aktion: eigenbedarf
+          daten: '{{ {''aktion'': aktion | default(''''), ''produkt'': produkt | default(''''), ''menge'': menge | default('''')} }}'
+        response_variable: antwort
+      - variables:
+          ergebnis: '{{ antwort.content }}'
+      - stop: Fertig
+        response_variable: ergebnis
     wildkammer_rabatt:
       alias: Wildkammer Rabatt
       description: Setzt einen Rabatt in Euro auf eine ganze Bestellung, z. B. wenn ein niedrigerer Preis vereinbart wurde. 0 entfernt den Rabatt. Den Rabatt aus der Differenz zum vereinbarten Betrag errechnen lassen, indem erst die Bestellung abgefragt wird.

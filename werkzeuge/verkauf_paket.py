@@ -146,6 +146,13 @@ WERKZEUGE = [
         Feld('menge', 'Anzahl Packungen, Stück oder Gläser', True, zahl(1, 100000)),
         Feld('grund', 'Eigenverbrauch, Geschenk, Probe, Verdorben oder Sonstiges; Standard Eigenverbrauch', False, TEXT),
              ]),
+    Werkzeug('eigenbedarf', 'eigenbedarf', 'Wildkammer Eigenbedarf',
+             'Wurst und Honig, die Julius für sich selbst behält („für mich“). Zurückgelegte Ware bleibt im Lager, ist aber nicht frei und kann nicht bestellt werden. aktion: zuruecklegen (aus freier Ware, z. B. „leg 2 Salami für mich zurück“), verbraucht (selbst gegessen, verlässt das Lager), freigeben (wieder in den Verkauf) oder anzeigen (was liegt für mich?). Den Text aus „sagen“ vorlesen.',
+             [
+        Feld('aktion', 'anzeigen, zuruecklegen, verbraucht oder freigeben; Standard anzeigen', False, auswahl(['anzeigen', 'zuruecklegen', 'verbraucht', 'freigeben'])),
+        Feld('produkt', 'Produkt, z. B. Salami oder Lindenhonig; leer bei anzeigen', False, TEXT),
+        Feld('menge', 'Anzahl Packungen oder Gläser, Standard 1', False, zahl(1, 10000)),
+             ]),
     Werkzeug('rabatt', 'rabatt', 'Wildkammer Rabatt',
              'Setzt einen Rabatt in Euro auf eine ganze Bestellung, z. B. wenn ein niedrigerer Preis vereinbart wurde. 0 entfernt den Rabatt. Den Rabatt aus der Differenz zum vereinbarten Betrag errechnen lassen, indem erst die Bestellung abgefragt wird.',
              [

@@ -30,7 +30,7 @@ def registrieren(g):
 
     def bestand_api(x):
         suche = str(x.get("suche") or "").strip().casefold()
-        wurst = [{"produkt": p["name"], "art": KATEGORIEN[p["kategorie"]], "frei": p["frei"], "reserviert": p["reserviert"],
+        wurst = [{"produkt": p["name"], "art": KATEGORIEN[p["kategorie"]], "frei": p["frei"], "reserviert": p["reserviert"], "fuer_mich": p["eigen"],
                   "preis": euro(p["preis_cent"]), "einheit": p["einheit"]} for p in vk.produkte()]
         fleisch = [{"wildart": g["art"], "teil": g["teil"], "freie_tueten": g["anzahl"],
                     "kg_gewogen": round(g["gramm"] / 1000, 2), "gewogene_tueten": g["gewogen"],
@@ -153,6 +153,30 @@ def registrieren(g):
         p = vk.produkt_finden(x.get("produkt"))
         neu = vk.wurst_buchen(p["id"], x.get("menge"), art, x.get("grund", ""))
         return {"produkt": p["name"], "bestand_jetzt": neu}
+
+    def eigenbedarf_api(x):
+        """Für Julius zurücklegen, verbraucht ausbuchen, wieder freigeben oder anzeigen."""
+        aktion = str(x.get("aktion") or "anzeigen").strip().lower()
+        if aktion == "anzeigen" or not x.get("produkt"):
+            liste = [{"produkt": p["name"], "fuer_mich": p["eigen"], "einheit": p["einheit"]} for p in vk.eigenbedarf()]
+            sagen = ("Für dich liegt: " + ", ".join(f"{z['fuer_mich']} × {z['produkt']}" for z in liste) + "."
+                     if liste else "Für dich ist nichts zurückgelegt.")
+            return {"fuer_mich": liste, "sagen": sagen}
+        p = vk.produkt_finden(x.get("produkt"))
+        try:
+            n = int(float(str(x.get("menge") or 1).replace(",", ".")))
+        except ValueError:
+            raise Fehler("menge_ungueltig")
+        if aktion == "zuruecklegen":
+            jetzt, text = vk.eigen_zuruecklegen(p["id"], n), "für dich zurückgelegt"
+        elif aktion == "verbraucht":
+            jetzt, text = vk.eigen_verbraucht(p["id"], n), "als selbst verbraucht ausgebucht"
+        elif aktion == "freigeben":
+            jetzt, text = vk.eigen_freigeben(p["id"], n), "wieder im Verkauf"
+        else:
+            raise Fehler("aktion_unbekannt", erlaubt=["anzeigen", "zuruecklegen", "verbraucht", "freigeben"])
+        return {"produkt": p["name"], "fuer_mich_jetzt": jetzt,
+                "sagen": f"{n} × {p['name']} {text}. Für dich jetzt: {jetzt}."}
 
     def produkt_preis_api(x):
         p = vk.produkt_finden(x.get("produkt"))
@@ -400,6 +424,7 @@ def registrieren(g):
         "wurst_zugang": lambda x: wurst_api(x, "zugang"),
         "wurst_korrektur": lambda x: wurst_api(x, "korrektur"),
         "wurst_entnahme": lambda x: wurst_api(x, "entnahme"),
+        "eigenbedarf": eigenbedarf_api,
         "rabatt": lambda x: {"bestellung": kurz(vk.rabatt_setzen(bestellnummer(x), x.get("betrag")))},
         "wurst_preis": produkt_preis_api,
         "fleischpreis": fleischpreis_api,

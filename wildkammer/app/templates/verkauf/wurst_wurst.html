@@ -1,3 +1,8 @@
+{% set fuer_mich = produkte|sum(attribute='eigen') %}
+<div class="reiter" role="navigation" aria-label="Laden">
+  <a class="an" href="{{ url_for('wurst') }}" aria-current="page">Zum Verkauf</a>
+  <a href="{{ url_for('eigenbedarf') }}">Für mich{% if fuer_mich %} <span class="marke-zahl">{{ fuer_mich }}</span>{% endif %}</a>
+</div>
 
 <h2>Bestand</h2>
 <form method="post" action="{{ url_for('wurst_aendern_mehrere') }}" id="lager"
@@ -6,10 +11,10 @@
 {% for p in produkte %}{% if loop.first or p.kategorie != loop.previtem.kategorie %}
 <tr class="gruppe"><th>{{ kategorien[p.kategorie] }}</th><th class="zahl">Stück</th><th>Ändern</th></tr>{% endif %}<tr>
   <td class="umbruch"><a href="{{ url_for('wurst_produkt', pid=p.id) }}">{{ p.name }}</a><br>
-    <span class="leise">{{ euro(p.preis_cent) }} · {{ [p.frei, 0]|max }} frei{% if p.reserviert %}, {{ p.reserviert }} bestellt{% endif %}</span><br>
+    <span class="leise">{{ euro(p.preis_cent) }} · {{ [p.frei, 0]|max }} frei{% if p.reserviert %}, {{ p.reserviert }} bestellt{% endif %}{% if p.eigen %}, {{ p.eigen }} für mich{% endif %}</span><br>
     <span class="leise">Wert <b>{{ euro(p.bestand * p.preis_cent) }}</b></span></td>
   <td class="zahl"><b>{{ p.bestand }}</b></td>
-  <td><input name="n{{ p.id }}" type="number" min="{{ -([p.frei, 0]|max) }}" max="10000" step="1"
+  <td><input name="n{{ p.id }}" type="number" min="{{ -([p.frei, 0]|max + p.eigen) }}" max="10000" step="1"
     data-stepper data-leer placeholder="0" aria-label="{{ p.name }}"></td>
 </tr>{% endfor %}
 </table></div>
@@ -45,6 +50,7 @@
 })();
 </script>
 <p class="leise">+ bucht neue Ware ein, − nimmt sie heraus (z. B. Eigenverbrauch). Bestellte Ware kann nicht entnommen werden.
+Eigenverbrauch nimmt zuerst aus dem, was unter „Für mich“ zurückgelegt ist.
 Alles wird zusammen gebucht oder gar nichts.</p>
 <h2>Warenwert</h2>
 <div class="karte rollbar"><table class="knapp">

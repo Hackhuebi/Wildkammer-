@@ -69,5 +69,6 @@ Beispiele:
 - „Drucke meine Anschrift“: gespeichertes Text-Etikett (ab 2.45.0)
 - „Was ist fällig?“: Tüten über der Haltbarkeit und bald fällige (ab 2.46.0)
 - „Drucke ein Etikett Zubereitet Wildgulasch“: fertiges Gericht (ab 2.48.0)
+- „Leg zwei Salami für mich zurück“ / „Was liegt für mich?“: Eigenbedarf (ab 2.50.0)
 
-Jedes neue Werkzeug einmal freigeben: Einstellungen → Sprachassistenten → Freigeben, z. B. „Wildkammer Textetikett drucken“ und „Wildkammer Haltbarkeit“.
+Jedes neue Werkzeug einmal freigeben: Einstellungen → Sprachassistenten → Freigeben, z. B. „Wildkammer Textetikett drucken“, „Wildkammer Haltbarkeit“ und „Wildkammer Eigenbedarf“.

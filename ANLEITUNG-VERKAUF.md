@@ -254,6 +254,9 @@ Kacheln im Fleisch-Tab je Kategorie, Schwarzwild mit Frischling, Bache, Keiler u
 ## Tüten nachträglich ändern (ab 2.49.0)
 Auf der Seite einer Tüte unter „Bezeichnung“ Wildart, Teilstück und Stück in der Tüte ändern, z. B. „2x Rücken“ in „Rücken halb“. Aus der Fleischliste geöffnet, geht es nach dem Speichern wieder an dieselbe Stelle der Liste. Rippenfleisch und Wurstfleisch zählen wie Hack als Rohware für die Wurst. „Etikett Filet mal 2“ per Sprache wird ein Etikett „2x Filet“.
 
+## Für mich – Eigenbedarf (ab 2.50.0)
+Im Laden-Tab oben „Für mich“: Wurst und Honig für dich zurücklegen. Die Ware bleibt im Lager, ist aber nicht frei und taucht nicht in Bestellungen auf. „Gegessen“ bucht sie aus, „In den Verkauf“ gibt sie wieder frei. Eigenverbrauch-Entnahmen nehmen zuerst aus „Für mich“. Per Sprache mit dem Werkzeug „Wildkammer Eigenbedarf“ (einmal freigeben).
+
 ## Grenzen
 
 - **Verhörer und Fehlzuordnungen:** Claude kann sich verhören oder einen Kunden falsch zuordnen. Die Rückmeldung nach jeder Buchung ist deine Kontrolle. Ein Fehler lässt sich stornieren, solange nichts geliefert ist.

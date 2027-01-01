@@ -236,7 +236,13 @@ def _m002(v, uhr):
         v.execute("ALTER TABLE pakete ADD COLUMN haltbar_gemeldet TEXT")
 
 
-MIGRATIONEN = [_m001, _m002]
+def _m003(v, uhr):
+    """2.50: Eigenbedarf – Packungen und Gläser, die Julius für sich zurücklegt (bleiben im Lager, sind nicht frei)."""
+    if "eigen" not in _spalten(v, "wurstprodukte"):
+        v.execute("ALTER TABLE wurstprodukte ADD COLUMN eigen INTEGER NOT NULL DEFAULT 0")
+
+
+MIGRATIONEN = [_m001, _m002, _m003]
 ZIEL = len(MIGRATIONEN)
 
 
