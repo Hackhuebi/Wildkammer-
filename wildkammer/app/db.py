@@ -255,6 +255,12 @@ class Datenbank:
         with self._verbindung() as v:
             v.execute("UPDATE pakete SET gewicht_g=? WHERE id=?", (gramm, nummer))
 
+    def umbenennen(self, nummer, art, teil, stueckzahl=None):
+        """Wildart, Teilstück und Stück in der Tüte nachträglich ändern (z. B. „2x Rücken“ -> „Rücken halb“)."""
+        with self._verbindung() as v:
+            v.execute("UPDATE pakete SET art=?, teil=?, stueckzahl=? WHERE id=?",
+                      (art, teil, stueckzahl if stueckzahl and stueckzahl > 1 else None, nummer))
+
     def liste(self, art="", teil="", status="lager", monate=0, jahr=0, ohne_gewicht=False):
         sql, werte = "SELECT * FROM pakete WHERE status != 'entwurf'", []
         if ohne_gewicht:

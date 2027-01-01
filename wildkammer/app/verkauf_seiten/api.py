@@ -290,7 +290,8 @@ def registrieren(g):
         heute = d.uhr().date().isoformat()
         bekannte = _teile_bekannt()
         art = etikett_hand.wildart_normal(x.get("wildart"))
-        teil = etikett_hand.teil_normal(x.get("teil"), bekannte)
+        teil, stk_im_teil = etikett_hand.teil_und_stueckzahl(x.get("teil"))
+        teil = etikett_hand.teil_normal(teil, bekannte)
         gramm = etikett_hand.ganz(x.get("gramm"))
         # Preis: ja / nein / automatisch (Standard). Automatisch heißt: mit Gewicht und keine Rohware -> mit Preis;
         # fehlt dann der Kilopreis, kommt kein_kilopreis zurück und der Agent fragt nach.
@@ -302,7 +303,8 @@ def registrieren(g):
         else:
             preis = bool(gramm) and not ist_rohware(art, teil)
         anzahl = etikett_hand.ganz(x.get("anzahl")) or 1
-        stk = etikett_hand.ganz(x.get("stueckzahl")) or None
+        stk = etikett_hand.ganz(x.get("stueckzahl")) or stk_im_teil
+        stk = stk if stk and stk > 1 else None
         roh = str(x.get("datum") or "").strip().lower()
         if roh in ("", "heute"):
             datum_art, monat, tag = "heute", "", ""
@@ -316,7 +318,8 @@ def registrieren(g):
                                    stk, datum_art, monat, tag, heute)
         kilo = next((p["preis_kg_cent"] for p in vk.fleischpreise()
                      if p["art"] in (art.split(" ")[0], art) and p["teil"] == teil), None)
-        aus = {"gedruckt": erg["gedruckt"], "etikett": f"{art} – {teil}",
+        erg["stueckzahl"] = stk
+        aus = {"gedruckt": erg["gedruckt"], "etikett": f"{art} – " + (f"{stk}x " if stk else "") + teil,
                "nummern": [code(n) for n in erg["nummern"]],
                "gewicht": f"{gramm} g" if gramm else "ohne Gewicht",
                "preis": etikett_hand.euro(erg["preis_cent"]) if erg["preis_cent"] is not None else "ohne Preis",

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 2.49.0 – 01.01.2027
+- Neu: Tüten nachträglich umbenennen. Auf der Seite einer Tüte unter „Bezeichnung“ Wildart, Teilstück und Stück in der Tüte ändern, z. B. „2x Rücken“ in „Rücken halb“.
+- Fleischliste: Nach dem Bearbeiten einer Tüte (Gewicht, Bezeichnung, Löschen) geht es wieder an dieselbe Stelle der Liste statt nach oben, die Filter bleiben. Gewicht speichern führt direkt zurück zur Liste.
+- Die Liste zeigt „2x Rücken“, wenn mehrere Stück in der Tüte sind.
+- Rippenfleisch ist Rohware für die Wurst (wie Hack), nicht verkäuflich.
+- Sprache: „Etikett Filet mal 2“ wird ein Etikett „2x Filet“ statt nur „Filet“. Der KI-Assistent bekommt dazu eine klarere Beschreibung von Anzahl (Etiketten) und Stückzahl (Stück in der Tüte).
+
 ## 2.48.3 – 29.12.2026
 - Die Stück-Nummer ist überall ausgeblendet: keine Spalte „Stück“ mehr in der Tütenliste und im CSV-Export, kein „Stück …“ mehr bei der Tüte, bei der aktiven Wildart und in der Jahresauswertung.
 - Der Sprachbefehl „Neues Stück“ ist entfernt. Intern bleibt die Zuordnung bestehen, an den Daten ändert sich nichts.

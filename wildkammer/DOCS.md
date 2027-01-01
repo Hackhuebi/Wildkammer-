@@ -1,6 +1,6 @@
 # Wildkammer – Anleitung
 
-Stand: 2.48 · Diese Anleitung erscheint in Home Assistant unter Wildkammer → Dokumentation.
+Stand: 2.49 · Diese Anleitung erscheint in Home Assistant unter Wildkammer → Dokumentation.
 Was sich in jeder Version geändert hat, steht im Änderungsprotokoll.
 
 Die Wildkammer verwaltet Fleisch (Tüten mit Etikett und QR-Code), Wurst, Honig und weitere gezählte Ware,
@@ -42,6 +42,10 @@ Fleisch → **Etikett von Hand** oder Heute → Etikett drucken.
 ### Tüte
 QR-Code mit der iPhone-Kamera scannen oder in der Liste antippen.
 - **Auslagern**, Gewicht ändern, nachdrucken, löschen.
+- **Bezeichnung**: Wildart, Teilstück und „Stück in der Tüte“ nachträglich ändern, z. B. „2x Rücken“ in „Rücken halb“.
+  Danach bei Bedarf „Etikett nochmal drucken“.
+- Wer aus der Liste kommt, landet nach dem Speichern, Löschen oder „Zurück zur Liste“ wieder an derselben Stelle
+  der Liste, mit denselben Filtern.
 - **Verbrauchen bis**: antippen und 3, 6, 9 oder 12 Monate ab Einpackdatum oder einen festen Tag wählen.
 - **Auslager-Modus**: Nach dem ersten „Auslagern“ auf „Auslager-Modus an“ tippen. Danach wird jede Tüte, die du mit der
   iPhone-Kamera scannst, beim Öffnen sofort ausgelagert, mit „Rückgängig“. Der Modus gilt nur auf diesem Handy und
@@ -58,7 +62,7 @@ zusammen, z. B. „Wildlachs – Lachs · 7 Tüten“.
   einmal. Dafür muss unter Mehr → Zahlungen & Erinnerung das Handy gewählt sein.
 
 ### Rohware und Wiegen
-Hack von Reh, Schwarzwild usw. ist Rohware für die Wurst und nicht verkäuflich. Fleisch → Rohware → antippen →
+Hack und Rippenfleisch von Reh, Schwarzwild usw. sind Rohware für die Wurst und nicht verkäuflich. Fleisch → Rohware → antippen →
 fehlende Gewichte eintragen.
 
 ## Laden
@@ -100,6 +104,8 @@ Mit dem KI-Assistenten (Claude) gehen auch freie Sätze mit Rückfragen, z. B.:
 - „Drucke ein Etikett mit Gefroren am und Datum“ (Text-Etikett)
 - „Drucke meine Anschrift“ (gespeichertes Text-Etikett)
 - „Was ist fällig?“ (Haltbarkeit)
+- „Drucke ein Etikett Filet mal 2“ → ein Etikett „2x Filet“ (zwei Stück in einer Tüte). Zwei Etiketten gibt es mit
+  „Drucke zwei Etiketten Filet“.
 
 Neue Werkzeuge musst du in Home Assistant einmal unter Einstellungen → Sprachassistenten → Freigeben freigeben,
 z. B. „Wildkammer Textetikett drucken“ und „Wildkammer Haltbarkeit“. Ohne Freigabe sagt der Assistent, dass er es

@@ -261,7 +261,8 @@ def test_seite_in_der_home_assistant_app(c):
     c.post("/api/wildart", json={"art": "Reh"})
     drucken(c)
     start = c.get("/fleisch", headers=k).text
-    for link in ['/api/hassio_ingress/abc-123/s/1"', '/api/hassio_ingress/abc-123/mehr"',
+    assert '/api/hassio_ingress/abc-123/s/1?zurueck=/api/hassio_ingress/abc-123/fleisch"' in start
+    for link in ['/api/hassio_ingress/abc-123/mehr"',
                  '/api/hassio_ingress/abc-123/wurst"', '/api/hassio_ingress/abc-123/export.csv']:
         assert link in start
     mehr = c.get("/mehr", headers=k).text

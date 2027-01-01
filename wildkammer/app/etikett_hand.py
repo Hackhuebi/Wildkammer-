@@ -35,6 +35,29 @@ def teil_normal(text, bekannte):
     return t[:1].upper() + t[1:] if t else t
 
 
+_ZAHLWOERTER = {"ein": 1, "eins": 1, "einen": 1, "eine": 1, "zwei": 2, "zwo": 2, "drei": 3, "vier": 4, "fünf": 5,
+                "fuenf": 5, "sechs": 6, "sieben": 7, "acht": 8, "neun": 9, "zehn": 10, "elf": 11, "zwölf": 12}
+_ZAHL = r"(\d{1,2}|" + "|".join(sorted(_ZAHLWOERTER, key=len, reverse=True)) + r")"
+
+
+def _zahl(w):
+    return int(w) if w.isdigit() else _ZAHLWOERTER[w.lower()]
+
+
+def teil_und_stueckzahl(text):
+    """„2x Filet“, „Filet x2“, „Filet mal 2“, „zwei mal Filet“ -> ("Filet", 2). Sonst (text, None)."""
+    t = " ".join((text or "").split())
+    for muster, gruppe_zahl, gruppe_teil in (
+            (r"(?i)^" + _ZAHL + r"\s*(?:x|×|mal)\s*(.+)$", 1, 2),
+            (r"(?i)^(.+?)\s*(?:x|×|mal)\s*" + _ZAHL + r"$", 2, 1)):
+        m = re.match(muster, t)
+        if m:
+            n = _zahl(m.group(gruppe_zahl))
+            if 1 < n <= 50:
+                return m.group(gruppe_teil).strip(), n
+    return t, None
+
+
 def ganz(wert):
     try:
         return int(str(wert).strip().replace(",", ".").split(".")[0])
@@ -101,7 +124,8 @@ def euro(cent):
 def antwort(ergebnis, art, teil, gramm, kilo_cent=None):
     """Kurze Rückmeldung zum Vorlesen."""
     n = ergebnis["gedruckt"]
-    ware = f"{art} – {teil}" + (f", {gramm} g" if gramm else "")
+    stk = ergebnis.get("stueckzahl")
+    ware = f"{art} – " + (f"{stk}x " if stk else "") + teil + (f", {gramm} g" if gramm else "")
     preis = f", {euro(ergebnis['preis_cent'])}" if ergebnis["preis_cent"] is not None else ", ohne Preis"
     if ergebnis["entwurf"]:
         return (f"Drucker hat nicht gedruckt. {n} von {n + 1 + ergebnis['rest']} gedruckt: {ware}{preis}. "

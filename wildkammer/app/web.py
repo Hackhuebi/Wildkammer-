@@ -415,13 +415,35 @@ BESTAND = RAHMEN + """
 {% if zeilen %}<table>
   <tr><th></th><th>Nummer</th><th>Wildart</th><th>Teilstück</th><th>Datum</th><th class="r">Gewicht</th><th>Status</th></tr>
   {% for p in zeilen %}<tr><td class="aktion">{% if p.status != 'storniert' %}<a class="eimer" title="Löschen" aria-label="{{ code(p.id) }} löschen"
-      href="{{ url_for('tuete_loeschen', nummer=p.id) }}">{{ eimer|safe }}</a>{% endif %}</td>
-    <td><a href="{{ url_for('tuete', nummer=p.id) }}">{{ code(p.id) }}</a></td>
-    <td>{{ p.art }}</td><td>{{ p.teil }}</td>
+      href="{{ url_for('tuete_loeschen', nummer=p.id, zurueck=hier) }}">{{ eimer|safe }}</a>{% endif %}</td>
+    <td><a href="{{ url_for('tuete', nummer=p.id, zurueck=hier) }}">{{ code(p.id) }}</a></td>
+    <td>{{ p.art }}</td><td>{% if p.stueckzahl %}{{ p.stueckzahl }}x {% endif %}{{ p.teil }}</td>
     <td>{{ de(p.datum) }}{% set h = haltbar_mark.get(p.id) %}{% if h %} <span class="marke {{ 'warn' if h[0] == 'abgelaufen' }}"
       title="verbrauchen bis {{ de(h[1]) }}">{{ 'fällig' if h[0] == 'abgelaufen' else 'bald fällig' }}</span>{% endif %}</td>
     <td class="r">{{ p.gewicht_g ~ ' g' if p.gewicht_g else '–' }}</td><td>{{ namen[p.status] }}</td></tr>{% endfor %}
 </table>{% else %}<p class="leise">In dieser Auswahl gibt es keine Tüten.</p>{% endif %}</div>
+<script>
+/* Nach dem Bearbeiten einer Tüte wieder an derselben Stelle der Liste landen (nicht oben). */
+(function () {
+  var schluessel = "wk-liste:" + location.pathname + "?" + location.search.slice(1).split("&")
+    .filter(function (x) { return x && x.indexOf("m=") !== 0; }).sort().join("&");
+  function merken() {
+    try { sessionStorage.setItem(schluessel, JSON.stringify({ y: window.scrollY, t: Date.now() })); } catch (e) {}
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[href*='/s/']");
+    if (a) merken();
+  }, true);
+  var stand = null;
+  try { stand = JSON.parse(sessionStorage.getItem(schluessel) || "null"); sessionStorage.removeItem(schluessel); } catch (e) {}
+  if (!stand || Date.now() - stand.t > 30 * 60 * 1000) return;
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  function hin() { window.scrollTo(0, Math.min(stand.y, document.documentElement.scrollHeight - window.innerHeight)); }
+  hin();
+  requestAnimationFrame(hin);
+  window.addEventListener("load", function () { hin(); setTimeout(hin, 120); });
+})();
+</script>
 """ + ENDE
 
 TUETE = RAHMEN + """
@@ -487,6 +509,21 @@ TUETE = RAHMEN + """
 </form>
 {% endif %}
 {% if p.status == 'raus' and weiter_scannen %}{% set scanner_nur_live = true %}{% include "_scanner.html" %}{% endif %}
+{% if p.status in ('lager', 'raus') %}
+<h2 id="bezeichnung">Bezeichnung</h2>
+<form class="karte" method="post" action="{{ url_for('tuete_umbenennen', nummer=p.id) }}" style="display:grid;gap:12px">
+  <input type="hidden" name="zurueck" value="{{ zurueck or '' }}">
+  <p class="leise" style="margin:0">Steht etwas anderes in der Tüte als auf dem Etikett, z. B. nur ein halber Rücken? Hier ändern.</p>
+  <label>Wildart<input name="art" value="{{ p.art }}" list="arten-liste" maxlength="24" required autocomplete="off"></label>
+  <label>Teilstück<input name="teil" value="{{ p.teil }}" list="teile-liste" maxlength="18" required autocomplete="off"
+    placeholder="z. B. Rücken halb"></label>
+  <label>Stück in der Tüte<input name="stueckzahl" type="number" inputmode="numeric" min="1" max="50"
+    value="{{ p.stueckzahl or '' }}" placeholder="leer = ohne „2x“"></label>
+  <datalist id="arten-liste">{% for a in arten %}<option value="{{ a }}">{% endfor %}</datalist>
+  <datalist id="teile-liste">{% for t in teilliste %}<option value="{{ t }}">{% endfor %}</datalist>
+  <button class="neben" style="justify-self:start">Speichern</button>
+</form>
+{% endif %}
 {% if p.status != 'entwurf' %}
 <h2>Gewicht</h2>
 <form class="filter karte" method="post" action="{{ url_for('tuete_gewicht', nummer=p.id) }}">
@@ -500,7 +537,7 @@ TUETE = RAHMEN + """
 {% if p.status != 'storniert' %}
 <h2>Löschen</h2>
 <div class="karte"><a class="eimer" style="margin:0;padding:0;align-items:center;gap:8px;font-weight:600"
-  href="{{ url_for('tuete_loeschen', nummer=p.id) }}">{{ eimer|safe }} Diese Tüte löschen</a></div>
+  href="{{ url_for('tuete_loeschen', nummer=p.id, zurueck=zurueck or None) }}">{{ eimer|safe }} Diese Tüte löschen</a></div>
 {% endif %}
 {% endif %}
 """ + ENDE
@@ -602,14 +639,14 @@ HAND = RAHMEN + """
 """ + ENDE
 
 LOESCHEN = RAHMEN + """
-<a class="zurueck" href="{{ url_for('bestand') }}">{{ pfeil|safe }} Zurück zum Fleisch</a>
+<a class="zurueck" href="{{ zurueck or url_for('bestand') }}">{{ pfeil|safe }} Zurück zum Fleisch</a>
 <div class="karte">
   <p class="etikett">{{ p.art }} – {{ p.teil }}</p>
   <p class="leise">{{ code(p.id) }} · {{ de(p.datum) }}{% if p.gewicht_g %} · {{ p.gewicht_g }} g{% endif %}</p>
   <p>Diese Tüte aus dem Bestand löschen? Du findest sie danach noch unter dem Status „Gelöscht“ und kannst sie zurückholen.</p>
   <div class="zeile">
-    <a class="knopf" href="{{ url_for('bestand') }}">Abbrechen</a>
-    <form method="post"><button class="gefahr gross">Löschen</button></form>
+    <a class="knopf" href="{{ zurueck or url_for('bestand') }}">Abbrechen</a>
+    <form method="post"><input type="hidden" name="zurueck" value="{{ zurueck or '' }}"><button class="gefahr gross">Löschen</button></form>
   </div>
 </div>
 """ + ENDE
@@ -1092,7 +1129,8 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         spalten = sorted({p["art"] for p in zeilen})
         kg = f"{sum(gewogen) / 1000:.1f}".replace(".", ",")
         return render_template_string(
-            BESTAND, titel="Wildkammer", meldung=request.args.get("m"), f=f, zeilen=zeilen, wahl=_filterwahl(), aktiv=d.aktiv(),
+            BESTAND, titel="Wildkammer", meldung=request.args.get("m"), f=f, zeilen=zeilen,
+            hier=url_for("bestand", **{k: v for k, v in request.args.items() if k != "m"}), wahl=_filterwahl(), aktiv=d.aktiv(),
             kg=kg, gewogen=len(gewogen), spalten=spalten, entwuerfe=d.entwuerfe(),
             haltbar_mark=haltbar.Haltbarkeit(app.config["VERKAUF"]).markierung(zeilen, d.uhr().date()) if app.config.get("VERKAUF") else {},
             haltbar_zahl=_haltbar_zahlen(),
@@ -1151,7 +1189,7 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         antwort = make_response(render_template_string(
             TUETE, titel=code(nummer), p=p, meldung=request.args.get("m"), rohware=ist_rohware(p["art"], p["teil"]),
             zurueck=_sicher_zurueck(request.args.get("zurueck")), weiter_scannen=request.args.get("m") == "Ausgelagert.",
-            auto=auto, modus_min=-(-rest // 60) if rest else 0,
+            auto=auto, modus_min=-(-rest // 60) if rest else 0, **_vorschlaege(),
             haltbar_info=haltbar.Haltbarkeit(app.config["VERKAUF"]).info(p, d.uhr().date()) if app.config.get("VERKAUF") else None,
             **kontext
         ))
@@ -1224,8 +1262,12 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
         p = _tuete_oder_404(nummer)
         if request.method == "POST":
             d.loeschen(nummer)
+            ziel = _sicher_zurueck(request.form.get("zurueck"))
+            if ziel:
+                return redirect(f"{ziel}{'&' if '?' in ziel else '?'}m={code(nummer)}+gelöscht.", 303)
             return redirect(url_for("bestand", m=f"{code(nummer)} gelöscht."), 303)
-        return render_template_string(LOESCHEN, titel="Löschen", p=p, **kontext)
+        return render_template_string(LOESCHEN, titel="Löschen", p=p,
+                                      zurueck=_sicher_zurueck(request.args.get("zurueck")), **kontext)
 
     @app.post("/s/<int:nummer>/gewicht")
     def tuete_gewicht(nummer):
@@ -1237,6 +1279,31 @@ Bis dahin sind die Aufrufe von Home Assistant noch ohne Schlüssel erlaubt.</p>{
             trenn = "&" if "?" in ziel else "?"
             return redirect(f"{ziel}{trenn}m={code(nummer)}+gespeichert", 303)
         return redirect(url_for("tuete", nummer=nummer, m="Gewicht gespeichert."), 303)
+
+    def _vorschlaege():
+        """Wildarten und Teilstücke für die Auswahl beim Umbenennen."""
+        vk = app.config.get("VERKAUF")
+        haeufig = d.haeufigkeit()
+        eigene = [t["name"] for t in vk.teilstuecke()] if vk else []
+        teilliste = list(dict.fromkeys(teile.STANDARD + eigene + list(haeufig["teile"])))
+        arten = list(dict.fromkeys(["Schwarzwild", "Reh", "Rotwild", "Damwild", "Gemischt", "Zubereitet"]
+                                   + list(haeufig["arten"])))
+        return {"arten": arten, "teilliste": teilliste}
+
+    @app.post("/s/<int:nummer>/umbenennen")
+    def tuete_umbenennen(nummer):
+        p = _tuete_oder_404(nummer)
+        art = " ".join((request.form.get("art") or "").split())[:24]
+        teil = " ".join((request.form.get("teil") or "").split())[:18]
+        stk = _ganz(request.form.get("stueckzahl"))
+        ziel = _sicher_zurueck(request.form.get("zurueck"))
+        if not art or not teil or not 0 <= stk <= 50:
+            return redirect(url_for("tuete", nummer=nummer, zurueck=ziel or None,
+                                    m="Wildart und Teilstück angeben, Stück 1 bis 50."), 303)
+        d.umbenennen(nummer, art, teil, stk or None)
+        neu = f"{art} – " + (f"{stk}x " if stk > 1 else "") + teil
+        hinweis = " Neues Etikett drucken, falls das alte nicht mehr stimmt." if p["status"] == "lager" else ""
+        return redirect(url_for("tuete", nummer=nummer, zurueck=ziel or None, m=f"Geändert: {neu}.{hinweis}"), 303)
 
     def _sicher_zurueck(ziel):
         """Nur eigene Seiten als Rücksprung (kein Weiterleiten auf fremde Adressen)."""

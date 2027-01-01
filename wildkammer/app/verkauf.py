@@ -49,11 +49,11 @@ def _flach(text):
 # Hack einer echten Wildart (Reh, Schwarzwild …) sind große Pakete für die eigene Hackherstellung:
 # Rohware für die Wurst, nicht verkäuflich. Fertig abgewogenes Hack läuft unter der Wildart „Gemischt“.
 GEMISCHT = "Gemischt"
-ROHWARE_TEILE = {"hack"}
+ROHWARE_TEILE = {"hack", "rippenfleisch"}
 
 
 def ist_rohware(art, teil):
-    """Hack (auch „Hack mager“, „Hack durchwachsen“) von Reh, Schwarzwild usw. ist Rohware; verkauft wird Gemischt."""
+    """Hack (auch „Hack mager“, „Hack durchwachsen“) und Rippenfleisch von Reh, Schwarzwild usw. sind Rohware."""
     return _flach(teil).split(" ")[0] in ROHWARE_TEILE and _flach(art).split(" ")[0] != _flach(GEMISCHT)
 
 

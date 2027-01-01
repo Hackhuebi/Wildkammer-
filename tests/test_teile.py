@@ -375,3 +375,55 @@ def test_doppelt_abgeschickt_wird_nur_einmal_gedruckt(c):
     # Ohne Kennung (alte Seite, Home Assistant) wie bisher
     c.post("/etikett", data={k: v for k, v in daten.items() if k != "_einmal"})
     assert len(gedruckt) == 3
+
+
+def test_fleischetikett_filet_mal_zwei_ist_ein_etikett_2x(c):
+    """„Etikett Filet mal 2“: ein Etikett „2x Filet“, auch wenn die Zahl im Teilstück steckt."""
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).parent))
+    from test_verkauf import api
+    import etikett_hand
+    assert etikett_hand.teil_und_stueckzahl("Filet mal 2") == ("Filet", 2)
+    assert etikett_hand.teil_und_stueckzahl("2x Filet") == ("Filet", 2)
+    assert etikett_hand.teil_und_stueckzahl("zwei mal Rücken") == ("Rücken", 2)
+    assert etikett_hand.teil_und_stueckzahl("Filet x 3") == ("Filet", 3)
+    assert etikett_hand.teil_und_stueckzahl("Rücken halb") == ("Rücken halb", None)
+    assert etikett_hand.teil_und_stueckzahl("Max") == ("Max", None)
+    gedruckt = []
+    c.application.config["DRUCKEN"] = lambda e: gedruckt.append(e) or True
+    r = api(c, "fleischetikett", wildart="Schwarzwild", teil="Filet mal 2")
+    assert r["ok"] and r["gedruckt"] == 1 and r["etikett"] == "Schwarzwild – 2x Filet", r
+    assert "2x Filet" in r["sagen"]
+    r = api(c, "fleischetikett", wildart="Schwarzwild", teil="Filet", stueckzahl="2")
+    assert r["ok"] and r["gedruckt"] == 1 and r["etikett"] == "Schwarzwild – 2x Filet", r
+    import re
+    nr = int(re.sub(r"\D", "", r["nummern"][0]))
+    assert "Schwarzwild – 2x Filet" in c.get(f"/s/{nr}").text
+
+
+def test_rippenfleisch_ist_rohware():
+    from verkauf import ist_rohware
+    assert ist_rohware("Schwarzwild", "Rippenfleisch") and ist_rohware("Reh", "Hack")
+    assert not ist_rohware("Schwarzwild", "Rippen") and not ist_rohware("Gemischt", "Rippenfleisch")
+
+
+def test_tuete_umbenennen_und_zurueck_zur_liste(c):
+    c.post("/api/wildart", json={"art": "Schwarzwild"})
+    n = c.post("/api/anlegen", json={"teil": "Rücken", "stueckzahl": 2}).get_json()["nummer"]
+    c.post(f"/api/gedruckt/{n}")
+    liste = "/fleisch?gruppe=Schwarzwild"
+    seite = c.get(f"/s/{n}?zurueck={liste}").text
+    assert "Bezeichnung" in seite and 'value="Rücken"' in seite
+    r = c.post(f"/s/{n}/umbenennen", data={"art": "Schwarzwild", "teil": "Rücken halb", "stueckzahl": "", "zurueck": liste})
+    assert r.status_code == 303 and "zurueck=" in r.headers["Location"]
+    seite = c.get(f"/s/{n}").text
+    assert "Schwarzwild – Rücken halb" in seite and "2x" not in seite.split('class="etikett"')[1][:80]
+    # Gewicht speichern führt direkt zurück an die Liste
+    r = c.post(f"/s/{n}/gewicht", data={"gramm": "900", "zurueck": liste})
+    assert r.headers["Location"].startswith(liste + "&m=")
+    # Leeres Teilstück wird abgelehnt
+    c.post(f"/s/{n}/umbenennen", data={"art": "Schwarzwild", "teil": " "})
+    assert "Schwarzwild – Rücken halb" in c.get(f"/s/{n}").text
+    # Liste verlinkt die Tüte mit Rücksprung und zeigt 2x
+    assert f"/s/{int(n)}?zurueck=/fleisch" in c.get("/fleisch").text
