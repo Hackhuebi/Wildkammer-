@@ -1,5 +1,8 @@
 # Änderungen
 
+## 2.49.1 – 01.01.2027
+- Wurstfleisch ist Rohware für die Wurst (wie Hack und Rippenfleisch), nicht verkäuflich.
+
 ## 2.49.0 – 01.01.2027
 - Neu: Tüten nachträglich umbenennen. Auf der Seite einer Tüte unter „Bezeichnung“ Wildart, Teilstück und Stück in der Tüte ändern, z. B. „2x Rücken“ in „Rücken halb“.
 - Fleischliste: Nach dem Bearbeiten einer Tüte (Gewicht, Bezeichnung, Löschen) geht es wieder an dieselbe Stelle der Liste statt nach oben, die Filter bleiben. Gewicht speichern führt direkt zurück zur Liste.

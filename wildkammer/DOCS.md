@@ -62,7 +62,7 @@ zusammen, z. B. „Wildlachs – Lachs · 7 Tüten“.
   einmal. Dafür muss unter Mehr → Zahlungen & Erinnerung das Handy gewählt sein.
 
 ### Rohware und Wiegen
-Hack und Rippenfleisch von Reh, Schwarzwild usw. sind Rohware für die Wurst und nicht verkäuflich. Fleisch → Rohware → antippen →
+Hack, Rippenfleisch und Wurstfleisch von Reh, Schwarzwild usw. sind Rohware für die Wurst und nicht verkäuflich. Fleisch → Rohware → antippen →
 fehlende Gewichte eintragen.
 
 ## Laden

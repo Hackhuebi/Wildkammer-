@@ -404,7 +404,7 @@ def test_fleischetikett_filet_mal_zwei_ist_ein_etikett_2x(c):
 
 def test_rippenfleisch_ist_rohware():
     from verkauf import ist_rohware
-    assert ist_rohware("Schwarzwild", "Rippenfleisch") and ist_rohware("Reh", "Hack")
+    assert ist_rohware("Schwarzwild", "Rippenfleisch") and ist_rohware("Reh", "Hack") and ist_rohware("Reh", "Wurstfleisch")
     assert not ist_rohware("Schwarzwild", "Rippen") and not ist_rohware("Gemischt", "Rippenfleisch")
 
 

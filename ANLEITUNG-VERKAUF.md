@@ -252,7 +252,7 @@ Graugrün mit Moosgrün, eingebaute Schriften, Schnellknöpfe auf Heute, Zähler
 Kacheln im Fleisch-Tab je Kategorie, Schwarzwild mit Frischling, Bache, Keiler usw., eigene Wildarten automatisch, Wildart „Zubereitet“ für fertige Gerichte. Bearbeiten unter Mehr → Fleisch-Kategorien.
 
 ## Tüten nachträglich ändern (ab 2.49.0)
-Auf der Seite einer Tüte unter „Bezeichnung“ Wildart, Teilstück und Stück in der Tüte ändern, z. B. „2x Rücken“ in „Rücken halb“. Aus der Fleischliste geöffnet, geht es nach dem Speichern wieder an dieselbe Stelle der Liste. Rippenfleisch zählt wie Hack als Rohware für die Wurst. „Etikett Filet mal 2“ per Sprache wird ein Etikett „2x Filet“.
+Auf der Seite einer Tüte unter „Bezeichnung“ Wildart, Teilstück und Stück in der Tüte ändern, z. B. „2x Rücken“ in „Rücken halb“. Aus der Fleischliste geöffnet, geht es nach dem Speichern wieder an dieselbe Stelle der Liste. Rippenfleisch und Wurstfleisch zählen wie Hack als Rohware für die Wurst. „Etikett Filet mal 2“ per Sprache wird ein Etikett „2x Filet“.
 
 ## Grenzen
 
